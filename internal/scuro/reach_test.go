@@ -2,7 +2,9 @@ package scuro
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -98,6 +100,8 @@ func TestCheckBoot(t *testing.T) {
 	}
 }
 
+var instanceField = regexp.MustCompile(`"instance": "[^"]*"`)
+
 // A valid signature proves only that the record is real. The image has to match
 // too.
 func TestCheckBootParts(t *testing.T) {
@@ -126,9 +130,21 @@ func TestCheckBootParts(t *testing.T) {
 	delete(h.instead, "attest")
 	_, good := readExample(t, "attest")
 	real := s.exec
+	const late = "1 measurement(s) were added after the workload started"
+	changed := func(status int, pairs ...string) func(string) result {
+		return func(text string) result {
+			for i := 0; i < len(pairs); i += 2 {
+				if !strings.Contains(text, pairs[i]) {
+					t.Errorf("the example has no %s", pairs[i])
+				}
+				text = strings.Replace(text, pairs[i], pairs[i+1], 1)
+			}
+			return result{stdout: []byte(text), exit: status}
+		}
+	}
 	for name, change := range map[string]func(string) result{
 		"another boot": func(text string) result {
-			return result{stdout: []byte(strings.Replace(text, `"instance": "0`, `"instance": "f`, 1))}
+			return result{stdout: []byte(strings.Replace(text, `"instance": "`, `"instance": "X`, 1))}
 		},
 		"another machine": func(text string) result {
 			return result{stdout: []byte(strings.Replace(text, `"name": "web"`, `"name": "dev"`, 1))}
@@ -151,6 +167,85 @@ func TestCheckBootParts(t *testing.T) {
 		}
 		if c := s.CheckBoot(web); c.OK || c.Message == "" || len(c.Parts) > 0 != (name == "no comparison") {
 			t.Errorf("%s: %+v", name, c)
+		}
+	}
+
+	// A late entry breaks the order of the record. The image can still match it,
+	// but that proves nothing.
+	s.exec = func(ctx context.Context, limit time.Duration, argv []string) result {
+		if argv[1] == "attest" {
+			return changed(1, `"verified": true`, `"verified": false`, `"problems": []`, `"problems": ["`+late+`"]`)(string(good.stdout))
+		}
+		return real(ctx, limit, argv)
+	}
+	if c := s.CheckBoot(web); c.OK || c.Message != late+"." || !slices.Equal(state(c), []string{"failed", "", "", "", "", ""}) || c.Parts[1].Value == "Matches" {
+		t.Errorf("a late entry: %+v", c)
+	}
+
+	// The scuro command of a new package can still talk to the services of
+	// v0.1.0-alpha.1. They do not name the boot, so the check never passes.
+	const old = "the running Scuro services are older than this command"
+	for status, want := range []string{incompatible, "The" + old[3:] + "."} {
+		s.exec = func(ctx context.Context, limit time.Duration, argv []string) result {
+			if argv[1] != "attest" {
+				return real(ctx, limit, argv)
+			}
+			text := instanceField.ReplaceAllString(string(good.stdout), `"instance": ""`)
+			text = strings.ReplaceAll(text, `"problems": []`, `"problems": ["`+old+`"]`)
+			return result{stdout: []byte(strings.Replace(text, `"matched"`, `"failed"`, 1)), exit: status}
+		}
+		if c := s.CheckBoot(web); c.OK || c.Message != want || len(c.Parts) != 0 {
+			t.Errorf("older services, status %d: %+v", status, c)
+		}
+	}
+
+	// The machine restarts during the check, so the answer is for the last boot.
+	asked := false
+	s.exec = func(ctx context.Context, limit time.Duration, argv []string) result {
+		r := real(ctx, limit, argv)
+		if asked = asked || argv[1] == "attest"; asked && argv[1] == "ps" {
+			r.stdout = []byte(strings.Replace(string(r.stdout), `"instance": "`, `"instance": "X`, 1))
+		}
+		return r
+	}
+	if c := s.CheckBoot(web); c.OK || len(c.Parts) != 0 || !strings.Contains(c.Message, "restarted or was replaced") {
+		t.Errorf("a restart during the check: %+v", c)
+	}
+}
+
+// The names in scuro version -json decide how Desktop asks. A Scuro without the
+// list is v0.1.0-alpha.1.
+func TestFeatures(t *testing.T) {
+	s, _ := onExamples(t)
+	real := s.exec
+	_, version := readExample(t, "version")
+	var parts struct{ Capabilities []string }
+	if err := json.Unmarshal(version.stdout, &parts); err != nil || !slices.Contains(parts.Capabilities, "attest.json") {
+		t.Fatalf("%v %+v", err, parts)
+	}
+	for list, asJSON := range map[string]bool{
+		``:                                  false,
+		`, "capabilities": null`:            false,
+		`, "capabilities": []`:              false,
+		`, "capabilities": ["later"]`:       false,
+		`, "capabilities": ["logs.follow"]`: false,
+		`, "capabilities": ["later", "attest.json"]`: true,
+	} {
+		var asked []string
+		s.exec = func(ctx context.Context, limit time.Duration, argv []string) result {
+			switch argv[1] {
+			case "version":
+				return result{stdout: []byte(`{"version": "v0.1.0-alpha.1"` + list + `}`)}
+			case "attest":
+				if asked = argv[1:]; !slices.Contains(argv, "-json") {
+					return result{stdout: []byte("OK: Verified the TPM quote of web\n")}
+				}
+			}
+			return real(ctx, limit, argv)
+		}
+		web := machineRef(t, s.Overview(), "web")
+		if c := s.CheckBoot(web); !c.OK || slices.Contains(asked, "-json") != asJSON || len(c.Parts) > 0 != asJSON {
+			t.Errorf("%q: %q %+v", list, asked, c)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package scuro
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -85,22 +86,113 @@ func (h *exampleHost) answer(t *testing.T, args []string) result {
 		name = other
 	}
 	e, r := readExample(t, name)
-	known := func(prefix string) (out []string) {
-		for _, a := range args {
-			if a == "--" {
-				break
-			}
-			if strings.HasPrefix(a, prefix) && !slices.Contains(e.Command, a) {
-				out = append(out, a)
-			}
-		}
-		return out
-	}
-	// The example shows that Scuro takes these options for this machine.
-	if new := append(known("-"), known("@")...); len(new) > 0 {
-		t.Errorf("scuro %s: the example %s does not have %q", strings.Join(args, " "), name, new)
+	if problems := differ(e.Command[1:], args); len(problems) > 0 {
+		t.Errorf("scuro %s differs from the example %s:\n%s", strings.Join(args, " "), name, strings.Join(problems, "\n"))
 	}
 	return r
+}
+
+// A request is one command line of scuro, without the order of its options.
+type request struct {
+	options  map[string]string
+	operands []string
+}
+
+// withValue lists the options that take a value. Those with true say which
+// machine or review the request is for, so the value counts too.
+var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
+
+// optional are the options that Desktop leaves out for some machines.
+var optional = map[string][]string{"start": {"-definition"}, "create": {"-from", "-image", "-hostname"}}
+
+func readRequest(args []string) request {
+	r := request{options: map[string]string{}}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			r.operands = append(r.operands, args[i+1:]...)
+			break
+		}
+		if !strings.HasPrefix(a, "-") {
+			r.operands = append(r.operands, a)
+			continue
+		}
+		counts, value := withValue[a], ""
+		if _, takes := withValue[a]; takes {
+			if i++; i < len(args) && counts {
+				value = args[i]
+			}
+		}
+		r.options[a] = value
+	}
+	return r
+}
+
+// differ says how a request of Desktop is not the one that Scuro answered in
+// the example: an option or its value that is missing, new or wrong, another
+// number of operands, or another machine. Paths and labels can differ, and so
+// can the order of the options.
+func differ(example, args []string) (problems []string) {
+	want, got := readRequest(example), readRequest(args)
+	for name, value := range want.options {
+		if is, ok := got.options[name]; !ok {
+			if !slices.Contains(optional[example[0]], name) {
+				problems = append(problems, "missing "+name)
+			}
+		} else if is != value {
+			problems = append(problems, name+" is "+is+", want "+value)
+		}
+	}
+	for name := range got.options {
+		if _, ok := want.options[name]; !ok {
+			problems = append(problems, "new "+name)
+		}
+	}
+	if len(got.operands) != len(want.operands) {
+		problems = append(problems, fmt.Sprintf("%d operands, want %d", len(got.operands), len(want.operands)))
+	} else {
+		for i, a := range got.operands {
+			b := want.operands[i]
+			if example[0] == "cp" { // a name that contains the path needs no "@"
+				a, b = strings.TrimPrefix(a, "@"), strings.TrimPrefix(b, "@")
+			}
+			if a != b && (strings.HasPrefix(a, "@") || strings.HasPrefix(b, "@")) {
+				problems = append(problems, a+", want "+b)
+			}
+		}
+	}
+	slices.Sort(problems)
+	return problems
+}
+
+func TestDiffer(t *testing.T) {
+	stop := []string{"stop", "-json", "-instance", "RUN1", "@web"}
+	start := []string{"start", "-json", "-instance", "RUN1", "-definition", "WEB", "@web"}
+	label := []string{"rename", "-json", "-definition", "WEB", "--", "@web", "Front end"}
+	for args, c := range map[string]struct {
+		example []string
+		want    string
+	}{
+		"stop -instance RUN1 -json @web":                  {stop, ""},
+		"stop -json @web":                                 {stop, "missing -instance"},
+		"stop -json -instance RUN2 @web":                  {stop, "-instance is RUN2, want RUN1"},
+		"stop -json -instance RUN1 -force @web":           {stop, "new -force"},
+		"stop -json -instance RUN1 @db":                   {stop, "@db, want @web"},
+		"stop -json -instance RUN1 web":                   {stop, "web, want @web"},
+		"stop -json -instance RUN1":                       {stop, "1 operands, want 2"},
+		"stop -json @web -instance":                       {stop, "-instance is , want RUN1"},
+		"start -json -instance RUN1 @web":                 {start, ""},
+		"start -json -instance RUN1 -definition DB @web":  {start, "-definition is DB, want WEB"},
+		"start -json -definition WEB @web":                {start, "missing -instance"},
+		"rename -json -definition WEB -- @web -instance":  {label, ""},
+		"rename -json -definition DB -- @web Label":       {label, "-definition is DB, want WEB"},
+		"rename -json -- @web -definition":                {label, "missing -definition"},
+		"rename -json -definition WEB -- @web Label More": {label, "4 operands, want 3"},
+	} {
+		if got := strings.Join(differ(c.example, strings.Fields(args)), "; "); got != c.want {
+			t.Errorf("%s: %q, want %q", args, got, c.want)
+		}
+	}
 }
 
 // allSet fails for a field that is empty everywhere in v: then its name is not
