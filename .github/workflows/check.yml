@@ -1,0 +1,61 @@
+name: Check desktop
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+      - run: make setup
+      - run: make check
+      - name: Check the interface in Chrome
+        run: CHROMIUM="$(command -v google-chrome)" npm --prefix frontend test
+      # This builds both programs too.
+      - run: make packages
+      - name: Install, start and remove the Debian package
+        run: |
+          sudo apt-get install -y --no-install-recommends ./bin/release/*.deb
+          test "$(scuro-desktop -version)" = "$(bin/scuro-desktop -version)"
+          sudo apt-get remove -y scuro-desktop
+          test ! -e /usr/bin/scuro-desktop
+
+  # The cross-build only compiles the Windows code. This runs its tests.
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go vet ./internal/...
+      - run: go test ./internal/...

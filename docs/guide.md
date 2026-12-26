@@ -1,0 +1,419 @@
+# User guide
+
+Install Desktop first. The [install guide](install.md) has the steps. The
+desktop shows and changes only what your account can manage in Scuro.
+
+- [Create a machine and return to it](#create-a-machine-and-return-to-it)
+- [Copy files to or from a machine](#copy-files-to-or-from-a-machine)
+- [Check a machine and see its logs](#check-a-machine-and-see-its-logs)
+- [Review and change access, edit a label, and remove a machine](#review-and-change-access-edit-a-label-and-remove-a-machine)
+- [Manage a project](#manage-a-project)
+- [Delete a vault or a disk](#delete-a-vault-or-a-disk)
+- [Delete an image](#delete-an-image)
+- [Forward a port](#forward-a-port)
+- [Choose the host on Windows](#choose-the-host-on-windows)
+- [Screens](#screens)
+- [Upgrade Scuro](#upgrade-scuro)
+- [Paired hosts](#paired-hosts)
+- [Messages and results](#messages-and-results)
+
+## Create a machine and return to it
+
+1. Select **New Machine** and enter a label. Change any other setting that you
+   need.
+2. Select **Review** to see the hostname, image, resources and access that Scuro
+   proposes. Nothing is created yet.
+3. Select **Create and Start**. Select **Save Stopped** to start it later.
+4. Wait for **SSH responded**, then select **Open Terminal**. The first start
+   can take several minutes. **Cancel** ends the check, and the machine keeps
+   running.
+5. To return later, select the machine on Home or Machines. Select **Start**
+   if it is stopped.
+
+The form starts with the defaults of Scuro. You can choose the project, the
+image, the CPUs and memory, the vault and scratch disk, the Internet access,
+SSH from the host and, if one is available, a GPU. The hostname comes from your
+label unless you enter one.
+
+A GPU must be an NVIDIA GPU of the Turing generation (GTX 16, RTX 20) or newer on
+a Linux host. The form does not list other GPUs, and Scuro in WSL2 cannot use a
+GPU. A machine without a GPU runs on any host. See the [supported
+GPUs](https://github.com/frizzoot/Scuro/blob/main/docs/gpu.md#supported-gpus) in
+the Scuro guide.
+
+To begin with other settings, select a policy under **Start From**, or select
+**Use Policy File** and pick a policy, such as `debian-tools.json` from the
+recipes on Scuro.io. The form then shows the settings of that policy. If the
+policy names no image, select an installed one. Settings that the form does not
+show stay as they are in the policy.
+
+A policy file installs nothing. For a recipe, copy the command for the machine
+from the website and run it in the terminal of the new machine. When the tools
+are installed, **Edit Policy** can remove access that you no longer need.
+
+**Stop** and **Restart** ask for confirmation, because programs in the machine
+end and its scratch disk is discarded. The vault stays. **Pause** keeps the
+memory of the machine. One change runs at a time.
+
+If a result is not confirmed, the desktop says so. Check the machine before
+you try again. The desktop never repeats a change automatically.
+
+![The details of a running machine, with its resources, access, project and connections](images/machine.webp)
+
+## Copy files to or from a machine
+
+Open the details of a running machine and select **Copy Files**. Under **To the
+Machine**, choose files or one folder on this PC, and enter the folder in the
+machine. A file with the same name in that folder is replaced. Under **From the
+Machine**, enter one file or folder, and choose where to save it on this PC.
+Each copy from a machine goes into a new folder with the hostname and the time,
+so nothing on this PC is replaced. **Open Folder** shows it.
+
+The policy of the machine must allow SSH from the host or host commands. If it
+allows both, the desktop uses SSH, and the files belong to your account in the
+machine. Then `~` is the home folder of that account. With host commands, the
+files belong to the account that runs the programs of the machine. In a Debian
+machine, that is root. Without either one, the button gives the reason.
+
+One copy runs at a time. You can close the details and make other changes while
+it runs. **Cancel Copy** stops it, and so does closing the window. Files that
+were already copied stay. Links and special files are refused before the copy
+starts. You choose files in the system dialog. The desktop does not accept files
+that you drop on the window.
+
+## Check a machine and see its logs
+
+The details of a machine have its actions at the side, in the same order as in
+the menu of its row. Each action keeps its place, also while you scroll. An
+action that is not possible now is dim, and its reason shows under the pointer.
+
+Questions, results and reasons appear at the bottom of the window, so they do not
+move what you read. Select the cross beside a message to dismiss it.
+
+For a running machine, the checks are at the top. Select **Check** next to one of
+them. A check does not change the machine.
+
+- **SSH** waits until the SSH server responds.
+- **Port** opens one connection to a port that the policy opens to this
+  host. It shows if a program in the machine accepts it. A route between two
+  machines cannot be checked this way.
+- **Measured boot** asks the virtual TPM of the machine what it recorded
+  at the start. Scuro verifies the answer and compares it with the installed
+  image. If this fails, do not trust the machine. Stop it and read the reason.
+
+Two actions open a terminal.
+
+- **Open Logs** shows the last 200 lines of the console in a terminal. Press
+  Enter to close the window.
+- **Open Console** connects a terminal to a machine from an imported disk. Press
+  Ctrl-] and then q to disconnect. The machine keeps running.
+
+## Review and change access, edit a label, and remove a machine
+
+Open **Access**, then **Policies**, and select a policy to see its rules,
+resources and problems. Select **Check Policy File** to check a file that is
+not in the list. Nothing is saved.
+
+To see what a policy would change, select a machine and then **Compare**. The
+result separates the changes now from the changes at the next start. Select
+**Apply Now** or **Save for Next Start** to use the policy. Scuro applies
+exactly the changes on screen. If the machine, its policy or the file changed
+in the meantime, nothing is applied and you review the changes again.
+
+To change the rules of one machine, open its details and select **Edit
+Policy**. You can add and remove Internet access, routes and accepted ports,
+and allow host commands. Stop the machine first to change its CPUs or memory.
+Select **Review Changes** to see the result before you apply it. All other
+settings stay as they are, also the ones that the desktop does not know.
+
+New rules take effect at once on a running machine, and open connections that
+they deny are closed. If Scuro cannot save the rules, the desktop says so. They
+then stay in force until the machine stops, and the next start uses the policy
+that was saved before.
+
+To change the name that you see, open the details of a machine and select **Edit
+Label**. The hostname, the policy and the storage stay, and the machine does not
+restart.
+
+To remove a stopped machine, open its details and select **Remove Machine**.
+The review shows the projects that it leaves and the vault, disk and rules
+that stay. The saved policy is removed with the machine. If you want to use the
+storage again, select **Save Policy** first.
+
+**Save Policy** writes the policy of a machine to a new file that you choose. The
+policy of a running machine is the one in force. The file does not contain the
+image, or the values of credentials. **New Machine** can start from it with **Use
+Policy File**.
+
+## Manage a project
+
+A project groups the machines that work together, and lists the access that they
+need. Select **New Project** on Home to create one, then select **Add Machine**
+at the side of its details. Each of these changes first shows a review of the project and of
+each policy that it changes:
+
+- **Add Machine** adds one machine, and the routes that its policy already
+  gives to the members. The policy does not change.
+- **Connect Machines** lets one member open connections to a port of another.
+  This changes the policies of both machines.
+- **Disconnect** at a rule removes that route from the project and from the
+  policies of its members.
+- **Accept Current Access** changes the project so that it lists what the
+  policies allow now. Use it when a check fails, but the access is correct.
+- **Remove** at a member takes it out of the project. The review shows the
+  access that its policy still gives.
+- **Delete Project** deletes the project. Its machines, their policies and all
+  other files in its folder stay.
+
+The review says for each policy if the change takes effect now or at the next
+start of the machine. If a project or a policy changed after the review, nothing
+is sent and you see the new review.
+
+## Delete a vault or a disk
+
+Open **Assets**, then **Vaults** or **Disks**, and select a row to see its
+details. **Delete Vault** removes the vault and its key. **Delete Disk** removes
+the disk of a machine from an imported image. The review names the machine that
+has the same hostname. You cannot undo a deletion. Without a backup, the data
+cannot be recovered.
+
+Stop the machine first. The desktop does not delete storage that Scuro reports
+with a problem, because it can still hold data. If Scuro reports no ID, the
+details show the terminal command that deletes the vault or disk.
+
+## Delete an image
+
+Open **Assets**, then **Images**. The list shows the space that each image uses
+on the host. Select an image to see its details and the machines that use it,
+then select **Delete Image**. The review names the vaults and disks that need the
+image. A sealed vault opens only with the build that it last started with.
+
+Remove the machines that use the image first. Only the user who signed an image
+or root can delete it. An image that cannot start can be deleted too. You cannot
+undo a deletion. To use the image again, build or install it, or import the
+original disk.
+
+If the image was built again after you opened the review, nothing is deleted.
+
+**Delete Unusable Images** shows if the list has images that no machine can start
+from, such as an image without a valid signature. The review gives the reason,
+the size and the storage that needs each one. Scuro then deletes them one after
+the other, and you see a result for each. If you close the review during this,
+the rest of the images stay.
+
+## Forward a port
+
+A forward lets the programs on the host reach a service in a machine. Open
+**Network**, then **Forwards**, and select **Add Forward**. Choose a running
+machine, its port and the port on the host. The policy of the machine must open
+the port to this host. For SSH, use **Open Terminal**.
+
+The forward is for HTTP and listens only on `127.0.0.1`. Scuro makes a new key
+for it and writes the key to a file. Each request needs the header
+`Authorization: Bearer KEY` with this key. A browser cannot send it. The result
+names the key file, and `scuro forward ls` shows it again later.
+
+A forward continues after you close the desktop. It ends when you sign out of
+the host, or when you select it and then **Stop Forward**. Programs that use it
+lose the connection.
+
+## Choose the host on Windows
+
+The desktop starts with the default WSL distribution and its default Linux user.
+Select the host in the header to choose another distribution. Every command
+and terminal then uses that distribution and account. Opening the desktop can
+start the distribution.
+
+An explicit choice is saved. If that distribution or its account changes, the
+desktop asks you to choose again. It does not use another one. To forget the
+choice, select **Use WSL Default**.
+
+## Screens
+
+The sidebar follows the terminal dashboard. Press a number to open a screen
+when you are outside a form field. Press `/` to focus a search field.
+Select **Collapse** at the bottom of the sidebar, or press Ctrl+B, to show only
+the icons.
+
+The panel on the right counts your routes, images, storage and other resources
+on every screen. Below them are the errors and warnings of the host checks, and
+the number of outdated components.
+Select a count to open its list. Select **Collapse** or press Ctrl+I to show
+only the icons and counts. A window of 960 pixels or less always shows them this
+way.
+
+Right-click a machine in a list, or select the three dots in its row, to act on
+it from there. The menu shows only what Scuro allows for that machine, such as
+**Start**, **Stop**, **Open Terminal**, **Open Logs**, **Copy Files** and **Edit Policy**.
+
+Press Ctrl+K to find a machine, a project, a route, a screen or an action by
+name. For example, enter `stop web` and press Enter. The search uses the last
+read, so refresh first if something is missing.
+
+Press Ctrl+N to create a machine. Press Ctrl+R or F5, or select the refresh icon
+at the bottom right, to read the host again. Settings lists all shortcuts.
+To read the host each time you come back to the window, set **Refresh on Return**
+to **On** in Settings. It is off by default. An open dialog delays the refresh
+until you close it, and a read of the last 10 seconds is not repeated.
+
+The icon beside a hostname, an SSH command or an address copies it. Run the SSH
+command in a terminal of the host. The address of a route, such as
+`web.scuro:8080`, works only inside the machine that the route starts from. The
+address of a forward works on the host.
+
+The window opens again on the last screen, with the size that it had when you
+closed it. On Windows it also keeps its position. If that monitor is gone, the
+window moves to one that is there.
+
+| Key | Screen | What you can inspect |
+| --- | --- | --- |
+| 1 | Home | Read the machine counts by state and search by name or image. Select a project to see its checks and to change it. |
+| 2 | Machines | Search by name or image, filter by state and select a column to sort. Select **Group by Project** to see each project with its machines. A machine in two projects appears in both. Select a machine to manage it and to see its resources, access and guest reports. Press Esc to leave the details. |
+| 3 | Network | Review routes, host firewall access and forwards. Add or stop a [forward](#forward-a-port). Show the routes as a diagram. A blocked route shows the change that Scuro suggests. An allowed route does not confirm that the service responds. **Peers** lists the [paired hosts](#paired-hosts). |
+| 4 | Assets | Inspect images, guest kernels, vaults and disks. Select an image, a vault or a disk to see its details or delete it. |
+| 5 | Access | Compare the rule counts under **Machine Rules** and select a machine to see its rules. Select a policy file to review it, compare it with a machine and apply it. |
+| 6 | Host | Inspect host checks and GPUs. Machines cannot use a GPU that is **Unsupported**. Filter checks to show only warnings and errors. Select **Open Dashboard** for the read-only terminal dashboard. **Upgrades** lists the [outdated components](#upgrade-scuro) of Scuro. |
+| 7 | Settings | Adjust theme, spacing, sidebar and host panel, background, animations, the Home row limit and the refresh on return. Check the host and Linux account. |
+
+Home shows five machines by default. Choose three, five or ten in Settings.
+Search covers all machines, and sorting applies before the row limit.
+State counts cover the whole host. The CPU and memory totals include
+running and paused machines. **CPU Use** and **Guest RAM** show the latest
+guest readings. A dash means a value is unavailable.
+
+Select a connection on Home to see the route details. Blocked routes
+appear first. Use the status filter on Network to narrow both the table
+and the diagram. An **Unknown** count means Scuro could not confirm the total.
+
+Details link to each other. A project leads to a blocked route, and the route
+leads to its machines. Select the arrow at the top left or press Esc to return
+one step to the link that you selected. The arrow has the name of that step.
+**Close** goes back to the screen, with the same search, filters, order and
+scroll position. In a form or a review, Esc closes the dialog. A new machine or a
+policy edit with changes stays open until you select **Cancel** or **Close**, and
+Esc in its review goes back to the form. If an item is no longer listed, was
+replaced or cannot be read, you return to the nearest one that is left and see
+the reason.
+
+The details of a machine list its **Projects** and **Connections**. Those that
+need attention come first. Select one to open it. A policy file with the same
+hostname does not count as the machine. **Unavailable** and **Incomplete list**
+mean that Scuro did not return everything, not that there is nothing.
+
+The top edge of the window or dialog lights up during a read or operation.
+It stays still with reduced motion or **Animations** set to **Off**.
+Display choices are saved locally when webview storage is available.
+**Reset Display Settings**, below these choices, asks first. Then it restores the
+defaults and keeps your host selection.
+
+**Theme** has two dark themes. **Dark** has strong colors on black. **Soft Dark**
+has less contrast, with muted colors on dark gray.
+The button in the title bar changes between the light theme and the dark theme
+that you used last.
+
+The [install guide](install.md#settings) lists where each setting is and how to
+reset it.
+
+## Upgrade Scuro
+
+A new release of Scuro brings new programs. The guest kernels, the images and the
+machines on the host stay as they are until you upgrade them. **Upgrades** on Host
+lists each component with the installed and the available version. **Outdated**
+components come first, with the reason and the next step. The details of a machine
+also say when it uses old versions.
+
+1. Upgrade the Scuro programs with their package or installer, then select
+   **Refresh**.
+2. Read the steps under **Upgrades**. Stop the machines that a step names. Their
+   vaults open only with the installed image.
+3. Select **Open Upgrade**. A terminal shows the plan and asks before it changes
+   anything. It can ask for your `sudo` password.
+4. Return to Desktop and select **Refresh**. Restart the machines that are still
+   outdated.
+
+The upgrade does not stop a running machine. The list compares only what is on the
+host. The terminal also asks kernel.org for newer Linux versions, so its plan can
+be longer. An image that was built on this host needs its Scuro folder. Run
+`scuro upgrade` in that folder. **Not Compared** means that Scuro cannot compare
+the component, such as an imported disk with its own system.
+
+An encrypted vault opens only with the kernel and the image that its machine uses
+now. The upgrade changes the vault to open with the new ones, and its data stays the
+same. Before that, the terminal asks if it can continue without a backup. To save backups, answer no and run `scuro upgrade` with a backup folder. The [guide of Scuro](https://github.com/frizzoot/Scuro/blob/main/docs/upgrade.md)
+describes the backups and what to do after a failure.
+
+## Paired hosts
+
+Scuro can pair two hosts, so that a machine on one can connect to a machine on
+the other. In Scuro this is experimental. Set up and pair the hosts in a terminal
+with `scuro peer`, as the [guide of Scuro](https://github.com/frizzoot/Scuro/blob/main/docs/peers.md)
+describes. Desktop shows the result under **Peers** on Network. It cannot manage
+the machines of the other host.
+
+Select a host to see its address, fingerprint and connections. The list says that
+this host trusts the other one, not that it responds. **Check** connects to it
+once and confirms its key. This can take 15 seconds. If the address is
+**None**, only the other host can connect. WSL2 on Windows usually connects to
+others and does not accept a connection from them.
+
+To let a machine here connect to one on a paired host, select **Edit Policy** and
+add the hostname and the name of that host, such as `web.lab` with port `8080`. To
+accept a connection from there, add the name of that host first, such as
+`lab/web`. Both hosts must allow the connection. Its status is **Remote** because
+Scuro checks only the policy on this host.
+
+## Messages and results
+
+The bottom bar shows the most recent message on one line: a host notice, or the
+state of a change or a copy when you leave its dialog. Point to a message that is
+cut off to read all of it. A new message replaces the one before it. Select
+**Dismiss** to clear it. A change or a copy that still runs then shows again. You
+can change hosts after the operation returns.
+
+Select the bell in the bottom bar to open **Activity**. It lists the last 20
+changes that you submitted, with the time and the result. Use it to find a
+result after its message was dismissed or replaced.
+
+| Result | What to do next |
+| --- | --- |
+| Confirmed | Scuro confirmed the change at that time. The host can have changed since then. |
+| Partly Completed | Check the machine before you continue. |
+| Unconfirmed | The request can still be running. Refresh and check the list before you try again. |
+| Rejected | Correct the cause or start a new review. |
+| Not Completed | A copy stopped with an error. Files that were already copied stay. Correct the cause and copy again. |
+| Cancelled | You cancelled a copy. Files that were already copied stay. |
+| Review Changed | Nothing was sent. Start a new review. |
+
+**View Machines**, **View Forwards** and the similar buttons open the list to
+check.
+Activity never repeats a change. **Clear History** removes the results and
+keeps a change in progress. The list also clears when you close the desktop,
+or when the host or its account changes.
+
+The end of the bottom bar shows the state of the latest read.
+
+| State | Meaning |
+| --- | --- |
+| Last Read | Scuro returned every section. An empty list means that there are no entries. |
+| Partial Read | Some sections are missing or incomplete. The rest is current. |
+| Read Failed | There is no current data. The desktop does not show the old lists. |
+
+Select **Partial Read** or **Read Failed** to see the reason, the affected
+sections and the time of the last read that returned data. **Retry** reads the
+host again. A failed host check, a blocked route or an invalid policy is a
+finding. It does not make a read partial.
+
+Refresh after a change in the CLI or the terminal dashboard.
+Closing the window leaves the machines running. For the full inventory, check that
+`scuro report -json` returns schema version 2. If that report is unavailable,
+the desktop can still show machines and host checks.
+
+The desktop reads the host at startup, on refresh and after a change. Scuro
+manages the machines, policies and storage. If you close the window during a
+change or a copy, the desktop asks first. The change continues without the
+window, but the copy stops. The desktop does not install Scuro or run a separate
+management service.
+
+On Windows, drag the header to move the window. Double-click the header
+to maximize the window or restore its size. Drag an edge or a corner to
+resize the window. On Linux, use the standard window controls.

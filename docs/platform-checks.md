@@ -1,0 +1,172 @@
+# Platform checks
+
+This page records what was checked outside the automated tests, and what is
+still open. A preview for a platform needs the cases of that platform.
+A cross-build or a test with simulated replies does not show that a platform
+works. The [release steps](release.md#what-a-release-needs) use these results.
+
+| Status | Meaning |
+| --- | --- |
+| Pass | The case ran on that platform with a real host. |
+| Stand-in | The real app and the real Scuro commands and service ran. A stand-in replaced the Scuro helper, so no VM ran. |
+| Part | Some of the case ran. The notes say what is open. |
+| Tests | Only the automated tests cover it. |
+| Not Run | There is no result. |
+
+## Cases
+
+The cases ran on 2026-12-23 with the development versions of Desktop and Scuro of
+that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of
+a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux distribution ran again.
+
+| Case | Linux | Windows 11 |
+| --- | --- | --- |
+| N1. Missing Scuro, stopped service, old report, empty host, failed host check | Stand-in | Part |
+| N2. Two distributions with the same VM name, a name with spaces, another WSL default | Does not apply | Tests |
+| N3. Removed distribution, changed account, failed selection, **Use WSL Default** | Does not apply | Part |
+| N4. Create, wait for SSH, save a file, stop, start and read it again | Pass | Pass |
+| N5. Capacity shortfall, delayed SSH, failed start, pending close, lost reply | Stand-in | Tests |
+| N6. Policy that changed after its review, live change with a failed save | Stand-in | Part |
+| N7. Remove a machine, then its vault and an imported disk | Part | Part |
+| N8. Policy file from a path with spaces, cancel, then create | Stand-in | Not Run |
+| N9. Failed project rule, restricted account, blocked route, return by keyboard | Stand-in | Part |
+| N10. Window sizes, themes, scaling and long names | Part | Part |
+| N11. Drag, Snap, resize, minimize, maximize and close at 100%, 125% and 150% | Does not apply | Part |
+| N12. Debian, Fedora and Arch | Part | Does not apply |
+| N13. Paired hosts: list, check, lost connection, removed trust, a connection between two machines | Part | Part |
+| N14. Delete an image after its review, and an image that was built again after the review | Pass | Not Run |
+| N15. **Upgrades** beside `scuro upgrade -check`, then **Open Upgrade**, a stopped machine with a vault and a restart | Not Run | Pass |
+
+### Notes for Linux
+
+- **N1.** Desktop named the cause each time, and **Refresh** recovered without a
+  restart. An account without permission to use Scuro sees the command for the
+  administrator.
+- **N4.** The `.deb` ran in Ubuntu in WSL2, and its window opened on Windows 11. It
+  created and started a real VM, and opened its terminal. A file in the VM was still
+  there after a stop and a start. The same case in a Linux desktop session is open.
+- **N5.** The Scuro command was stopped while the service still started the
+  machine. The result was **Unconfirmed**, the machine was started once, and
+  **Activity** still showed the result after a later change. Closing the window
+  during a start asked first. Delayed SSH and a capacity shortfall are only in
+  the automated tests.
+- **N6.** A change in the terminal after the review made Desktop refuse the
+  apply. The policy of the terminal stayed. The failed save is only in the
+  automated tests.
+- **N7.** The real VM was removed and its vault deleted. The rest ran with a
+  stand-in: an imported disk was deleted after its review, and Desktop refused a
+  disk without an ID and the vault of a running machine. Replaced storage is only
+  in the automated tests.
+- **N8.** The path had spaces and a letter outside ASCII. Cancel created nothing.
+  The saved policy had the rules of the file.
+- **N9.** An account saw the machine of another account in the list. Desktop
+  showed no rule of it, and Scuro refused to stop or pause it.
+- **N10.** 36 views had no cut control and no side scroll at 740 × 520,
+  1120 × 760 and 1390 × 860, in both themes. Two sizes were repeated at 200%.
+  High contrast is open.
+- **N13.** Two Scuro services on one computer were paired over SSH. The adapter
+  listed the other host on both sides, and the check confirmed its key. It named
+  the cause when SSH was stopped, when the other host had removed the trust and
+  when only the other host could connect. The other end of the test on Windows 11
+  was a VM on a Linux host.
+- **N14.** Desktop refused to delete an image that was built again after the
+  review, and deleted it after a new one.
+
+### Notes for Windows 11
+
+- **N1.** A distribution without Scuro shows that Scuro is missing.
+- **N3.** The selection returned from a distribution without Scuro. The rest is in
+  the automated tests.
+- **N4.** A file of 2 GB was copied to a real VM and was still there after a stop and
+  a start. A copy that was cancelled before that did not harm the next one.
+- **N6 and N7.** Comparing, applying and editing a policy passed, and so did
+  removing a machine and deleting its vault. A change in the terminal after the
+  review made Desktop refuse the apply. An imported disk is open.
+- **N9.** The project and connection workflow passed. A restricted account is open.
+- **N10 and N11.** The window passed on one monitor at several scales. The CI places
+  real windows on Windows Server 2025. Two monitors and Snap Layouts are open.
+- **N13.** WSL2 was paired with a second computer over SSH. Desktop listed that
+  host, and the check confirmed its key. A VM read a page from a VM on the other
+  computer after **Edit Policy** allowed the route. When the other host had removed
+  the pairing, the connection failed.
+- **N15.** The page showed the same components as `scuro upgrade -check -offline`.
+  After the image was built again, the stopped machine was **Outdated**. **Open
+  Upgrade** changed its vault in the terminal. The machine then started on the new
+  image, and its file was still there.
+
+## Linux distributions
+
+One build ran on each distribution as a regular account, with the packages of that
+distribution and a stand-in helper. It read the host, started a saved machine,
+changed a label and created a machine. The build needs glibc 2.34, GTK 3 and
+WebKitGTK 4.1.
+
+| Distribution | WebKitGTK | Result |
+| --- | --- | --- |
+| Debian 12 | 2.50.6 | Stand-in |
+| Debian 13 | 2.52.6 | Stand-in |
+| Ubuntu 22.04 | 2.50.4 | Stand-in |
+| Ubuntu 24.04 | 2.52.6 | Stand-in |
+| Ubuntu 26.04 | 2.52.0 | Stand-in |
+| Fedora 45 | 2.54.1 | Stand-in |
+| Arch, 2026-12-23 | 2.54.5 | Stand-in |
+
+These runs used X11, the Openbox window manager and software rendering in a
+container. Wayland, GNOME, KDE Plasma and a graphics card are open. **Open
+Dashboard** opened in xterm. Without a terminal, Desktop showed the command to
+run. The other launchers are open.
+
+WebKitGTK can show an empty window with the NVIDIA driver. If this happens, start
+Desktop with `WEBKIT_DISABLE_DMABUF_RENDERER=1`. The background then has no blur.
+This is not checked on an NVIDIA host.
+
+## Packages
+
+Each package was installed with the package manager of the distribution, which
+also installed GTK and WebKitGTK. Desktop then started as a regular account, and
+the package was updated, set back to the earlier version, removed and installed
+again. Each time, the settings of the account and the files of Scuro stayed the
+same, and nothing of the package was left after a removal.
+
+| Package | Distributions | Result |
+| --- | --- | --- |
+| `.deb` | Debian 13, Ubuntu 22.04, Ubuntu 26.04 | Pass, without a Scuro. In Ubuntu in WSL2, it ran with Scuro and a real VM. |
+| `.rpm` | Fedora 45 | Pass, without a Scuro |
+| `.pkg.tar.zst` | Arch, 2026-12-23 | Pass, without a Scuro |
+| `.zip` | Windows 11 | Part. The program from the ZIP file ran the cases of 2026-12-23. In Wine, it starts from a path with spaces and asks for WebView2. |
+
+Two builds of one revision in different folders gave the same files. The ZIP file
+that GitHub made for a candidate was the same as one from another computer. The
+Linux programs differed only in the version text of the C compiler and the build
+IDs, because one computer had an older update of the compiler. The menu
+entry is not checked in a desktop environment.
+
+## Defects found
+
+| Defect | State |
+| --- | --- |
+| A reason with a detail line read as one sentence. | Fixed |
+| On Windows, a renamed program started with new display settings. | Fixed, open on Windows 11 |
+| Guest kernels were always missing, and the bottom bar said **Partial Read**, because Scuro had changed the name of that list. | Fixed |
+| Buttons moved when a check returned, a question opened or a message appeared in a window. | Fixed |
+| Without a font for symbols, as on a minimal Fedora, the arrows of the sections in the details show as boxes. | Fixed |
+| The bottom bar cuts a long system name, such as the one of Fedora. | Fixed. A window of 960 pixels or less still cuts it and shows all of it under the pointer. |
+| Without a systemd user session, the read is partial and the reason for the forwards is only `exit status 1`. | Open in Scuro |
+
+## Repeat a check
+
+Use a test account and disposable machines. Do not interrupt a change on a
+machine that you need. Stop the Scuro command of a test machine instead. Keep
+reports, hostnames and paths of a real host out of this page.
+
+Record the following for each run. Run a case again after a change of the
+adapter, a runtime package or the build.
+
+```text
+Case and status:
+Desktop revision and SHA-256 of the program:
+Scuro revision:
+System, desktop session or WSL2 version:
+WebKitGTK or WebView2 version, terminal and scale:
+Expected and observed:
+```

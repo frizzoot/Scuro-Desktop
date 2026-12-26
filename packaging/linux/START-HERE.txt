@@ -1,0 +1,25 @@
+Scuro Desktop @VERSION@ for Linux x86-64
+
+This is a preview. The files are not signed. Compare the archive with
+SHA256SUMS from the release before you use it.
+
+You need:
+- glibc 2.34 or later, GTK 3 and WebKitGTK 4.1
+- an installed Scuro that your account can use. Desktop does not install Scuro.
+
+To start:
+1. Run `scuro doctor` in a terminal. It must work without sudo.
+2. Run `./scuro-desktop` in this folder. Do not run it as root.
+
+To remove Desktop, delete this folder. Your machines, vaults, policies and the
+Scuro installation stay. Desktop keeps its settings in these folders, which you
+can also delete:
+  ~/.config/scuro-desktop
+  ~/.local/share/scuro-desktop
+  ~/.cache/scuro-desktop
+
+A package for Debian, Ubuntu, Fedora or Arch adds Desktop to the application
+menu. See https://github.com/frizzoot/Scuro-Desktop/blob/main/docs/install.md
+
+LICENSE.txt has the license. THIRD-PARTY-NOTICES.txt has the licenses of the
+code and fonts of others.

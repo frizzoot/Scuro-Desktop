@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Scuro Desktop
+Comment=Create, start and open Scuro machines
+Exec=scuro-desktop
+Icon=scuro-desktop
+Terminal=false
+StartupNotify=true
+StartupWMClass=scuro-desktop
+Categories=System;Emulator;
+Keywords=Scuro;VM;virtual machine;

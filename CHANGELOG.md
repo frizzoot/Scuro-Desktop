@@ -1,0 +1,41 @@
+# Changelog
+
+## v0.1.0-alpha.1
+
+This is the first preview. Use it with Scuro v0.1.0-alpha.1.
+
+- Create a machine from the default settings, a listed policy or a policy file.
+  Review the image, resources and access first, then start it and open a terminal
+  when SSH responds.
+- Start, stop, restart, pause and resume a machine, change its label, copy files
+  to or from it, and remove it. A change is refused if the machine was replaced
+  after you opened it.
+- Check that a port of a machine responds and that its measured boot is correct.
+  Open its logs, or the console of an imported machine, in a terminal.
+- Add and stop forwards from the host to a port in a machine.
+- Review a policy, compare it with a machine, edit its common rules and apply
+  exactly the changes on screen.
+- Create projects, add and connect machines, and see why a check fails.
+- Save the policy of a machine to a file, and start another machine from it.
+- See routes, host access, forwards, images, kernels, vaults, disks, GPUs and
+  the checks of the host. Delete a vault, a disk or an image after a review, or
+  all images that cannot start.
+- See which kernels, images and machines are older than the installed Scuro, and
+  open the upgrade in a terminal.
+- See the hosts that this one is paired with, check that one responds, and allow a
+  connection to or from a machine there. Peers are experimental in Scuro.
+- Find machines, projects, routes, screens and actions with Ctrl+K.
+- Choose the WSL2 distribution on Windows. Every command uses that distribution
+  and account.
+- Packages for Debian, Ubuntu, Fedora and Arch, an archive for other Linux
+  distributions and a ZIP file for Windows.
+
+Known limits:
+
+- Windows is experimental, and no program has a signature.
+- A machine cannot be cloned here. Use `scuro clone` in a terminal.
+- Without a systemd user session on Linux, a read is partial and the reason for
+  the forwards is only `exit status 1`.
+- Only NVIDIA GPUs of the Turing generation (GTX 16, RTX 20) or newer can go to a
+  machine, and only on a Linux host. Machines without a GPU run on any host.
+- The [platform checks](docs/platform-checks.md) list what is not tested yet.

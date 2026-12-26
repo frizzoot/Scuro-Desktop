@@ -1,0 +1,40 @@
+name: Problem with Scuro Desktop
+description: Something does not work, or a message is not clear.
+body:
+  - type: markdown
+    attributes:
+      value: Remove hostnames, account names, paths and policy contents that you do not want to publish.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What did you do, what did you expect and what happened? Copy the message, if there is one.
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop version and revision
+      description: Settings shows both under About.
+    validations:
+      required: true
+  - type: input
+    id: scuro
+    attributes:
+      label: Scuro version
+      description: The output of `scuro version`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: For example Windows 11 25H2 with Ubuntu 24.04 in WSL2, or Fedora 45 with GNOME.
+    validations:
+      required: true
+  - type: checkboxes
+    id: terminal
+    attributes:
+      label: The same command in a terminal
+      options:
+        - label: The command works in a terminal of the same host and account.

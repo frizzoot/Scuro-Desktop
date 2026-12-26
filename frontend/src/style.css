@@ -1,0 +1,729 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #0f0f12; font: 14px/1.4 'Archivo Variable', sans-serif }
+/* The title bar stays dark in both themes. Match its foreground and the
+   active screen to the corresponding Scuro.io section. */
+@property --bright { syntax: '<color>'; inherits: true; initial-value: #bbbaf3 }
+@property --deep { syntax: '<color>'; inherits: true; initial-value: #4a46ac }
+[data-page=Home]     { --bright: #bbbaf3; --deep: #4a46ac }
+[data-page=Machines] { --bright: #ff9d66; --deep: #934010 }
+[data-page=Network]  { --bright: #f88ada; --deep: #972582 }
+[data-page=Assets]   { --bright: #f8be73; --deep: #7a4806 }
+[data-page=Access]   { --bright: #78f0de; --deep: #0d6962 }
+[data-page=Host]     { --bright: #8cbfff; --deep: #1b5499 }
+[data-page=Settings] { --bright: #82eefc; --deep: #0c6780 }
+
+/* Navigation and inventory icons share their destination's palette. */
+[data-page] { --accent: var(--bright) }
+.light, .light [data-page] { --accent: var(--deep) }
+
+.shell {
+  --ink: #f1f2f4;
+  --sub: #afb5bf;
+  --edge: #34343a;
+  --paper: #0b0c1480;
+  --scene: saturate(135%) brightness(74%);
+  --rail-bg: #11121bd9;
+  --glass: #151722bf;
+  --line: #e4e6ff32;
+  --panel: #17181c;
+  --field: #1e2025;
+  --on-fill: #0f1013;
+  --focus: #fff;
+  --focus-gap: #0c0d16;
+  --good: #8be1c4;
+  --warn: #f6bc70;
+  --bad: #ff968b;
+  --mono: 'JetBrains Mono Variable', monospace;
+  --row: 6px;
+  --space: clamp(9px, round(1vw, 1px), 15px); /* Whole pixels: WebKit scrolls a list for a part of one. */
+  --inset: 12px;
+  --rail: clamp(148px, round(13.5vw, 1px), 170px);
+  --host-panel: var(--rail);
+  --control: 30px;
+  color-scheme: dark;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink);
+  isolation: isolate;
+  position: relative;
+  background: #0f1013;
+}
+/* Paint the frame inside the window. Keep the caption and resize targets flush.
+   At a display scale such as 125%, the page can be up to one pixel larger than
+   the window, which cuts off its right and bottom edges. The second pixel of
+   the frame stays visible. */
+.shell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--edge));
+  border-top-color: var(--bright);
+}
+/* The activity line never takes space or intercepts the window controls. */
+.shell.busy::before,
+dialog:is([aria-busy=true], :has([aria-busy=true])) .dialog-title::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 3px;
+  background: linear-gradient(90deg, var(--bright), #72e6cf, #bda7ff, #ffad81, var(--bright)) 0 0 / 200% 100%;
+  pointer-events: none;
+}
+@keyframes reading { to { background-position: 200% 0 } }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .shell.busy:not(.still)::before,
+  .shell:not(.still) dialog:is([aria-busy=true], :has([aria-busy=true])) .dialog-title::before {
+    animation: reading 2.4s linear infinite;
+  }
+}
+/* The blur makes the lights of a screen one smooth scene. It would fade the
+   edges, so the scene is larger than the window. */
+.backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; filter: var(--scene) }
+.backdrop div { position: absolute; inset: -48px; visibility: hidden; opacity: 0; filter: blur(20px) }
+.backdrop .shown { visibility: visible; opacity: 1 }
+/* The track does not cut across a panel. Colors of the system stay in use for
+   high contrast. */
+.shell { scrollbar-color: color-mix(in srgb, var(--sub) 55%, transparent) transparent }
+.shell * { scrollbar-width: thin }
+@media (prefers-reduced-motion: no-preference) {
+  .shell:not(.still) { transition: --bright .32s ease, --deep .32s ease }
+  .shell:not(.still) .backdrop div { transition: opacity .48s ease-in-out, visibility .48s }
+}
+:is(.light, .soft) header { background: linear-gradient(100deg, #0b1016 8%, #0a141fe0 65%, #07111cf2) }
+.light {
+  color-scheme: light;
+  --ink: #0e141a;
+  --sub: #3f5162;
+  --edge: #c8d0d9;
+  --paper: #f3f5f8b8;
+  --scene: invert(1) hue-rotate(180deg) saturate(150%) brightness(108%);
+  --rail-bg: #f8fafce8;
+  --glass: #f8fafcc9;
+  --line: #3e506135;
+  --panel: #f8fafc;
+  --field: #e6ebf0;
+  --on-fill: #fff;
+  --focus: #0c0d16;
+  --focus-gap: #fff;
+  --good: #126953;
+  --warn: #875400;
+  --bad: #b03926;
+}
+/* The dark theme with less contrast: muted colors over charcoal instead of
+   black. */
+.soft {
+  --paper: #14161cc2;
+  --scene: saturate(120%) brightness(118%);
+  --rail-bg: #15171de8;
+  --glass: #181a20cc;
+  --panel: #1c1f26;
+  --field: #242831;
+  --edge: #3b404b;
+}
+@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+  header, nav, .host-panel, footer, .panel, article > .notice {
+    backdrop-filter: blur(18px) saturate(130%);
+  }
+  .panel {
+    background-image: linear-gradient(120deg, color-mix(in srgb, var(--accent) 6%, transparent), transparent 64%);
+    box-shadow: inset 0 1px #ffffff0d, 0 4px 14px #02041012;
+  }
+  dialog::backdrop { backdrop-filter: blur(5px) }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .backdrop { display: none }
+  .shell { --paper: #101114; --rail-bg: var(--panel); --glass: var(--panel) }
+  .shell.light { --paper: #eef0f2 }
+  .shell.soft { --paper: #15171d }
+  .shell header { background: #0b1016 }
+  .shell .panel-heading .search input { background: var(--panel) }
+}
+.solid { --paper: #101114; --rail-bg: var(--panel); --glass: var(--panel) }
+.solid.light { --paper: #eef0f2 }
+.solid.soft { --paper: #15171d }
+.solid header { background: #0b1016 }
+.solid :is(header, nav, .host-panel, footer, .panel, .notice), .solid dialog::backdrop { backdrop-filter: none }
+.solid .panel { background-image: none; box-shadow: none }
+.compact { --row: 3px }
+h1, h2, h3, p, dl, dd { margin: 0 }
+h1 { font-size: 22px; letter-spacing: -.025em; line-height: 1.2; margin-bottom: 8px }
+h2 { font-size: 15px; letter-spacing: -.015em }
+h3 { font-size: 14px; padding: 9px var(--inset) 0 }
+p { color: var(--sub); max-width: 78ch }
+small { display: block; color: var(--sub); font: 12.5px/1.45 'Archivo Variable', sans-serif }
+code, .value, kbd, dt, footer, th { color: var(--sub); font: 12px/1.5 var(--mono) }
+code { color: var(--accent) }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+button, input, select {
+  border-radius: 0;
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  padding: 4px 9px;
+}
+button, select, label { cursor: pointer }
+button {
+  --tone: var(--accent);
+  background: transparent;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  font-weight: 550;
+}
+button:where(:enabled:hover), select:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)) }
+button:where(:enabled:active) { background: color-mix(in srgb, var(--accent) 23%, var(--panel)) }
+button:disabled { cursor: not-allowed; opacity: .6 }
+input:not([type=checkbox]), select { min-height: var(--control); font-size: 13px }
+input::placeholder { color: var(--sub) }
+input[type=checkbox] { margin: 0; accent-color: var(--accent); vertical-align: middle }
+/* The gap separates filled controls from the ring even when their colors match. */
+:focus-visible:not(.name, article), tr:has(.name:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--focus-gap);
+  scroll-margin: 5px;
+}
+/* Keep the indicator inside flush rows and native caption targets. */
+:is(.side, .caption, .target, .messages, .read) button:focus-visible,
+.route-link:focus-visible, summary:focus-visible, tr:has(.name:focus-visible) {
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 3px var(--focus-gap);
+}
+@media (forced-colors: active) {
+  :focus-visible:not(.name, article), tr:has(.name:focus-visible) { outline-color: Highlight }
+}
+article:focus { outline: none }
+svg { flex: none }
+header, footer, .tools, .connection, .filters, footer span, .host-line, .dialog-title, .preferences label, .route {
+  display: flex; align-items: center; gap: 8px;
+}
+header {
+  --focus: #fff;
+  --focus-gap: #0c0d16;
+  background: linear-gradient(100deg, #0b1016ed 8%, #08111b80 65%, #07111cdb);
+  color: #f1f2f4;
+  border-bottom: 1px solid #ffffff30;
+  height: 40px;
+  padding: 1px var(--inset) 0;
+  gap: 0;
+}
+.brand { display: flex; flex: none; width: calc(var(--rail) - var(--inset) - 1px); align-items: baseline; gap: 6px; font-size: 22px; line-height: 1; font-weight: 900; letter-spacing: -.04em }
+.brand span { color: var(--bright); font: 550 11px var(--mono); letter-spacing: 0 }
+.connection { font: 12px var(--mono); border-left: 1px solid #ffffff45; padding-left: var(--space); min-width: 0 }
+.connection bdi, footer .host, footer .version { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.tools { margin-left: auto; padding-left: 12px; gap: 8px; flex: none; color-scheme: dark }
+.tools button { background: color-mix(in srgb, var(--bright) 12%, #0f1218); border: 1px solid color-mix(in srgb, var(--bright) 50%, #0f1218); padding: 0 8px; justify-content: center; font-size: 13px; height: 27px }
+.tools button:enabled:hover { border-color: var(--bright); background: var(--bright); color: #0f1013 }
+header:has(.caption) {
+  --wails-draggable: drag;
+  user-select: none;
+  padding-right: 0;
+}
+.tools, .caption { --wails-draggable: no-drag }
+.caption { display: flex; margin: 0 0 0 10px; align-self: stretch; flex: none }
+.caption button { width: 46px; color: #f1f2f4; justify-content: center; padding: 0 }
+.caption svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2 }
+.caption button:hover { background: #ffffff20; color: white }
+.caption .close:hover { background: #c42b1c }
+
+.workspace { display: grid; grid-template-columns: var(--rail) minmax(0,1fr) var(--host-panel); grid-template-rows: minmax(0,1fr) }
+/* The sidebar and the host panel mirror each other. */
+.side { background: var(--rail-bg); padding: 8px 5px; display: flex; flex-direction: column; gap: 2px; overflow: auto }
+nav { border-right: 1px solid var(--line) }
+.side button { position: relative; padding: 7px 8px; gap: 8px; color: var(--sub); border-left: 3px solid transparent }
+.railOnly .workspace { grid-template-columns: 48px minmax(0, 1fr) var(--host-panel) }
+.panelOnly { --host-panel: 48px }
+.side.closed button { justify-content: center; padding: 8px 3px 8px 0 }
+.closed kbd { display: none }
+.closed .alert-dot { position: absolute; top: 3px; right: 3px }
+.side button > svg { color: var(--accent) }
+.side button:hover { color: var(--accent) }
+nav [data-page=Settings] { margin-top: auto }
+.side .fold > svg { color: inherit }
+nav [aria-current] { color: var(--accent); border-color: currentColor; background: color-mix(in srgb,var(--accent) 10%,var(--panel)) }
+kbd { margin-left: auto; font-size: 11px; color: inherit }
+.alert-dot { width: 6px; height: 6px; background: var(--warn) }
+.host-panel { border-left: 1px solid var(--line) }
+.host-panel [role=group] { display: grid; gap: 2px }
+.host-panel .checks { margin-top: auto }
+.host-panel button { gap: 4px; padding-right: 6px; border-left: 0; white-space: nowrap }
+.host-panel button > svg { margin-right: 4px }
+.host-panel .count { margin-left: auto; color: var(--ink); font: 12px var(--mono) }
+.host-panel .alert-dot { background: var(--bad) }
+.checks button > svg { color: inherit }
+.checks .error > svg { color: var(--bad) }
+.checks .warning > svg { color: var(--warn) }
+.host-panel.closed button { gap: 3px; padding-inline: 0 }
+.host-panel.closed :is(svg, .count) { margin: 0 }
+article { background: var(--paper); padding: var(--space); overflow: auto; overflow-wrap: anywhere }
+footer { min-height: 30px; padding: 1px var(--inset); border-top: 1px solid var(--line); background: var(--rail-bg); gap: 16px; font-size: 11px }
+footer span { white-space: nowrap }
+footer :is(.host, .version) { display: block; max-width: 30ch }
+footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width: calc(24ch + 17px); justify-content: flex-end }
+.read .text-button { padding: 3px 0; font: inherit; text-decoration: underline; text-underline-offset: 3px }
+.read .text-button.error { color: var(--bad) }
+.read .text-button.warning { color: var(--warn) }
+.read small { font-size: 11px }
+.sections { display: flex; flex-wrap: wrap; gap: 0 16px }
+.notifications { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px; font: 13px/1.4 'Archivo Variable', sans-serif }
+/* The control stays within the resting height of the footer. */
+.bell { flex: none; width: 24px; height: 24px; margin: 1px 0; padding: 0; justify-content: center; border: 1px solid var(--line) }
+.bell:enabled:hover { border-color: var(--accent) }
+.notifications:has(.notice) svg { color: var(--accent) }
+/* One line, so the footer keeps its height. A message that is cut off shows in
+   full above it. */
+.messages { position: relative; flex: 1; min-width: 0; align-self: stretch; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr) }
+.messages .whole {
+  position: absolute; bottom: 100%; left: 0; z-index: 1;
+  width: max-content; max-width: min(620px, 100vw - 60px); max-height: 50vh; overflow: auto; overflow-wrap: anywhere;
+  padding: 8px 10px; background: var(--field); border: 1px solid var(--line); border-left: 2px solid var(--accent); color: var(--ink);
+}
+.messages .warning .whole { border-left-color: var(--warn) }
+.messages .error .whole { border-left-color: var(--bad) }
+.messages .operation { padding: 1px 0 1px 10px; border-width: 0 0 0 2px; margin: 0; background: transparent }
+.messages .operation p { flex: 1; max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.messages .notice.operation button { flex: none; min-height: 24px; white-space: nowrap; padding: 2px 7px; font-size: 12px; color: var(--ink) }
+.panel, .notice { background: var(--glass); border: 1px solid var(--line); min-width: 0 }
+.notice, .empty { padding: 9px var(--inset) }
+.notice { border-left: 3px solid var(--accent); margin-bottom: 9px }
+.notice.warning { border-left-color: currentColor }
+.empty p, .notice p { margin-top: 3px }
+.stack { display: grid; gap: var(--space); min-width: 0; grid-template-columns: minmax(0, 1fr) }
+.panel-heading { display: flex; align-items: center; gap: 9px; padding: 3px var(--inset); min-height: 34px; border-bottom: 1px solid var(--line) }
+.panel-heading h2 { flex: none }
+.panel-heading small { font-size: 11px }
+.route-link svg { color: var(--sub) }
+.panel-heading .search { max-width: 235px; min-width: 120px; margin-left: auto }
+.panel-heading .search input { min-height: 26px; padding-block: 2px; border-color: var(--line) }
+.text-button { color: var(--accent); font-size: 13px; padding: 6px var(--inset); width: fit-content; max-width: 100% }
+.panel-heading .text-button { padding: 3px 0; margin-left: auto; flex: none }
+.panel-heading .search + .text-button { margin-left: 4px }
+.empty .text-button, .notice .text-button { padding-left: 0 }
+.totals {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0 auto 0 6px;
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.totals span { white-space: nowrap }
+.totals b { font-size: 15px; font-weight: 650 }
+.allocation { display: flex; align-items: center; gap: 10px; padding: 6px var(--inset); border-top: 1px solid var(--line); color: var(--sub); font-size: 12px }
+.allocation svg { color: var(--accent) }
+.allocation strong { color: var(--ink); font-variant-numeric: tabular-nums }
+.allocation strong + strong { padding-left: 10px; border-left: 1px solid var(--line) }
+.projects tr:last-child td { border-bottom: none }
+.route-link { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.4fr) 105px 14px; gap: 8px; padding: var(--row) var(--inset); min-height: 28px }
+.route-link + .route-link, .route-note { border-top: 1px solid var(--line) }
+.route-note { padding: 6px var(--inset); font-size: 12px; max-width: none }
+.tabs { display: flex; border-bottom: 1px solid var(--edge); gap: 18px; margin: -3px 0 8px; flex-wrap: wrap }
+.tabs button { color: var(--sub); padding: 5px 2px; border-bottom: 2px solid transparent }
+.tabs button:hover { color: var(--accent) }
+.tabs button[aria-pressed=true] { color: var(--accent); border-color: currentColor }
+.filters { flex-wrap: wrap; margin-bottom: 9px }
+.filters select { max-width: 175px }
+.filters .check { margin-top: 0 }
+.filters small { margin-left: auto }
+.filters small + small { margin-left: 4px }
+.search { flex: 1; position: relative; max-width: 380px; min-width: 185px }
+.search svg { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--sub) }
+.search input { width: 100%; padding-left: 31px }
+.table-scroll { overflow-x: auto }
+table { position: relative; width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums }
+th, td { padding: var(--row) var(--inset); border-bottom: 1px solid var(--edge) }
+th { background: var(--field); font-size: 11.5px; padding-block: 5px; white-space: nowrap }
+td { max-width: 40ch }
+.number { text-align: right }
+.number > :is(button, .usage) { justify-content: flex-end }
+.number > button { flex-direction: row-reverse; justify-content: flex-start } /* The arrow leaves the name above its numbers. */
+.table-scroll tr:last-child td { border-bottom: none }
+tr:has(.name) { cursor: pointer; user-select: none } /* App opens a row from any place. */
+tr:has(.name):hover, tr:focus-within { background: var(--field) }
+.name { padding: 0; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; display: block }
+.name:focus-visible { outline: none }
+.name:hover { background: transparent }
+td:has(.name) { width: 30% }
+td:has(.name) .value { font-size: 11px }
+.machines td:first-child { width: 27% }
+.machines td:nth-child(3):not([colspan]) { max-width: 24ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis } /* An image name never breaks. */
+.machines .short-label { display: none }
+/* A new value of a machine does not change the width of its column. */
+.machines .state { min-width: 80px }
+.machines td:nth-child(4):not([colspan]) { min-width: 9ch }
+.machines td:nth-child(8) { min-width: 108px }
+:is(.machines, .projects) .state { white-space: nowrap }
+.machines td:nth-child(n+5):not(:last-child) { white-space: nowrap }
+.more { width: 26px; color: var(--sub) }
+.more div { display: flex; align-items: center; justify-content: flex-end; gap: 2px }
+.copy-text { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: 4px }
+.copy-text bdi { min-width: 0 }
+.digits bdi { font: 13px var(--mono) }
+.copy-text button { flex: none; width: 22px; height: 20px; padding: 0; justify-content: center; color: var(--sub) }
+.copy-text button:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent) }
+.copy-text small:empty { display: none }
+td .copy-text { position: relative; flex-wrap: nowrap }
+td .copy-text .warning { position: absolute; left: 100%; padding: 0 4px; white-space: nowrap; background: var(--panel) }
+.row-menu { flex: none; width: 22px; height: 22px; padding: 0; justify-content: center; color: var(--sub) }
+.row-menu:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent) }
+.group :is(th, td) { background: color-mix(in srgb, var(--field) 72%, transparent); color: var(--sub); font: 13px/1.4 'Archivo Variable', sans-serif }
+.group th { box-shadow: inset 2px 0 var(--accent); white-space: normal; overflow-wrap: anywhere; font-weight: 650; padding-block: var(--row) }
+.group .state { font: 12px var(--mono) }
+.group:has(.name):hover :is(th, td) { background: var(--field) }
+.menu-back { position: fixed; inset: 0; z-index: 3 }
+.menu {
+  position: fixed; z-index: 4; min-width: 178px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--edge); box-shadow: 0 8px 24px #0207;
+}
+.menu:focus { outline: none }
+.menu button { width: 100%; padding: 5px 10px; font-size: 13px }
+.menu button:is(:hover, :focus) { background: var(--field); outline: none; box-shadow: inset 2px 0 var(--accent) }
+.menu button:is([data-action=stop], [data-action=remove]) { color: var(--bad) }
+.menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--edge) }
+.finder { width: min(640px, 94%); margin-top: 11vh; max-height: 78vh; overflow: hidden }
+.finder[open] { display: flex; flex-direction: column }
+.find { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px var(--inset); border-bottom: 1px solid var(--edge); color: var(--sub) }
+.find input { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; background: transparent; font-size: 15px }
+.find input:focus-visible { outline: none; box-shadow: none }
+.finder ul { flex: 0 1 auto; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 4px }
+.finder li { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 8px; cursor: pointer }
+.finder li svg { flex: none; color: var(--accent) }
+.finder li[aria-selected=true] { background: var(--field); box-shadow: inset 2px 0 var(--accent) }
+.finder li:is([data-action=stop], [data-action=remove]) svg { color: var(--bad) }
+.finder li kbd { margin: 0; padding: 1px 5px; border: 1px solid var(--edge) }
+.finder li :is(.label, .detail) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.finder li .label { font-weight: 600 }
+.finder li .detail { flex: 1 1 0; color: var(--sub); font-size: 13px }
+.finder li small { flex: none; width: 56px; text-align: right }
+.finder .empty { flex: none; border-top: 1px solid var(--edge) }
+.more svg { display: block }
+.fixed { white-space: nowrap }
+td .name:has(+ small), .name + small { display: inline-block; vertical-align: baseline }
+td .name:has(+ small) { margin-right: 6px }
+.usage { display: flex; gap: 6px; align-items: center; font: 12px var(--mono) }
+.usage progress { margin: 0; width: 46px; height: 6px }
+.usage progress::-webkit-progress-bar { background: var(--line) }
+.usage progress::-webkit-progress-value { background: var(--accent) }
+.route { justify-content: space-between }
+.route svg { color: var(--accent) }
+.connections { margin-bottom: 9px; padding: 10px; max-height: 60vh; overflow: auto }
+.map { position: relative; min-width: 560px }
+.map svg { position: absolute; left: 26%; width: 24%; height: 100% }
+.line { fill: none; stroke: var(--sub); stroke-width: 1.7; vector-effect: non-scaling-stroke }
+.line.ok { stroke: var(--good) }
+.line.warning { stroke: var(--warn) }
+.line.error { stroke: var(--bad); stroke-dasharray: 5 4 }
+.caller, .target { position: absolute; border: 1px solid var(--edge); background: var(--field) }
+.caller { left: 0; width: 26%; display: flex; align-items: center; padding: 0 12px }
+.target { left: 50%; width: 50% }
+.to { display: flex; align-items: center; padding: 0 12px }
+.caller b, .to b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.target button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 10px; width: 100%; padding: 0 12px; text-align: left; font-size: 13px; border-top: 1px solid var(--edge) }
+.target button > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.target button small { grid-column: 1 / -1; font-size: 11px }
+.footnote { margin-top: 7px; font-size: 13px }
+.state { display: inline-flex; gap: 7px; align-items: center; font: 12px var(--mono); text-transform: capitalize; color: var(--sub) }
+.state::before { content: ''; width: 7px; height: 7px; background: currentColor; flex: none }
+.running, .ok { color: var(--good) }
+.paused, .warning { color: var(--warn) }
+.error { color: var(--bad) }
+.stopped { color: var(--sub) }
+.check-counts { margin-left: auto }
+.host-line { margin-bottom: 8px; flex-wrap: wrap }
+.finding { padding: var(--row) var(--inset); display: grid; grid-template-columns: 88px 1fr 96px; gap: 12px; align-items: baseline }
+.finding + .finding { border-top: 1px solid var(--edge) }
+.finding small { text-align: right; text-transform: capitalize }
+.finding p { margin-top: 2px; font-size: 13px }
+.upgrades .finding { grid-template-columns: 112px 1fr }
+.part { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px }
+.versions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: var(--sub); font: 12px var(--mono) }
+.versions svg { color: var(--accent) }
+/* The top edge of a window depends only on the size of Desktop. So a window that
+   gets a message, a question or more details does not move its controls. A
+   large one also keeps its height. */
+dialog {
+  --tall: 400px;
+  --top: max(20px, round(50vh - var(--tall) / 2, 1px));
+  scroll-padding-block: 42px 52px; width: min(500px,94%); padding: 0; margin: var(--top) auto auto;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--edge); max-height: calc(100vh - var(--top) - 20px); overflow-wrap: anywhere;
+}
+.inspector { --tall: 520px }
+dialog:is(.wide, .project) { --tall: 720px }
+dialog.wide:not(:has([data-form=short])) { height: 720px }
+dialog[open], dialog > :is(form, [data-form]), [data-form] > form { display: flex; flex-direction: column }
+dialog > * { flex: none }
+dialog > :is(form, [data-form], .controlled, .whole-window), [data-form] > form { flex: 1 0 auto }
+dialog.wide :is(form, .facts) > .columns { flex: 1 0 auto }
+dialog::backdrop { background: #04060bad }
+.dialog-title { justify-content: space-between; background: var(--field); padding: 4px 5px 4px var(--inset); position: sticky; top: 0; z-index: 1 }
+.dialog-title .back { height: 30px; padding: 0 9px 0 5px; gap: 4px; flex: none; margin-left: calc(6px - var(--inset)) }
+.back span { max-width: min(180px, 24vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+/* A form has its own control to go back. */
+dialog:has([data-form]) .back { display: none }
+.dialog-title button:not(.back):hover { background: var(--bad); color: var(--on-fill) }
+.dialog-title h2 { font-size: 17px }
+.dialog-title h2 { flex: 1 }
+.dialog-title button:not(.back) { width: 30px; height: 30px; padding: 0; flex: none; justify-content: center }
+dl { padding: 9px var(--inset); display: grid; grid-template-columns: minmax(116px, 28%) minmax(0, 1fr); align-items: baseline; gap: 4px 10px; border-bottom: 1px solid var(--edge) }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space); max-width: 1000px }
+.settings-grid dl { border: 0; padding-block: 11px; row-gap: 7px }
+.preferences label { justify-content: space-between; padding: 5px var(--inset) }
+.preferences label + label, .preferences > :is(.actions, .notice) { border-top: 1px solid var(--line) }
+.preferences select { width: 158px; background: var(--field) }
+.preferences > .actions { flex-wrap: nowrap; justify-content: space-between; margin: 0; padding: 7px var(--inset) }
+.preferences > .notice { margin: 0 }
+.table-scroll:has(.machines) { container-type: inline-size }
+@container (max-width: 890px) {
+  .machines :is(th, td) { padding-inline: 7px }
+  .machines .name:has(+ small), .machines .name + small { display: block; margin: 0 }
+}
+@container (max-width: 740px) {
+  .machines :is(th, td) { padding-inline: 5px }
+  .machines th button { gap: 2px }
+  .machines .wide-label { display: none }
+  .usage progress { width: 30px }
+  .machines td:nth-child(8) { min-width: 80px }
+  .machines .short-label { display: inline }
+  .machines .state { font-size: 11px; gap: 4px }
+}
+@container (max-width: 630px) {
+  .usage progress { display: none }
+  .machines :is(.state, td:nth-child(4), td:nth-child(8)):not([colspan]) { min-width: 0 }
+  .machines :is(th, td) { padding-inline: 3px }
+  .machines td:first-child { min-width: 92px }
+  .machines tr:not(.group) .more div > svg { display: none } /* The menu button takes its place. */
+}
+@media (max-width: 1100px) {
+  .shell { --inset: 10px }
+  .quick :is(th, td) { padding-inline: 7px }
+}
+@media (max-width: 960px) {
+  .shell { --rail: 128px }
+  .caption { margin-left: 8px }
+  footer { gap: 10px }
+  footer .host { max-width: 16vw }
+  .read small { display: none }
+  footer .read { padding-left: 10px }
+  .caption button { width: 40px }
+  kbd { display: none }
+  .state { font-size: 11px; gap: 4px }
+  th, td { padding-inline: 7px }
+  .brand { font-size: 20px }
+  .brand span { font-size: 10px }
+  td:has(.name) { width: 24% }
+  .totals { column-gap: 9px; margin-left: 0; padding-left: 9px; font-size: 12px }
+}
+/* All rows of the host panel fit in the smallest window. */
+@media (max-height: 590px) {
+  .side button, .side.closed button { padding-block: 4px }
+  .closed .alert-dot { top: 0; right: 0 }
+}
+@media (max-width: 880px) {
+  .settings-grid { grid-template-columns: minmax(0, 1fr) }
+  .finding { grid-template-columns: 70px 1fr 84px; gap: 8px }
+  .upgrades .finding { grid-template-columns: 100px 1fr }
+}
+
+/* The first and the last column line up with the headings of a panel. */
+:is(th, td):first-child { padding-left: var(--inset) }
+:is(th, td):last-child { padding-right: var(--inset) }
+.more { padding-left: 0 }
+th button { padding: 0; width: 100%; font: inherit; gap: 6px }
+th[aria-sort=ascending], th[aria-sort=descending] { color: var(--accent) }
+th[aria-sort=none] button:not(:hover, :focus-visible) svg { visibility: hidden }
+th[aria-sort=descending] svg { transform: rotate(180deg) }
+progress { display: block; margin-top: 6px; height: 7px; width: 100%; accent-color: var(--accent) }
+
+.title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; min-height: var(--control) }
+.title h1 { margin: 0 }
+:where(.title, .actions, .ssh, .filters, .fields, .edits li, .notice) > button:where(:not(.text-button)) {
+  border: 1px solid color-mix(in srgb, var(--tone) 48%, var(--edge));
+  background: color-mix(in srgb, var(--tone) 10%, var(--panel));
+  color: var(--tone);
+  min-height: var(--control);
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+  justify-content: center;
+  text-align: center;
+}
+button[data-action=start], button[data-action=resume] { --tone: var(--good) }
+button[data-action=pause] { --tone: var(--warn) }
+button[data-action=stop], button[data-action=remove], button.danger { --tone: var(--bad) }
+:where(.title, .actions, .ssh, .filters, .fields, .edits li, .notice) > button:where(:not(.text-button)):enabled:hover {
+  background: color-mix(in srgb, var(--tone) 21%, var(--panel));
+  border-color: var(--tone);
+}
+button.primary, button.danger, .filters button[aria-pressed=true] {
+  color: var(--on-fill);
+  background: var(--tone);
+  border-color: var(--tone);
+}
+button:is(.primary, .danger):enabled:hover, .filters button[aria-pressed=true]:hover {
+  background: color-mix(in srgb, var(--tone) 80%, var(--ink));
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px }
+dialog .actions { justify-content: flex-end }
+.actions small[role=alert] { margin-right: auto }
+/* What changes in a window is at its bottom, above the buttons if it has some. */
+/* The shadow goes past the edge of the window. At a scale such as 150%, the
+   details would show through the last pixel. */
+.actions.sticky, .news { position: sticky; bottom: 0; margin: auto 0 0; background: var(--panel); border-top: 1px solid var(--edge); box-shadow: 0 2px var(--panel) }
+.news { z-index: 1; display: grid; gap: 6px; max-height: 60vh; padding: 8px var(--inset); overflow: auto }
+.news:not(:has(*)) { display: none }
+/* These are always in view, so the focus does not scroll the details. */
+:is(.actions.sticky, .news) :is(button, a) { scroll-margin-bottom: -52px }
+.news:has(> .dismiss) { padding-right: 38px }
+.dismiss { position: absolute; bottom: 14px; right: 8px; width: 24px; height: 24px; padding: 0; justify-content: center; color: var(--sub) }
+.dismiss:hover { color: var(--ink) }
+.sticky > .notice { order: -1; flex: 1 0 100%; max-height: 50vh; overflow: auto }
+:is(.sticky, .news) > .notice { margin: 0; background: var(--field) }
+.actions.sticky { padding: 8px var(--inset) }
+/* A long question keeps its buttons in view. */
+:is(.sticky, .news) > [role=alertdialog] > .actions { position: sticky; bottom: -9px; margin: 0 0 -9px; padding: 9px 0; background: inherit }
+.operation { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px var(--inset) }
+.operation p { margin: 0; color: var(--ink) }
+.notice.warning { border-left-color: var(--warn); color: var(--ink) }
+.notice.error { border-left-color: var(--bad); color: var(--ink) }
+dialog > .notice { margin: 8px var(--inset); background: var(--field) }
+.dialog-body { padding: 10px var(--inset) }
+.field { display: grid; gap: 3px; font-weight: 600; margin-bottom: 7px }
+.field input { background: var(--field); font-weight: 400; width: 100% }
+.choices { display: grid; gap: 5px; margin-top: 9px }
+.choices button { border: 1px solid var(--edge); padding: 7px 10px; width: 100%; overflow-wrap: anywhere }
+.choices [aria-current] { border-color: var(--accent) }
+.choices small { margin-left: auto }
+.dialog-body .text-button { padding-left: 0 }
+/* The line above the actions also ends the details. */
+.inspector dl:has(+ .sticky), .inspector > dl:last-child { border-bottom: 0 }
+dd .text-button { padding: 0; width: auto }
+dd .user { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px }
+.inspector { width: min(560px, 94%) }
+dialog.wide { width: min(940px, 94%) }
+dialog.inspector:has([data-form=short]) { width: min(500px, 94%) }
+/* A window is wide, so its details use two columns before they scroll. */
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.columns:not(:last-child, :has(+ :is(.sticky, .news))) { border-bottom: 1px solid var(--edge) }
+[data-form] .columns { border-top: 1px solid var(--edge); margin-top: 8px }
+.columns.reading { min-height: 440px } /* The window keeps its size when the form appears. */
+.project .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) }
+.project .columns td:first-child { width: 46% }
+@container (max-width: 800px) {
+  .project .columns { grid-template-columns: minmax(0, 1fr) }
+  .project .columns > div + div { border-left: 0 }
+}
+.columns > div:only-child { grid-column: 1 / -1 }
+.columns > div + div { border-left: 1px solid var(--edge) }
+.columns > div > :last-child { border-bottom: 0 }
+/* A row that opens details can also have controls of its own. */
+.act { text-align: right; white-space: nowrap; width: 1% }
+.act .text-button { padding: 4px 0; margin-left: auto; font-size: 12px }
+.edit { color: var(--sub); font: 11px var(--mono) }
+.edit.added, .edit.changed { color: var(--warn) }
+.edit.removed { color: var(--good) }
+#power-text { min-height: 4lh }
+[role=alertdialog]:focus, h3[tabindex]:focus { outline: none; box-shadow: none }
+.field select { background: var(--field); width: 100%; font-weight: 400 }
+.project :is(.state, .short) { white-space: nowrap }
+.project h3 { padding-bottom: 6px }
+.project h3 + table { border-top: 1px solid var(--edge) }
+.activity ol { list-style: none; margin: 0; padding: 0 }
+/* What was changed, when, and the result, in the same places for each one. */
+.attempt { display: grid; grid-template-columns: minmax(0, 1fr) 190px 150px; align-items: start; gap: 2px 16px; padding: 8px var(--inset) }
+.attempt small { display: block; line-height: 20px }
+.attempt .state { display: flex; line-height: 20px }
+.activity dl { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px }
+.gap { padding: 8px var(--inset) }
+.gap + .gap, .attempt + .attempt { border-top: 1px solid var(--edge) }
+:is(.gap, .attempt) p { margin-top: 2px; font-size: 13px }
+:is(.gap, .attempt) .text-button { display: block; padding: 0; line-height: 20px }
+.activity .actions small { flex: 1 1 200px }
+[aria-disabled=true] { cursor: not-allowed; opacity: .6 }
+.ssh { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px var(--inset); font-size: 13px }
+/* The actions of a machine or a project stay at the side while its details scroll. They look
+   like the sidebar, and a line keeps each group apart from the next one. */
+dialog:is(.machine, .project) { width: min(1080px, 94%) }
+.controlled { display: grid; grid-template-columns: clamp(160px, 17vw, 172px) minmax(0, 1fr) }
+.controlled > .facts { border-left: 1px solid var(--edge) }
+.commands { background: none; align-self: start; position: sticky; top: 38px; max-height: calc(100vh - 80px) }
+.commands button { flex: none; min-height: 32px; padding: 5px 8px; border-left: 0; color: var(--ink); font-size: 13px }
+.commands button > svg { color: var(--tone) }
+.commands button:enabled:hover { color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, var(--panel)) }
+.commands button:is([data-action=stop], [data-action=remove]) { color: var(--tone) }
+.commands button.primary, .commands button.primary > svg { color: var(--on-fill) }
+.commands button.primary:enabled:hover { color: var(--on-fill); background: color-mix(in srgb, var(--tone) 80%, var(--ink)) }
+.commands hr { flex: none; width: calc(100% - 16px); margin: 5px 8px; border: 0; border-top: 1px solid var(--edge) }
+.facts { container-type: inline-size; min-width: 0; display: flex; flex-direction: column }
+@container (max-width: 600px) {
+  .facts dl { grid-template-columns: minmax(0, 96px) minmax(0, 1fr); column-gap: 8px }
+}
+/* The checks are side by side. Each has a line for its name and one for its answer. */
+.probes { display: grid; grid-template-columns: repeat(var(--across, 1), minmax(0, 1fr)); overflow: hidden; border-bottom: 1px solid var(--edge) }
+.probe { display: contents }
+.probe .answer { font: inherit; text-transform: none } /* A sentence, not a status. */
+.probe > .ssh { box-shadow: 1px 0 var(--edge), 0 1px var(--edge) }
+.probe .state { display: flex; line-height: 18px }
+dialog p.empty { padding: 7px var(--inset) 0; font-size: 13px }
+dialog p.empty:is(:last-child, :has(+ .actions), :has(+ .news), :has(+ .related)) { padding-bottom: 9px }
+details { border-bottom: 1px solid var(--edge) }
+details dl { border-bottom: 0; padding-top: 4px }
+details .empty { padding-top: 4px }
+summary { display: flex; align-items: baseline; gap: 8px; padding: 8px var(--inset); font-weight: 600; cursor: pointer }
+/* The browser takes its arrow from a font that a small system does not have. */
+summary::-webkit-details-marker { display: none }
+summary::before { content: ''; flex: none; align-self: center; width: 6px; height: 6px; margin-right: 1px; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg) }
+[open] > summary::before { transform: translateY(-2px) rotate(45deg) }
+summary:hover { color: var(--accent) }
+summary small { font-weight: 400 }
+.related table { border-top: 1px solid var(--line) }
+.related tr:last-child td { border-bottom: 0 }
+.related td:first-child { width: auto }
+.related td:not(:first-child) { width: 1%; white-space: nowrap }
+.related p.empty:last-child { padding-bottom: 9px }
+code.row { display: block; margin-top: 4px }
+.host-button { --wails-draggable: no-drag; font: inherit; color: inherit; padding: 4px 6px; margin-left: -5px; min-width: 0; text-decoration: underline; text-decoration-color: #ffffff60; text-underline-offset: 4px }
+.host-button:hover { color: var(--bright); background: #ffffff14 }
+.removal dl { padding: 8px 0; margin-top: 8px; border-top: 1px solid var(--edge) }
+.comparison { border-block: 1px solid var(--edge) }
+.comparison dl { border-bottom: 0 }
+.comparison p.empty { padding-block: 10px 14px }
+dt.added { color: var(--warn) }
+dt.removed { color: var(--good) }
+.actions select { background: var(--field); min-width: 0; max-width: 260px }
+fieldset { border: 0; border-top: 1px solid var(--edge); margin: 0 0 10px; padding: 0; min-width: 0 }
+legend { font-weight: 600; padding: 0 10px 0 0 }
+.edits { list-style: none; margin: 8px 0 12px; padding: 0 }
+.edits li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; color: var(--sub) }
+.edits span { color: var(--ink); min-width: 0 }
+.edits button, .compare { min-width: 74px; justify-content: center }
+.compare { min-width: 128px }
+.edits b { color: var(--warn); font: 12px var(--mono) }
+.edits .gone { color: var(--sub); text-decoration: line-through }
+.fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 8px 0 6px }
+.fields label { display: grid; gap: 4px; font-size: 13px; flex: 1 1 90px; min-width: 0 }
+.fields .wide { flex: 2 1 150px }
+.fields label:has(select) { flex-basis: 110px }
+.fields input, .fields select { height: var(--control); width: 100%; min-width: 0; background: var(--field) }
+.fields button { height: var(--control) }
+.copy .tabs { margin: 0; padding: 0 var(--inset) }
+.copy .columns { border-top: 0; margin-top: 0 }
+.copy fieldset { border-top: 0; margin: 0 }
+.copy fieldset + fieldset { border-left: 1px solid var(--edge) }
+.copy legend { float: left; width: 100%; padding: 0 0 6px }
+.copy legend + * { clear: both }
+.copy fieldset .actions { justify-content: flex-start; margin-top: 0 }
+.copy .picked { margin: 8px 0 2px; overflow-wrap: anywhere }
+.copy fieldset small { display: block; margin-top: 4px }
+.check { display: flex; gap: 6px; align-items: center; margin-top: 6px }

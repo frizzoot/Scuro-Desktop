@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { desktop } from './fixture.mjs'
+
+const calls = page => page.evaluate(() => window.calls)
+
+test('Unusable images are deleted one by one, each with its own result', async t => {
+  const { page, errors } = await desktop(t)
+  const dialog = page.getByRole('dialog')
+  await page.getByTitle('Images: 1').click()
+  await page.getByText('300 MiB').waitFor()
+  const open = page.getByRole('button', { name: 'Delete Unusable Images' })
+  assert.equal(await open.count(), 0, 'Every image is usable')
+  await page.evaluate(() => {
+    const bad = (ref, name, extra) => ({ ref, keep: '', name, tier: 'native', release: 1, error: 'No valid signature', owner: 'dev', stored_bytes: 100 * 1048576, ...extra })
+    window.reply.inventory.images.push(bad('a', 'old-a'), bad('b', 'old-b'), bad('c', 'old-c'), bad('d', 'old-d'), bad('e', 'kept', { keep: 'A machine uses it.' }))
+    const review = ref => ({ error: ref === 'd' ? 'The machine web uses this image.' : '', token: ref === 'd' ? '' : 'token-' + ref, kind: 'image', name: 'old-' + ref, bytes: 100 * 1048576, vaults: ref === 'a' ? ['dev'] : [], disks: [] })
+    window.answers.PreviewDelete = review
+    window.review = review
+  })
+  await page.keyboard.press('F5')
+  await open.click()
+  await dialog.getByText('3 of 4 can be deleted, 300 MiB').waitFor()
+  await dialog.getByText('Vaults that last started with it: dev.').waitFor()
+  await dialog.getByText('This image stays. The machine web uses this image.').waitFor()
+  assert.equal(await dialog.getByText('kept').count(), 0)
+  assert.ok((await calls(page)).every(c => c.startsWith('PreviewDelete')))
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.ok((await calls(page)).every(c => c.startsWith('PreviewDelete')))
+
+  await open.click()
+  await dialog.getByText('3 of 4 can be deleted').waitFor()
+  await page.evaluate(() => {
+    window.calls = []
+    // The second image has another review now, and Scuro refuses the third.
+    window.answers.PreviewDelete = ref => ({ ...window.review(ref), ...ref === 'b' && { token: 'token-b2' } })
+    window.answers.DeleteStorage = token => {
+      if (token === 'token-c') return { status: 'rejected', message: 'Nothing was deleted. Another user signed it.', name: '' }
+      window.reply.inventory.images = window.reply.inventory.images.filter(x => 'token-' + x.ref !== token)
+      return { status: 'done', message: 'The image was deleted.', name: '' }
+    }
+  })
+  await dialog.getByRole('button', { name: 'Delete 3 Images' }).click()
+  await dialog.getByText('1 of 4 deleted').waitFor()
+  assert.deepEqual(await calls(page), ['PreviewDelete a', 'DeleteStorage token-a', 'PreviewDelete b', 'PreviewDelete c', 'DeleteStorage token-c'])
+  const rows = dialog.locator('tbody tr')
+  assert.match(await rows.nth(0).innerText(), /Deleted/)
+  assert.match(await rows.nth(1).innerText(), /was not deleted[^]*Review Changed/)
+  assert.match(await rows.nth(2).innerText(), /Another user signed it[^]*Rejected/)
+  assert.match(await rows.nth(3).innerText(), /Stays/)
+  await dialog.getByRole('button', { name: 'Close' }).last().click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(await page.getByRole('button', { name: 'old-a', exact: true }).count(), 0)
+  await page.getByRole('button', { name: 'Activity' }).click()
+  await dialog.getByText('Delete Image old-a').waitFor()
+  await dialog.getByText('Delete Image old-c').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('A closed window of the cleanup sends nothing more', async t => {
+  const { page, errors } = await desktop(t)
+  const dialog = page.getByRole('dialog')
+  await page.getByTitle('Images: 1').click()
+  await page.evaluate(() => {
+    for (const ref of ['a', 'b']) window.reply.inventory.images.push({ ref, keep: '', name: 'old-' + ref, tier: 'native', release: 1, error: 'No valid signature', owner: 'dev', stored_bytes: 0 })
+    window.answers.PreviewDelete = ref => ({ error: '', token: 'token-' + ref, kind: 'image', name: ref, bytes: 0, vaults: [], disks: [] })
+    window.answers.DeleteStorage = () => new Promise(done => window.answer = done)
+  })
+  await page.keyboard.press('F5')
+  await page.getByRole('button', { name: 'Delete Unusable Images' }).click()
+  await dialog.getByRole('button', { name: 'Delete 2 Images' }).click()
+  await page.waitForFunction(() => window.answer)
+  await dialog.getByText('the rest of the images stay').waitFor()
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  await page.evaluate(() => window.answer({ status: 'done', message: 'The image old-a was deleted.', name: '' }))
+  await page.locator('footer').getByText('The image old-a was deleted.').waitFor()
+  assert.deepEqual((await calls(page)).filter(c => c.startsWith('Delete')), ['DeleteStorage token-a'])
+  assert.deepEqual(errors, [])
+})
+
+test('The policy of a machine is saved to a file', async t => {
+  const { page, errors } = await desktop(t)
+  const dialog = page.getByRole('dialog')
+  await page.evaluate(() => {
+    window.answers.SavePolicy = () => ({ cancelled: true, file: '', error: '' })
+    window.answers.PreviewRemove = () => ({ error: '', token: 'r', label: 'Web Server', name: 'web', projects: [], issues: [], vault_mib: 1024, disk_bytes: 0, rules: [], unknown: [] })
+  })
+  await page.getByRole('button', { name: 'Web Server', exact: true }).first().click()
+  const save = dialog.locator('.commands').getByRole('button', { name: 'Save Policy' })
+  await save.click()
+  await page.waitForFunction(() => window.calls.includes('SavePolicy web-0'))
+  assert.equal(await dialog.getByText('was saved').count(), 0)
+  await page.evaluate(() => { window.answers.SavePolicy = () => ({ cancelled: false, file: '', error: 'Nothing was saved. web.json exists already.' }) })
+  await save.click()
+  await dialog.getByRole('alert').getByText('exists already').waitFor()
+
+  // The review of a removal asks for it, because the policy goes too.
+  await dialog.getByRole('button', { name: 'Remove Machine' }).click()
+  await page.evaluate(() => { window.answers.SavePolicy = () => ({ cancelled: false, file: '/home/local/web.json', error: '' }) })
+  await dialog.getByRole('alertdialog').getByRole('button', { name: 'Save Policy' }).click()
+  await dialog.getByText('The policy of Web Server was saved to /home/local/web.json.').waitFor()
+  await dialog.getByRole('alertdialog').waitFor()
+  await dialog.getByRole('button', { name: 'Close Details' }).click()
+  await dialog.waitFor({ state: 'detached' })
+
+  await page.getByRole('row', { name: /Development/ }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Save Policy' }).click()
+  await page.locator('footer').getByText('The policy of Development was saved').waitFor()
+  assert.deepEqual(errors, [])
+})

@@ -1,0 +1,381 @@
+<script lang="ts">
+  import { onMount, tick, untrack, type Snippet } from 'svelte'
+  import Icon from './Icon.svelte'
+  import Notice from './Notice.svelte'
+  import Rules from './Rules.svelte'
+  import RemoveReview from './RemoveReview.svelte'
+  import EditPolicy from './EditPolicy.svelte'
+  import EditLabel from './EditLabel.svelte'
+  import CopyFiles from './CopyFiles.svelte'
+  import CheckLine from './CheckLine.svelte'
+  import CopyText from './CopyText.svelte'
+  import { asks, commands, icons, slots, waits, type Command } from './finder'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+
+  // Everything here belongs to one reference. Another boot gets a new component.
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, refresh, machines, peers, upgrades, suggestion, form, children }: {
+    m: Machine, op?: Operation, busy: boolean, connect: boolean,
+    replaced: boolean, // outside Desktop, while this window was open
+    transfer?: Operation, // the latest copy, which can be with another machine
+    copy: (m: Machine, request: CopyRequest, text: string) => Promise<Outcome | undefined>, endCopy: () => void,
+    change: (m: Machine, action: Action) => void,
+    remove: (m: Machine, token: string) => Promise<Outcome | undefined>,
+    apply: (m: Machine, token: string) => Promise<Outcome | undefined>,
+    setLabel: (m: Machine, label: string) => Promise<Outcome | undefined>, refresh: () => void,
+    machines: Machine[], // to find a label that is in use
+    peers: Peer[],
+    upgrades: Upgrade[], // the components of the host
+    suggestion: string, // opens the policy for an edit with this advice
+    form: string, // the action that a list asked for
+    children: Snippet, // the related items
+  } = $props()
+  const name = $derived(m.label || m.name)
+  const old = $derived(m.ref ? upgrades.find(u => u.component === 'machines' && u.name === m.name && u.state === 'outdated') : undefined)
+  let alive = true
+  let details = $state<Details>()
+  let confirming = $state<'stop' | 'restart'>()
+  let removal = $state<Removal>()
+  let reviewing = $state(false)
+  let advice = $state(untrack(() => suggestion))
+  const wanted = untrack(() => form)
+  let editing = $state(untrack(() => !!suggestion || wanted === 'edit'))
+  let labelling = $state(wanted === 'label')
+  let copying = $state(false) // the form is open
+  let refused = $state(false)
+  const noCopy = $derived(!details ? 'Reading the policy…' : details.error ? 'The policy is unavailable.' : details.copy ? ''
+    : 'The policy allows no copies. To allow them, select Edit Policy and add port 22 from this host, or turn on host commands.')
+  let launch = $state<Launch>()
+  let launching = false
+  let saving = $state(false) // the system dialog is open
+  let saved = $state<Saved>()
+  let ssh = $state<{ state: 'checking' | 'waiting' | 'ready' | 'ended' | 'timeout', detail: string }>()
+  let checks = 0
+  // The details scroll, and the actions stay beside them. Each action has its
+  // own place, so the list looks the same for every state of a machine.
+  const groups = $derived(slots(m))
+  const has = (c: Command) => (m.actions as string[]).includes(c)
+  const first = $derived((['terminal', 'console', 'start', 'resume'] as Command[]).find(has))
+  const why = (c: Command) => has(c) ? c === 'copy' && noCopy || undefined
+    : c === 'remove' ? 'Stop the machine first'
+    : m.state !== 'running' ? 'Available when the machine runs'
+    : c === 'terminal' ? 'The policy does not open SSH to this host' : 'Not available for this machine'
+  const buttons = $state<Partial<Record<Command, HTMLButtonElement>>>({})
+  // Scuro can check the ports that the policy opens to this host.
+  const ports = $derived(m.ref && m.state === 'running' ? (m.host_ports ?? []).filter(p => p !== 22 || !m.actions.includes('terminal')) : [])
+  const checkable = $derived(ports.length + Number(m.actions.includes('terminal')) + Number(m.actions.includes('boot')))
+  // Messages and questions have an area at the bottom, so nothing above moves.
+  let reasons = $state<Record<string, string>>({}) // of the checks that failed
+  const tell = (subject: string, reason: string) => { reasons[subject] = reason }
+  let dismissed = $state.raw<Operation>()
+  const result = $derived(op && op !== dismissed ? op : undefined)
+  const failed = $derived(Object.entries(reasons).filter(([, text]) => text))
+  const copied = $derived(transfer?.name === m.name && !!transfer.outcome)
+  const words = $derived(copied || !!result?.outcome || !!failed.length || !!removal?.error || refused && !!noCopy || !!saved || !!launch?.error)
+  function dismiss() {
+    if (copied) endCopy()
+    if (removal?.error) removal = undefined
+    refused = false
+    saved = launch = undefined
+    reasons = {}
+    dismissed = op
+  }
+
+  async function load() {
+    details = undefined
+    let next: Details | undefined
+    try { next = await desktop().MachineDetails(m.ref) } catch { /* Shown as unavailable. */ }
+    if (!alive) return
+    details = next ?? { error: { kind: 'retry', message: 'Desktop could not read the policy.' } } as Details
+    if (details.error?.kind === 'gone') refresh()
+  }
+
+  // The first start installs the system, which can take minutes. A machine that
+  // responds at once looks the same as in the other checks.
+  async function check(first = false) {
+    if (ssh?.state === 'checking') return
+    const mine = ++checks
+    const end = Date.now() + 15 * 60_000
+    ssh = { state: first ? 'waiting' : 'checking', detail: '' }
+    tell('SSH', '')
+    while (Date.now() < end) {
+      const r = await desktop().CheckSSH(m.ref).catch(() => ({ ready: false, ended: true, detail: 'Desktop could not check SSH.' }))
+      if (!alive || mine !== checks) return
+      if (r.ready || r.ended) {
+        ssh = { state: r.ready ? 'ready' : 'ended', detail: '' }
+        if (!r.ready) tell('SSH', r.detail)
+        return
+      }
+      ssh = { state: 'waiting', detail: r.detail }
+      await new Promise(next => setTimeout(next, 4000))
+      if (!alive || mine !== checks) return
+    }
+    ssh = { state: 'timeout', detail: '' }
+    tell('SSH', 'No answer in 15 minutes. The machine keeps running.')
+  }
+  function stopChecking() {
+    checks++
+    ssh = undefined
+  }
+  async function terminal(action: TerminalAction) {
+    if (launching) return
+    launching = true
+    launch = await openIn(action, m.ref)
+    launching = false
+  }
+  async function save() {
+    if (saving) return
+    saving = true
+    const next = await savePolicy(m.ref)
+    if (!alive) return
+    saving = false
+    if (!next.cancelled) saved = next
+  }
+  function request(action: Action) {
+    confirming = removal = undefined
+    stopChecking()
+    change(m, action)
+  }
+  async function review() {
+    reviewing = true
+    const next = await desktop().PreviewRemove(m.ref).catch(() => ({ error: 'Desktop could not read the review. Try again.' }) as Removal)
+    if (!alive) return
+    removal = next
+    reviewing = false
+  }
+  async function confirmRemoval() {
+    const token = removal!.token
+    removal = undefined
+    const outcome = await remove(m, token)
+    if (alive && outcome?.removal) removal = outcome.removal
+  }
+
+  function run(c: Command) {
+    if (c === 'open') return
+    if (inTerminal(c)) return void terminal(c)
+    if (c === 'copy') return openCopy()
+    if (c === 'save') return void save()
+    if (c === 'remove') return void review()
+    if (c === 'edit' || c === 'label') {
+      confirming = removal = undefined
+      if (c === 'edit') editing = true
+      else labelling = true
+      return
+    }
+    // A second click on the same button must not answer the question.
+    if (asks(c)) {
+      removal = undefined
+      confirming = c
+      return
+    }
+    request(c)
+  }
+  function openCopy() {
+    if (noCopy) {
+      refused = !!details
+      return
+    }
+    confirming = removal = undefined
+    copying = true
+    if (transfer?.outcome) endCopy()
+  }
+  // The focus goes back to the button that asked.
+  function decline(c: 'stop' | 'restart' | 'remove') {
+    confirming = removal = undefined
+    void tick().then(() => buttons[c]?.focus({ preventScroll: true }))
+  }
+  function closeEdit(applied: boolean) {
+    editing = false
+    if (applied) {
+      advice = ''
+      void load()
+    }
+    void tick().then(() => buttons.edit?.focus({ preventScroll: true }))
+  }
+  function closeCopy() {
+    copying = false
+    void tick().then(() => buttons.copy?.focus({ preventScroll: true }))
+  }
+  function closeLabel() {
+    labelling = false
+    void tick().then(() => buttons.label?.focus({ preventScroll: true }))
+  }
+
+  onMount(() => {
+    if (m.ref) void load().then(() => { if (alive && wanted === 'copy') openCopy() })
+    if (wanted === 'remove') void review()
+    if (connect && m.actions.includes('terminal')) void check(true)
+    return () => { alive = false }
+  })
+  const setting = (value: string) => ({ off: 'Off (insecure)', required: 'Required', default: 'Host default' })[value] ?? (value || '—')
+</script>
+
+{#snippet progress()}
+  {#if replaced}<div class="notice warning" role="alert">This machine restarted or was replaced outside Desktop. These are its current details.</div>{/if}
+  {#if transfer?.name === m.name}<Notice op={transfer} cancel={endCopy} />{/if}
+  {#if result}<Notice op={result} />{/if}
+{/snippet}
+{#if editing}
+  <div data-form><EditPolicy {m} {peers} {busy} {apply} suggestion={advice} close={closeEdit} news={progress} /></div>
+{:else if labelling}
+  <div data-form="short"><EditLabel {m} {busy} {machines} {setLabel} close={closeLabel} news={progress} /></div>
+{:else if copying}
+  <div data-form><CopyFiles {m} way={details?.copy ?? ''} {transfer} {copy} close={closeCopy} news={progress} /></div>
+{:else}
+<div class={['whole-window', { controlled: groups.length }]}>
+{#if groups.length}
+  <div class="side commands" role="group" aria-label="Actions" aria-busy={reviewing}>
+    {#each groups as group, i}
+      {#if i}<hr>{/if}
+      {#each group as c (c)}
+        <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
+          aria-disabled={has(c) && c === 'copy' && !!noCopy || undefined} title={why(c)}
+          onclick={event => { if (event.detail < 2 || !inTerminal(c)) run(c) }}>
+          <Icon name={icons[c]} size={16}/>{c === 'remove' && reviewing ? 'Reviewing…' : commands[c]}</button>
+      {/each}
+    {/each}
+  </div>
+{/if}
+<div class="facts">
+{#if checkable}
+  <div class="probes" style:--across={checkable < 4 ? checkable : checkable === 4 ? 2 : 3}>
+    {#if m.actions.includes('terminal')}
+      <div class="probe" role="status" aria-busy={ssh?.state === 'checking' || ssh?.state === 'waiting'}>
+        <div class="ssh">
+          <span>SSH {#if !ssh}<span class="state">not checked</span>
+            {:else if ssh.state === 'checking'}<span class="state">Checking…</span>
+            {:else if ssh.state === 'waiting'}<span class="state">Waiting…</span>
+            {:else if ssh.state === 'ready'}<span class="state ok">responded</span>
+            {:else}<span class="state error">failed</span>{/if}</span>
+          {#if ssh?.state === 'waiting'}<button aria-label="Cancel SSH Check" title="The machine keeps running." onclick={stopChecking}>Cancel</button>
+          {:else}<button aria-label="Check SSH" aria-disabled={ssh?.state === 'checking'} onclick={() => check()}>Check</button>{/if}
+        </div>
+      </div>
+    {/if}
+    {#if m.actions.includes('boot')}
+      <CheckLine subject="Measured boot" passed="verified" label="Check Measured Boot" run={() => desktop().CheckBoot(m.ref)} {tell} />
+    {/if}
+    {#each ports as port (port)}
+      <CheckLine subject={'Port ' + port} passed="responded" label={'Check Port ' + port} run={() => desktop().CheckPort(m.ref, port)} {tell} />
+    {/each}
+  </div>
+{/if}
+<div class="columns">
+<div>
+<h3>Machine</h3>
+<dl>
+  <dt>Hostname</dt><dd>{#if m.ref}<CopyText text={m.name} what="Hostname" />{:else}{m.name}{/if}</dd>
+  {#if m.actions.includes('terminal')}<dt>SSH Command</dt><dd><CopyText text={'scuro ssh @' + m.name} what="SSH Command" /></dd>{/if}
+  <dt>State</dt><dd><span class={'state ' + m.state}>{m.state}</span></dd>
+  <dt>Image</dt><dd>{m.image || '—'}</dd>
+  {#if m.kernel}<dt>Guest Kernel</dt><dd>{m.kernel}</dd>{/if}
+  {#if m.health}<dt>Guest Health</dt><dd>{m.health === 'ok' ? 'OK' : m.health === 'no-reply' ? 'No reply' : sentence(m.health)}</dd>{/if}
+  {#if old}<dt>Scuro Versions</dt><dd><span class="state warning">{upgradeState.outdated}</span><small>{upgradeSteps(old, upgrades, machines).join(' ')}</small></dd>{/if}
+</dl>
+<h3>Resources</h3>
+<dl>
+  <dt>CPUs</dt><dd>{m.spec?.vcpus || '—'}</dd>
+  <dt>Memory</dt><dd>{memory(m.spec?.memory_mib)}</dd>
+  {#if m.stats && m.stats.cpu_percent >= 0}
+    <dt>CPU Usage</dt><dd>{m.stats.cpu_percent}%</dd>
+  {/if}
+  {#if m.stats && m.stats.mem_total_mib > 0}
+    <dt>Guest Memory</dt>
+    <dd>{m.stats.mem_used_mib} of {m.stats.mem_total_mib} MiB in use
+      <progress aria-label="Guest Memory" max={m.stats.mem_total_mib} value={m.stats.mem_used_mib}></progress>
+    </dd>
+  {/if}
+  <dt>Vault</dt><dd>{memory(m.spec?.vault_mib)}</dd>
+  <dt>Scratch Disk</dt><dd>{memory(m.spec?.scratch_mib)}</dd>
+  {#if details?.gpu_mode && details.gpu_mode !== 'none'}<dt>GPU</dt><dd>{sentence(details.gpu_mode)}</dd>{/if}
+  {#if details?.volumes?.length}<dt>Volumes</dt><dd>{#each details.volumes as v}<div>{v}</div>{/each}</dd>{/if}
+</dl>
+{@render children()}
+</div>
+<div>
+<h3>Access and Protections</h3>
+{#if m.channel || m.tpm}
+  <dl>
+    <dt>Channel Now</dt><dd>{sentence(m.channel) || '—'}</dd>
+    <dt>Virtual TPM Now</dt><dd>{sentence(m.tpm) || '—'}</dd>
+  </dl>
+{/if}
+{#if !m.ref}
+  <p class="empty">Scuro did not return a hostname that Desktop can use for details.</p>
+{:else if !details}
+  <p class="empty" role="status" aria-busy="true">Reading the policy…</p>
+{:else if details.error}
+  <div class="empty"><strong>Policy unavailable</strong><p>{details.error.message}</p>
+    <button class="text-button" onclick={load}>Retry Details</button></div>
+{:else}
+  <p class="empty">{details.live ? 'Rules of the running machine. A rule does not confirm that a service responds.' : 'Rules saved for the next start.'}</p>
+  <Rules rules={{ egress: details.egress, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
+  {#if details.budget?.length}
+    <dl><dt>Data Budget</dt><dd>{#each details.budget as b}<div>{b}</div>{/each}{#if details.budget_resets}<small>{details.budget_resets}</small>{/if}</dd></dl>
+  {/if}
+  <details>
+    <summary>Policy Protections</summary>
+    <dl>
+      <dt>Secure Channel</dt><dd>{setting(details.secure_channel)}</dd>
+      <dt>End to End</dt><dd>{setting(details.end_to_end)}</dd>
+      <dt>Scratch Encryption</dt><dd>{setting(details.scratch_encryption)}</dd>
+      <dt>Vault Seal</dt><dd>{setting(details.vault_seal)}</dd>
+      <dt>Boot TPM</dt><dd>{setting(details.boot_tpm)}</dd>
+      <dt>Rollback Protection</dt><dd>{setting(details.rollback)}</dd>
+    </dl>
+  </details>
+  {#if details.live}
+    <details open={details.next_start === 'different'}>
+      <summary>Next Start</summary>
+      <div class="empty">
+        {#if details.next_start === 'same'}<p>The next start uses the same policy.</p>
+        {:else if details.next_start === 'unknown'}<p>Scuro did not report the saved policy.</p>
+        {:else}
+          <p>These changes take effect the next time {name} starts.</p>
+          {#each details.saved_changes ?? [] as c}<code class="row">{c}</code>{:else}<p>Scuro did not list the changes.</p>{/each}
+        {/if}
+      </div>
+    </details>
+  {/if}
+  {#if details.denied?.length}
+    <details>
+      <summary>Recent Refusals ({details.denied.length})</summary>
+      <dl>
+        {#each details.denied as d}
+          <dt>{new Date(d.at * 1000).toLocaleTimeString()}</dt><dd>{d.dest}<small>{[d.kind, d.reason].filter(Boolean).join(' · ')}</small></dd>
+        {/each}
+      </dl>
+    </details>
+  {/if}
+{/if}
+</div>
+</div>
+<div class="news">
+  {@render progress()}
+  {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}
+  {#if failed.length}<div class="notice warning" role="status">{#each failed as [subject, text]}<p><b>{subject}</b> {text}</p>{/each}</div>{/if}
+  {#if refused && noCopy}<div class="notice warning" role="alert">{noCopy}</div>{/if}
+  {#if saved}<div class={['notice', { warning: saved.error }]} role={saved.error ? 'alert' : 'status'}>{saveText(m, saved)}</div>{/if}
+  {#if launch?.error}
+    <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}</div>
+  {/if}
+  {#if removal?.error}<div class="notice warning" role="alert">{removal.error}</div>{/if}
+  {#if words && !confirming && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}
+  {#if confirming}
+    {#key confirming}
+    <div class="notice warning" role="alertdialog" aria-label={changes[confirming].label + ' ' + name} tabindex="-1" {@attach box => box.focus({ preventScroll: true })}>
+      <strong>{changes[confirming].label} {name}?</strong>
+      <p>{powerEffect(m, confirming, transfer?.name === m.name && !transfer.outcome, details?.next_start === 'different')}</p>
+      <div class="actions">
+        <button class="primary" data-action={confirming} disabled={busy} onclick={() => request(confirming!)}>{changes[confirming].label}</button>
+        <button onclick={() => decline(confirming!)}>Cancel</button>
+      </div>
+    </div>
+    {/key}
+  {/if}
+  {#if removal && !removal.error}
+    <RemoveReview review={removal} save={m.actions.includes('save') ? save : undefined} {busy} confirm={confirmRemoval} cancel={() => decline('remove')} />
+  {/if}
+</div>
+</div>
+</div>
+{/if}

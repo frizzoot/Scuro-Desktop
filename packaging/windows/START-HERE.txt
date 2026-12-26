@@ -1,0 +1,28 @@
+Scuro Desktop @VERSION@ for Windows 11 x64
+
+This is an experimental preview. The program is not signed, so Windows can show
+a warning. Compare the ZIP file with SHA256SUMS from the release before you use
+it.
+
+You need:
+- Windows 11 x64 with the Microsoft Edge WebView2 Runtime. Windows 11 has it.
+- WSL2 with an installed Scuro. Desktop does not install WSL or Scuro.
+
+To start:
+1. Open your WSL distribution and run `scuro doctor`. It must work without sudo.
+2. Extract the ZIP file to a folder of your account, such as Documents.
+3. Open scuro-desktop.exe. Do not run it as administrator.
+4. Desktop uses the default WSL distribution. To use another one, select the
+   host in the header.
+
+To remove Desktop, delete the extracted folder. Your machines, vaults, policies
+and the Scuro installation stay. Desktop keeps its settings in these folders,
+which you can also delete:
+  %AppData%\scuro-desktop
+  %AppData%\scuro-desktop.exe
+
+Install, update, reset and remove:
+https://github.com/frizzoot/Scuro-Desktop/blob/main/docs/install.md
+
+LICENSE.txt has the license. THIRD-PARTY-NOTICES.txt has the licenses of the
+code and fonts of others.

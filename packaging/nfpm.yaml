@@ -1,0 +1,53 @@
+# Package definition for Debian, Fedora and Arch. packaging/build.sh puts the
+# files in ${STAGE} first.
+name: scuro-desktop
+arch: amd64
+platform: linux
+version: ${PACKAGE_VERSION}
+release: "1"
+section: admin
+priority: optional
+maintainer: frizzoot <183940208+frizzoot@users.noreply.github.com>
+description: |
+  Desktop application for Scuro.
+  Creates, starts and opens the machines of an installed Scuro. It does not
+  install Scuro.
+homepage: https://scuro.io/
+license: Apache-2.0
+disable_globbing: true
+rpm:
+  buildhost: scuro-release
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.34)
+      - libgtk-3-0t64 | libgtk-3-0
+      - libwebkit2gtk-4.1-0
+    suggests: [scuro, xdg-utils]
+  rpm:
+    depends:
+      - glibc >= 2.34
+      - gtk3
+      - webkit2gtk4.1
+    suggests: [scuro, xdg-utils]
+  archlinux:
+    depends:
+      - glibc
+      - gtk3
+      - webkit2gtk-4.1
+    suggests: [scuro, xdg-utils]
+contents:
+  - src: ${STAGE}/scuro-desktop
+    dst: /usr/bin/scuro-desktop
+  - src: ${STAGE}/scuro-desktop.desktop
+    dst: /usr/share/applications/scuro-desktop.desktop
+  - src: ${STAGE}/icon.png
+    dst: /usr/share/icons/hicolor/256x256/apps/scuro-desktop.png
+  - src: ${STAGE}/icon.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/scuro-desktop.svg
+  - dst: /usr/share/doc/scuro-desktop
+    type: dir
+  - src: ${STAGE}/LICENSE.txt
+    dst: /usr/share/doc/scuro-desktop/copyright
+  - src: ${STAGE}/THIRD-PARTY-NOTICES.txt
+    dst: /usr/share/doc/scuro-desktop/THIRD-PARTY-NOTICES.txt

@@ -1,0 +1,127 @@
+import { chromium } from 'playwright-core'
+
+// Exercise the built assets offline. Replace the Wails binding and native window calls.
+export async function desktop(t, platform = 'linux', extra = {}) {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1024, height: 680 } })
+  page.setDefaultTimeout(4000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== 'https://desktop.invalid') return route.abort()
+    return route.fulfill({ path: 'dist' + (url.pathname === '/' ? '/index.html' : url.pathname) })
+  })
+
+  const view = {
+    stale: false, target: { distribution: '', user: 'local', uid: 1000 }, targetError: null, selectable: false,
+    version: 'v0.1.0', machineError: '', hostError: '',
+    projects: { list: [], issues: [] }, projectError: '',
+    inventoryError: '',
+    inventory: {
+      host: 'workstation', user: 'local',
+      summary: ['Machines','Images','Guest Kernels','Vaults','Disks','Policies','Routes','Host Access','Forwards','GPUs','Peers']
+        .map(resource => ({ resource, complete: true, scope: 'Host', problem: '' })),
+      routes: [
+        { from: 'dev', to: 'web', port: 443, status: 'Waiting', note: 'web is not running' },
+        { from: 'web', to: 'dev', port: 8080, status: 'Blocked', note: 'No matching listen rule' },
+      ],
+      host_access: [{ vm: 'dev', kind: 'Host port', target: '8080', open: true }],
+      forwards: [{ ref: 'forward-1', vm: 'dev', port: '8080', state: 'active/running', listen: '127.0.0.1:8080', needs_key: true }],
+      images: [{ ref: 'image-1', keep: 'These machines use this image: Development, Research, Web Server. Remove them first.', name: 'debian', tier: 'native', release: 2, error: '', owner: 'dev', stored_bytes: 300 * 1048576 }],
+      kernels: [{ kind: 'cpu', version: '6.12', release: 2, error: '' }],
+      vaults: [{ ref: 'vault-1', keep: 'This vault is attached to a running machine. Stop the machine first.', name: 'dev', mib: 8192, mode: 'sealed', busy: false, in_use: true, owner_uid: 1000, error: '' }],
+      disks: [],
+      policies: [{ ref: 'file-1', name: 'sandbox', file: 'sandbox.json', valid: false, problems: ['Missing image'] }, { ref: 'file-2', name: 'web', file: 'web.json', valid: true, problems: null }],
+      gpus: [], peers: [],
+    },
+    upgradeError: '',
+    upgrades: { outdated: 0, items: [
+      { component: 'programs', name: 'Router', state: 'current', installed: 'v0.1.0', available: 'v0.1.0', reason: '', action: 'none', waits_for: null, needs_restart: false, command: '', note: '' },
+      { component: 'kernel', name: 'cpu', state: 'current', installed: '6.12-scuro-cpu', available: '', reason: '', action: 'none', waits_for: null, needs_restart: false, command: '', note: '' },
+    ] },
+    machines: [
+      { ref: 'dev-1', actions: ['logs', 'terminal', 'boot', 'copy', 'stop', 'restart', 'pause', 'edit', 'save', 'label'], name: 'dev', label: 'Development', image: 'Debian', state: 'running', spec: { vcpus: 4, memory_mib: 8192, vault_mib: 16384, scratch_mib: 1024, routes: 1, egress: 4 },
+        stats: { cpu_percent: -1, mem_used_mib: 2100, mem_total_mib: 8192 },
+        kernel: '6.12', health: 'ok', host_ports: [22, 8080], channel: 'secure', tpm: 'measured' },
+      { ref: 'research-1', actions: ['resume', 'stop'], name: 'research', label: 'Research', image: 'Debian', state: 'paused', spec: { vcpus: 2, memory_mib: 4096 } },
+      { ref: 'web-0', actions: ['start', 'edit', 'save', 'label', 'remove'], name: 'web', label: 'Web Server', image: 'Debian', state: 'stopped', spec: null },
+    ],
+    doctor: {
+      os: 'Linux', kernel: '6.12', ok: false, findings: [
+        { level: 'ok', group: 'required', message: 'KVM is available' },
+        { level: 'error', group: 'required', message: 'Service unavailable', hint: 'Check the service' },
+      ],
+    },
+  }
+  await page.addInitScript(({ first, platform }) => {
+    window.actions = []
+    let maximized = false
+    window.runtime = {
+      Environment: async () => ({ platform }),
+      WindowIsMaximised: async () => maximized,
+      WindowMinimise: () => window.actions.push('minimize'),
+      WindowToggleMaximise: () => {
+        maximized = !maximized
+        window.actions.push(maximized ? 'maximize' : 'restore')
+        window.dispatchEvent(new Event('resize'))
+      },
+      Quit: () => window.actions.push('quit'),
+      ClipboardSetText: async text => { window.actions.push('copy ' + text); return true },
+    }
+    window.reply = first
+    window.details = {
+      error: null, live: true, next_start: 'different', saved_changes: ['+ egress to example.com:443'], disk: '', gpu_mode: 'none', volumes: null,
+      egress: ['<b>deb.debian.org</b> 443 [read-only]'], routes: null, listen: ['22 from host', '8080 from host'], host_exec: false, budget: null, budget_resets: '',
+      secure_channel: 'required', end_to_end: 'default', scratch_encryption: 'required', vault_seal: 'off', boot_tpm: 'required', rollback: 'required',
+      denied: [{ at: 1700000000, kind: 'connect', dest: 'example.com:443', reason: 'No rule' }],
+      copy: 'ssh',
+    }
+    window.recipe = {
+      error: '', cancelled: false, ref: 'recipe-1', file: '', valid: true, problems: [], name: 'debian', image: 'debian', host_ssh: true,
+      images: [{ name: 'debian', needs_vault: true, needs_scratch: true, needs_login: true, needs_sources: ['deb.debian.org', 'snapshot.debian.org'] }, { name: 'web' }], gpus: [],
+      vcpus: 2, memory_mib: 2048, scratch_mib: 128, vault_mib: 6144, gpu_mode: 'none', volumes: [], egress: ['deb.debian.org port 443 (read-only)', 'snapshot.debian.org port 443 (read-only)'],
+      routes: [], listen: ['Port 22 from this host'], local_ports: [], host_exec: false, credentials: [], limits: [], image_rules: [], required: ['Boot TPM'], turned_off: [], unlisted: [],
+    }
+    window.calls = []
+    // A test can replace an answer, or hold it with a promise.
+    window.answers = {
+      Overview: () => structuredClone(window.reply),
+      About: () => ({ version: 'v0.1.0', revision: '0123456789ab' }),
+      MachineDetails: () => window.details,
+      CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
+      CheckPeer: () => ({ ok: true, message: 'lab answered with the key that this host trusts.' }),
+      OpenTerminal: () => ({ error: '', command: '' }),
+      OpenConsole: () => ({ error: '', command: '' }),
+      OpenLogs: () => ({ error: '', command: '' }),
+      CheckPort: () => ({ ok: true, message: 'A program in the machine accepted the connection.' }),
+      CheckBoot: () => ({ ok: true, message: 'Scuro verified the TPM record.' }),
+      OpenDashboard: () => ({ error: '', command: '' }),
+      OpenUpgrade: () => ({ error: '', command: '' }),
+      ReadRecipe: () => window.recipe,
+      Targets: () => ({ choices: ['Ubuntu', 'Test Distribution'], saved: true, error: '' }),
+    }
+    const Desktop = new Proxy({}, {
+      get: (_, name) => async (...args) => {
+        if (name !== 'Overview' && name !== 'About') window.calls.push([name, ...args].join(' '))
+        return window.answers[name](...args)
+      },
+    })
+    window.go = { main: { Desktop } }
+  }, { first: { ...view, ...extra }, platform })
+  await page.goto('https://desktop.invalid')
+  await page.getByText('8 GiB').waitFor()
+  return { page, errors }
+}
+
+export const ubuntu = { selectable: true, target: { distribution: 'Ubuntu', user: 'dev', uid: 1000 } }
+
+// Tells if the user can see all of an element: it is inside its window, and
+// nothing is in front of it.
+export const inView = target => target.evaluate(el => {
+  const box = el.getBoundingClientRect(), all = (el.closest('dialog') ?? document.body).getBoundingClientRect()
+  const front = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+  return box.top >= all.top && box.bottom <= all.bottom && el.contains(front)
+})
