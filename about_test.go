@@ -10,10 +10,36 @@ import (
 	"unicode/utf16"
 )
 
-func TestAbout(t *testing.T) {
-	if !regexp.MustCompile(`^v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?\n$`).MatchString(version) {
+// A preview has a number, an urgent fix of it a second one. Between releases,
+// main has the next version with -dev.
+var versions = regexp.MustCompile(`^v\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+(\.\d+)?)?(-dev)?\n$`)
+
+func TestVersion(t *testing.T) {
+	if !versions.MatchString(version) {
 		t.Errorf("VERSION is %q", version)
 	}
+	for v, want := range map[string]bool{
+		"v0.1.0": true, "v0.1.0-alpha.1": true, "v0.1.0-alpha.1.1": true, "v0.1.0-alpha.2-dev": true,
+		"0.1.0": false, "v0.1.0-dev.2": false, "v0.1.0-alpha": false, "v0.1.0-alpha.2-dev.1": false,
+	} {
+		if versions.MatchString(v+"\n") != want {
+			t.Errorf("%s: want valid %v", v, want)
+		}
+	}
+	changelog, err := os.ReadFile("CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	heading := strings.TrimSpace(version)
+	if next, ok := strings.CutSuffix(heading, "-dev"); ok {
+		heading = next + " (in development)"
+	}
+	if !strings.HasPrefix(string(changelog), "# Changelog\n\n## "+heading+"\n") {
+		t.Errorf("the first heading in CHANGELOG.md is not %q", heading)
+	}
+}
+
+func TestAbout(t *testing.T) {
 	revision := debug.BuildSetting{Key: "vcs.revision", Value: "0123456789abcdef0123456789abcdef01234567"}
 	for _, c := range []struct {
 		name string

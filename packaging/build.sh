@@ -76,12 +76,13 @@ sed "s|\${STAGE}|$work/$linux|g" packaging/nfpm.yaml > "$work/nfpm.yaml"
 go build -C tools -o "$work/nfpm" "$nfpm/cmd/nfpm"
 # GitHub changes a name with "~", so the packages do not get their usual names.
 for format in deb rpm archlinux; do
-  # An alpha must sort before its release. Arch has its own rule for this.
+  # An alpha must sort before its release, and alpha.2-dev before alpha.2, so
+  # every "-" changes. Arch has its own rule for this.
   case $format in
     archlinux) suffix=pkg.tar.zst before= ;;
     *) suffix=$format before='~' ;;
   esac
-  PACKAGE_VERSION=$(printf '%s' "${tag#v}" | sed "s/-/$before/")
+  PACKAGE_VERSION=$(printf '%s' "${tag#v}" | sed "s/-/$before/g")
   export PACKAGE_VERSION
   "$work/nfpm" package -f "$work/nfpm.yaml" -p "$format" -t "$files/$linux.$suffix" > /dev/null
 done
