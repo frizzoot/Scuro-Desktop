@@ -18,23 +18,26 @@ const (
 )
 
 // show opens a real window of the class, as Wails does. The test has no
-// message loop, so every call must come from this thread.
+// message loop, so a call from another thread would wait forever. A subtest
+// has a goroutine of its own, so each one must keep its thread.
 func show(t *testing.T, state uintptr, r rect) uintptr {
 	t.Helper()
+	runtime.LockOSThread()
 	class, _ := windows.UTF16PtrFromString(Class)
 	h, _, err := user32.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), 0, popup,
 		uintptr(r.Left), uintptr(r.Top), uintptr(r.width()), uintptr(r.height()), 0, 0, 0, byTheApp)
 	if h == 0 {
 		t.Fatal("no window", err)
 	}
-	t.Cleanup(func() { user32.NewProc("DestroyWindow").Call(h) })
+	t.Cleanup(func() {
+		user32.NewProc("DestroyWindow").Call(h)
+		runtime.UnlockOSThread()
+	})
 	user32.NewProc("ShowWindow").Call(h, state)
 	return h
 }
 
 func TestRestore(t *testing.T) {
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
 	name, _ := windows.UTF16PtrFromString(Class)
 	class := struct {
 		Size, Style                        uint32
