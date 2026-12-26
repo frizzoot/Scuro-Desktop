@@ -355,6 +355,7 @@ export interface Details {
   gpu_mode: string
   volumes: string[] | null
   egress: string[] | null
+  full_internet: boolean
   routes: string[] | null
   listen: string[] | null
   host_exec: boolean
@@ -379,6 +380,7 @@ export interface Rules {
   gpu_mode: string
   volumes: string[] | null
   egress: string[] | null
+  full_internet: boolean // the machine can send data to any site
   routes: string[] | null
   listen: string[] | null
   local_ports: string[] | null
@@ -405,6 +407,7 @@ export interface PolicyDocument extends Rules {
 export interface Recipe extends PolicyDocument {
   image: string // empty if the policy leads to none
   host_ssh: boolean
+  can_full_internet: boolean // this Scuro accepts full access to any site
   images: Image[] | null
   gpus: Gpu[] | null
 }
@@ -414,7 +417,10 @@ export const newSite = (): Site => ({ host: '', ports: '443', read_only: true })
 // Scuro has no read-only access to an address range.
 export const isRange = (host: string) => /^[\d.]+(\/\d*)?$|^[\da-f:]*:[\da-f:]*(\/\d*)?$/i.test(host.trim())
 export const typedSite = (s: Site): Site => ({ ...s, read_only: s.read_only && !isRange(s.host) })
-export const siteText = (s: Site) => s.host + ' port ' + s.ports + (s.read_only ? ' (read-only)' : '')
+// A rule for any site, with the ports of scuro policy new -network web-full.
+export const anySite = (): Site => ({ host: '*', ports: '22, 80, 443', read_only: false })
+export const fullInternet = 'Full Internet. This machine can send data to any site.'
+export const siteText = (s: Site) => (s.host.trim() === '*' ? 'Any public site' : s.host) + ' port ' + s.ports + (s.read_only ? ' (read-only)' : '')
 
 // The settings of New Machine. A setting with the value of the recipe leaves
 // the policy as it is.
@@ -428,7 +434,7 @@ export interface MachineForm {
   memory_mib: number
   vault_mib: number
   scratch_mib: number
-  internet: 'policy' | 'none' | 'web' | 'sites'
+  internet: 'policy' | 'none' | 'web' | 'full' | 'sites'
   sites: Site[]
   sources: boolean
   host_ssh: boolean
@@ -456,6 +462,7 @@ export interface PolicyDraft extends Rules {
   read_only: string // why Desktop cannot edit this policy
   live: boolean
   saved_differs: boolean
+  can_full_internet: boolean
 }
 
 // The remove lists hold row numbers of the draft.

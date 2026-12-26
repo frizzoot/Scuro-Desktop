@@ -134,7 +134,9 @@
         "driver": "nvidia-595.71.05",
         "spec": {
           "vcpus": 4,
-          "memory_mib": 8192
+          "memory_mib": 8192,
+          "egress": 1,
+          "full_internet": true
         }
       }
     ]

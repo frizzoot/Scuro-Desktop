@@ -35,6 +35,12 @@ image, the CPUs and memory, the vault and scratch disk, the Internet access,
 SSH from the host and, if one is available, a GPU. The hostname comes from your
 label unless you enter one.
 
+For Internet access, **Any Website, Read-Only** allows downloads. `git clone`, many
+APIs and uploads need **Any Website, Full Access** or the site under **Named
+Sites**. With full access, a program in the machine can send everything that it can
+read there to any site. The local network, the host and other machines stay
+blocked.
+
 A GPU must be an NVIDIA GPU of the Turing generation (GTX 16, RTX 20) or newer on
 a Linux host. The form does not list other GPUs, and Scuro in WSL2 cannot use a
 GPU. A machine without a GPU runs on any host. See the [supported

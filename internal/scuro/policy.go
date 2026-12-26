@@ -18,7 +18,10 @@ type Rules struct {
 	GPU     displayText   `json:"gpu_mode"`
 	Volumes []displayText `json:"volumes"`
 
-	Egress      []displayText `json:"egress"`
+	Egress []displayText `json:"egress"`
+	// FullInternet: the machine can send data to any public site.
+	FullInternet bool `json:"full_internet"`
+
 	Routes      []displayText `json:"routes"`
 	Listen      []displayText `json:"listen"`
 	Local       []displayText `json:"local_ports"`
@@ -130,6 +133,13 @@ type policyDocument struct {
 	} `json:"boot"`
 }
 
+// anySite is the host of a rule for any public site. fullInternet is the
+// feature of a Scuro that accepts full access in such a rule.
+const (
+	anySite      = "*"
+	fullInternet = "internet.full"
+)
+
 // readPolicy turns a policy that Scuro accepted into its display model, with
 // the hostname in it.
 func readPolicy(data []byte) (Rules, string, bool) {
@@ -162,11 +172,14 @@ func readPolicy(data []byte) (Rules, string, bool) {
 		add(&p.Volumes, "%s at %s (read-only)", v.Name, v.Mount)
 	}
 
+	anyRule := false
 	for _, e := range net.Egress {
 		ports := strings.Trim(strings.ReplaceAll(fmt.Sprint(e.Ports), " ", ", "), "[]")
 		dest, note := e.Host+e.CIDR, ""
-		if dest == "*" {
+		if dest == anySite {
 			dest = "Any public site"
+			p.FullInternet = p.FullInternet || e.Access != "read_only"
+			anyRule = true
 		}
 		if e.Internal {
 			note = " (private network)"
@@ -228,6 +241,9 @@ func readPolicy(data []byte) (Rules, string, bool) {
 		each := ""
 		if b.Each {
 			each = " for each destination"
+			if anyRule {
+				each += " (any public site counts as one)"
+			}
 		}
 		add(&p.Limits, "Data: %s up, %s down per %s%s", limit(b.Up, "MiB"), limit(b.Down, "MiB"), period, each)
 	}

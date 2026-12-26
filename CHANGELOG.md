@@ -7,6 +7,9 @@
   v0.1.0-alpha.2.
 - **Open Logs** goes on with new text until the machine stops. This also needs Scuro
   v0.1.0-alpha.2.
+- **New Machine** and **Edit Policy** can give a machine full access to any website. The
+  review says that the machine can send data to any site. It is never the default, and it
+  also needs Scuro v0.1.0-alpha.2.
 
 ## v0.1.0-alpha.1
 

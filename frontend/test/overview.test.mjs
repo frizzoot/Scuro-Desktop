@@ -1076,6 +1076,18 @@ test('edit the policy of a machine, review it and apply it', async t => {
   assert.equal(await dialog.getByLabel('CPUs').count(), 0)
   assert.ok(await button('Review Changes').isDisabled())
 
+  // An older Scuro refuses full access to any site.
+  assert.ok(await button('Allow Any Website, Full Access').isDisabled())
+  await dialog.getByText(/requires Scuro v0.1.0-alpha.2/).waitFor()
+  await button('Back').or(button('Cancel')).first().click()
+  await page.evaluate(() => { window.draft.can_full_internet = true })
+  await button('Edit Policy').click()
+  await button('Allow Any Website, Full Access').click()
+  await dialog.getByText(/send data to any site/).waitFor()
+  assert.ok(await button('Allow Any Website, Full Access').isDisabled())
+  await button('Remove Any public site port 22, 80, 443').click()
+  assert.equal(await dialog.getByText(/send data to any site/).count(), 0)
+
   await button('Remove b.example.com port 443').click()
   await button('Remove db port 5432').click()
   await button('Keep db port 5432').click()

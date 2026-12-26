@@ -21,6 +21,7 @@ type Details struct {
 	GPU      displayText   `json:"gpu_mode"`
 	Volumes  []displayText `json:"volumes"`
 	Egress   []displayText `json:"egress"`
+	Full     bool          `json:"full_internet"`
 	Routes   []displayText `json:"routes"`
 	Listen   []displayText `json:"listen"`
 	HostExec bool          `json:"host_exec"`

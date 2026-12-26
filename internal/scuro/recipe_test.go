@@ -178,6 +178,40 @@ func TestNewMachine(t *testing.T) {
 	}
 }
 
+// Full access to any site needs a Scuro with the feature. The review says what
+// it allows, and a change of a machine can take it back.
+func TestFullInternet(t *testing.T) {
+	s, h := newHost(t)
+	r := s.ReadRecipe("")
+	n := form(r, "Box")
+	n.Internet, n.Sources = "full", true
+	if p := s.PreviewNew(n); r.CanFull || p.Error == "" || !strings.Contains(p.Error, "Update Scuro") {
+		t.Fatalf("an older Scuro: %+v", p)
+	}
+	h.set(func() { h.features = []string{"internet.full"} })
+	s.Overview()
+	r = s.ReadRecipe("")
+	n = form(r, "Box")
+	if p := s.PreviewNew(n); !r.CanFull || p.FullInternet {
+		t.Fatalf("the policy as it is: %+v", p)
+	}
+	n.Internet = "web"
+	if p := s.PreviewNew(n); p.Error != "" || p.FullInternet {
+		t.Fatalf("read-only: %+v", p)
+	}
+	n.Internet, n.Sources = "full", true
+	p := s.PreviewNew(n)
+	if p.Error != "" || !p.FullInternet || len(p.Warnings) != 0 || !slices.Equal(p.Egress, texts("Any public site port 22, 80, 443")) {
+		t.Fatalf("%+v", p)
+	}
+	if out := s.Create(p.Token, false); out.Status != done {
+		t.Fatalf("%+v", out)
+	}
+	if !strings.Contains(h.made[0], `"egress":[{"access":"full","host":"*","ports":[22,80,443]}]`) {
+		t.Fatal(h.made[0])
+	}
+}
+
 func equal(t *testing.T, a, b string) bool {
 	t.Helper()
 	var x, y any

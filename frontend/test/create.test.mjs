@@ -64,6 +64,8 @@ test('New Machine sends each setting of the form for one review', async t => {
   assert.equal(await sources.count(), 0)
   await select('Access').selectOption('web')
   assert.equal(await sources.count(), 0)
+  // Full access needs a Scuro that has the feature.
+  assert.ok(await select('Access').locator('option[value=full]').isDisabled())
   await select('Access').selectOption('sites')
   assert.ok(await sources.isChecked())
   await dialog.getByRole('textbox', { name: 'Site or Address Range' }).fill('10.0.0.0/8')
@@ -88,6 +90,23 @@ test('New Machine sends each setting of the form for one review', async t => {
   await page.evaluate(() => { window.answers.PreviewMachine = () => ({ error: 'Scuro cannot use these settings.', problems: ['resources.vcpus: 99 is outside 1-64'] }) })
   await button('Review').click()
   await dialog.getByRole('alert').getByText('resources.vcpus: 99 is outside 1-64').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('New Machine says what full access to any website allows', async t => {
+  const { page, errors, dialog, button, select, label, sent } = await open(t, () => { window.recipe.can_full_internet = true })
+  await label.fill('Box')
+  await dialog.getByText('deb.debian.org port 443 (read-only)').first().waitFor()
+  assert.equal(await dialog.getByText(/send data to any site/).count(), 0) // never the default
+  await select('Access').selectOption({ label: 'Any Website, Full Access' })
+  await dialog.getByText(/This machine can send data to any site/).waitFor()
+  assert.equal(await dialog.getByRole('checkbox', { name: 'Allow the sites that the image installs from' }).count(), 0)
+  await page.evaluate(() => {
+    window.answers.PreviewMachine = form => { window.sent = form; return { ...window.recipe, error: '', token: 'n-1', label: 'Box', name: 'box', egress: ['Any public site port 22, 80, 443'], full_internet: true } }
+  })
+  await button('Review').click()
+  await dialog.getByText('Full Internet. This machine can send data to any site.', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => window.sent.internet), 'full')
   assert.deepEqual(errors, [])
 })
 
