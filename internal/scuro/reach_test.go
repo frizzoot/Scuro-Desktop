@@ -269,6 +269,11 @@ func TestLogsAndConsole(t *testing.T) {
 	if l := s.OpenLogs(web); l.Error == "" || l.Command != "scuro logs -n 200 @web" {
 		t.Fatalf("%+v", l)
 	}
+	h.set(func() { h.features = []string{"attest.json", "logs.follow"} })
+	s.Overview()
+	if l := s.OpenLogs(web); l.Command != "scuro logs -n 200 -f @web" {
+		t.Fatalf("%+v", l)
+	}
 	h.set(func() { h.vms[0].Instance = "boot-x" })
 	s.open = func([]string) error { t.Error("a terminal opened for another boot"); return nil }
 	if l := s.OpenLogs(web); !strings.Contains(l.Error, "restarted or was replaced") || l.Command != "" {

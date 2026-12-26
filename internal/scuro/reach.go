@@ -205,10 +205,15 @@ func sentences(problems []displayText) []string {
 // logLines is how much of the console OpenLogs shows.
 const logLines = "200"
 
-// OpenLogs shows the end of the console of this machine in a terminal. The
-// text comes from the guest, so it stays out of the webview.
+// OpenLogs shows the end of the console of this machine in a terminal, and what
+// follows until the machine stops. The text comes from the guest, so it stays
+// out of the webview.
 func (s *Session) OpenLogs(ref string) Launch {
-	return s.view(ref, Logs, true, "logs", "-n", logLines)
+	args := []string{"logs", "-n", logLines}
+	if c, problem := s.scope(); problem == nil && c.has("logs.follow") {
+		args = append(args, "-f")
+	}
+	return s.view(ref, Logs, true, args...)
 }
 
 // OpenConsole attaches a terminal to the serial console of a machine from an

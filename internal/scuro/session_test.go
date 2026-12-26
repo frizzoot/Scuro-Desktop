@@ -36,25 +36,26 @@ type fakeVM struct {
 }
 
 type fakeHost struct {
-	mu     sync.Mutex
-	vms    []fakeVM
-	uid    int
-	calls  [][]string
-	boots  int
-	before func(args []string) *result // answers in place of the host
-	short  bool
-	files  map[string]string // policy files; "" is one that Scuro rejects
-	vault  int               // the vault of every VM, in MiB
-	policy string            // the policy of every VM
-	old    bool              // a Scuro without a base for a review
-	vaults []object
-	disks  []object
-	images []object
-	gpus   []object
-	groups []object // projects
-	peers  []object // paired hosts
-	routes []object // background forwards
-	made   []string // the policy file of each new VM, as text
+	mu       sync.Mutex
+	vms      []fakeVM
+	uid      int
+	calls    [][]string
+	boots    int
+	before   func(args []string) *result // answers in place of the host
+	short    bool
+	files    map[string]string // policy files; "" is one that Scuro rejects
+	vault    int               // the vault of every VM, in MiB
+	policy   string            // the policy of every VM
+	old      bool              // a Scuro without a base for a review
+	vaults   []object
+	disks    []object
+	images   []object
+	gpus     []object
+	features []string // of scuro version -json
+	groups   []object // projects
+	peers    []object // paired hosts
+	routes   []object // background forwards
+	made     []string // the policy file of each new VM, as text
 }
 
 // debianPolicy is the policy that Scuro uses for a new VM.
@@ -123,7 +124,7 @@ func (h *fakeHost) scuro(args []string) result {
 	}
 	switch args[0] {
 	case "version":
-		return reply(object{"version": "v0.1.0"})
+		return reply(object{"version": "v0.1.0", "capabilities": h.features})
 	case "report":
 		policies, forwards := []object{}, []object{}
 		for _, f := range h.routes {

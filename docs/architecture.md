@@ -251,7 +251,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
-| `OpenLogs` | `scuro logs -n 200 @NAME` in a terminal that waits for Enter | The terminal opened. |
+| `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
 | `AddForward` | `scuro ps -a -json`, `scuro forward ls -json`, then `scuro forward -d -listen 127.0.0.1:LOCAL @NAME PORT` | Exit 0, and `scuro forward ls -json` lists it with that address and a key file. |
 | `StopForward` | `scuro forward ls -json`, then `scuro forward stop NAME PORT` | Exit 0. The same forward was listed just before. |

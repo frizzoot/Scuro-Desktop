@@ -104,8 +104,9 @@ them. A check does not change the machine.
 
 Two actions open a terminal.
 
-- **Open Logs** shows the last 200 lines of the console in a terminal. Press
-  Enter to close the window.
+- **Open Logs** shows the last 200 lines of the console in a terminal, and then
+  new text until the machine stops. Close the window when you are done. The
+  machine keeps running.
 - **Open Console** connects a terminal to a machine from an imported disk. Press
   Ctrl-] and then q to disconnect. The machine keeps running.
 
