@@ -15,7 +15,8 @@
     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "capabilities": [
-      "attest.json"
+      "attest.json",
+      "logs.follow"
     ]
   }
 }

@@ -5,6 +5,8 @@
 - The check of the measured boot lists its parts: the record of the virtual TPM, the
   image, and the kernel, policy and key exchange in use. This needs Scuro
   v0.1.0-alpha.2.
+- **Open Logs** goes on with new text until the machine stops. This also needs Scuro
+  v0.1.0-alpha.2.
 
 ## v0.1.0-alpha.1
 
