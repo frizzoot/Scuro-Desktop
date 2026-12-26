@@ -1,0 +1,49 @@
+{
+  "command": [
+    "scuro",
+    "create",
+    "-json",
+    "-from",
+    "/home/user/web.json",
+    "-image",
+    "debian",
+    "-start",
+    "-hostname",
+    "file-server",
+    "--",
+    "File server"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "create",
+    "definition": "cccccccccccccccccccccccccccccccc",
+    "image": "debian",
+    "label": "File server",
+    "name": "file-server",
+    "policy_file": "/home/user/web.json",
+    "start": true,
+    "vm": {
+      "owner_uid": 1000,
+      "instance": "dddddddddddddddddddddddddddddddd",
+      "name": "file-server",
+      "label": "File server",
+      "definition": "cccccccccccccccccccccccccccccccc",
+      "cid": 1004,
+      "pid": 4545,
+      "image": "debian",
+      "started": 1767225600,
+      "channel": "waiting",
+      "tpm": "waiting",
+      "owner": "user",
+      "state": "running",
+      "health": "starting",
+      "release": 3,
+      "spec": {
+        "vcpus": 1,
+        "memory_mib": 512,
+        "routes": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "command": [
+    "scuro",
+    "cp",
+    "-json",
+    "-stdin-cancel",
+    "-transport",
+    "agent",
+    "-instance",
+    "0123456789abcdef0123456789abcdef",
+    "notes.txt",
+    "@web:/tmp/"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "cp",
+    "name": "web",
+    "transport": "agent"
+  }
+}

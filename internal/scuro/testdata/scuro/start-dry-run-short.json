@@ -1,0 +1,50 @@
+{
+  "command": [
+    "scuro",
+    "start",
+    "-dry-run",
+    "-json",
+    "-instance",
+    "fedcba9876543210fedcba9876543210",
+    "@db"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "plan": {
+      "name": "db",
+      "image": "debian",
+      "release": 3,
+      "kernel": "6.18.15-scuro-cpu",
+      "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "driver_volume": "nvidia-595.71.05",
+      "imported_disk_size_bytes": 8589934592,
+      "vault_mib": 2048,
+      "existing_vault_mib": 2048,
+      "capacity": {
+        "guest_memory_mib": 1024,
+        "qemu_overhead_mib": 128,
+        "available_memory_kib": 8388608,
+        "filesystems": [
+          {
+            "measured": true,
+            "free_bytes": 107374182400,
+            "required_bytes": 1073741824,
+            "reserve_bytes": 1073741824,
+            "disks": [
+              {
+                "path": "/var/lib/scuro/scratch",
+                "required_bytes": 1073741824,
+                "purpose": "scratch disk"
+              }
+            ]
+          }
+        ],
+        "problems": [
+          "The host has 512 MiB of free memory. This VM needs 1024 MiB"
+        ]
+      }
+    }
+  },
+  "errors": "Error: The host has 512 MiB of free memory. This VM needs 1024 MiB\n"
+}

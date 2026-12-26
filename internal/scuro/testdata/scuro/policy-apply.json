@@ -1,0 +1,32 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "apply",
+    "-y",
+    "-json",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "@web",
+    "/home/user/.config/scuro/policies/web.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "changes": [
+      "+ egress to example.com:443 (full)",
+      "- route to db:5432"
+    ],
+    "closed": 0,
+    "dry_run": false,
+    "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "live": true,
+    "name": "web",
+    "save_failed": false,
+    "saved_changes": [
+      "+ egress to example.com:443 (full)"
+    ],
+    "saved_differs": true
+  },
+  "errors": "Changes to the running VM web:\n    File     /home/user/.config/scuro/policies/web.json\n    Added    egress to example.com:443 (full)\n    Removed  route to db:5432\nAt the next start:\n    Added  egress to example.com:443 (full)\n"
+}

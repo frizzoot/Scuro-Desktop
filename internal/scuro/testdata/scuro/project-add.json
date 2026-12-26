@@ -1,0 +1,35 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "add",
+    "-json",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "/home/user/.config/scuro/projects/site/scuro.json",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project add",
+    "added": [
+      {
+        "from": "web",
+        "port": 8080,
+        "to": "api"
+      }
+    ],
+    "blocked": [],
+    "changed": true,
+    "dry_run": false,
+    "host_exec_off": [],
+    "host_exec_on": [],
+    "member": "web",
+    "path": "/home/user/.config/scuro/projects/site/scuro.json",
+    "policies": [],
+    "project": "site",
+    "project_check": "Pass",
+    "removed": []
+  }
+}

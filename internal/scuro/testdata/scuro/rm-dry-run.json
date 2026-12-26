@@ -1,0 +1,39 @@
+{
+  "command": [
+    "scuro",
+    "rm",
+    "-dry-run",
+    "-json",
+    "-definition",
+    "22222222222222222222222222222222",
+    "@db"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "rm",
+    "checked_definition": "22222222222222222222222222222222",
+    "checked_instance": null,
+    "definition": "22222222222222222222222222222222",
+    "disk": {
+      "bytes": 8589934592
+    },
+    "dry_run": true,
+    "image": "debian",
+    "instance": "fedcba9876543210fedcba9876543210",
+    "issues": [],
+    "label": "db",
+    "name": "db",
+    "projects": [],
+    "reason": null,
+    "rules_that_stay": [
+      "web → db:5432, outgoing rule on web"
+    ],
+    "state": "stopped",
+    "unknown": [],
+    "vault": {
+      "mib": 2048
+    },
+    "verdict": "eligible"
+  }
+}

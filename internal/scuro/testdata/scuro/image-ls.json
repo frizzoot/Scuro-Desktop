@@ -1,0 +1,46 @@
+{
+  "command": [
+    "scuro",
+    "image",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "images": [
+      {
+        "name": "debian",
+        "tier": "native",
+        "release": 3,
+        "min_release": 3,
+        "owner": "user",
+        "bytes": 1073741824,
+        "stored_bytes": 419430400,
+        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "publisher": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "kernel": "6.18.15-scuro-cpu",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "needs_vault": true,
+        "needs_scratch": true,
+        "needs_sources": [
+          "deb.debian.org"
+        ],
+        "needs_login": true
+      },
+      {
+        "name": "imported",
+        "tier": "fullvm",
+        "boot": "disk",
+        "bytes": 8589934592,
+        "stored_bytes": 2147483648,
+        "manifest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      {
+        "name": "broken",
+        "error": "the signature is not valid"
+      }
+    ]
+  }
+}

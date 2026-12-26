@@ -1,0 +1,33 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "issues": [],
+    "projects": [
+      {
+        "name": "broken",
+        "path": "/home/user/.config/scuro/projects/broken/scuro.json",
+        "status": "Invalid",
+        "members": [],
+        "routes": 0,
+        "checks": [],
+        "problem": "~/.config/scuro/projects/broken/scuro.json: truncated document"
+      },
+      {
+        "name": "moved",
+        "path": "/home/user/.config/scuro/projects/moved/scuro.json",
+        "status": "Incomplete",
+        "members": [],
+        "routes": 0,
+        "checks": [],
+        "reason": "no_members"
+      }
+    ]
+  }
+}

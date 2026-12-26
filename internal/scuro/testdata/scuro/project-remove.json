@@ -1,0 +1,49 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "remove",
+    "-json",
+    "-y",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "/home/user/.config/scuro/projects/site/scuro.json",
+    "@api"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project remove",
+    "added": [],
+    "blocked": [],
+    "changed": true,
+    "dry_run": false,
+    "host_exec_off": [],
+    "host_exec_on": [],
+    "member": "api",
+    "path": "/home/user/.config/scuro/projects/site/scuro.json",
+    "policies": [],
+    "project": "site",
+    "project_check": "Pass",
+    "removed": [],
+    "stays": {
+      "also_in": [],
+      "also_in_unknown": false,
+      "both_policies": [
+        {
+          "from": "api",
+          "port": 5432,
+          "to": "db"
+        },
+        {
+          "from": "web",
+          "port": 8080,
+          "to": "api"
+        }
+      ],
+      "host_exec": false,
+      "member_policy": [],
+      "unknown": []
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "command": [
+    "scuro",
+    "peer",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "peers": [
+      {
+        "name": "attic",
+        "address": "192.0.2.10:7443",
+        "fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "paired_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "name": "cellar",
+        "fingerprint": "0000000000000000000000000000000000000000000000000000000000000000",
+        "paired_at": "2026-01-01T00:00:00Z"
+      }
+    ]
+  }
+}

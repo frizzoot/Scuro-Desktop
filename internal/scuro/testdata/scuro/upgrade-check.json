@@ -1,0 +1,78 @@
+{
+  "command": [
+    "scuro",
+    "upgrade",
+    "-check",
+    "-json",
+    "-offline"
+  ],
+  "status": 3,
+  "output": {
+    "schema_version": 1,
+    "items": [
+      {
+        "component": "programs",
+        "name": "scuro",
+        "state": "current",
+        "installed": "0.1.0-alpha.1",
+        "action": "none",
+        "ready": false
+      },
+      {
+        "component": "images",
+        "name": "debian",
+        "state": "outdated",
+        "installed": "Release 3",
+        "available": "Release 4",
+        "reason": "a newer build is in the package",
+        "action": "install",
+        "waits_for": [
+          "web"
+        ],
+        "ready": false
+      },
+      {
+        "component": "machines",
+        "name": "web",
+        "label": "Web server",
+        "state": "outdated",
+        "reason": "it uses an older kernel",
+        "action": "restart",
+        "needs_restart": true,
+        "ready": false
+      },
+      {
+        "component": "gpu",
+        "name": "nvidia",
+        "state": "outdated",
+        "installed": "595.71.05",
+        "available": "595.80",
+        "action": "manual",
+        "command": "scuro build nvidia",
+        "note": "Build the driver volume",
+        "ready": false
+      },
+      {
+        "component": "kernel",
+        "name": "cpu",
+        "state": "outdated",
+        "installed": "6.18.15",
+        "available": "6.18.20",
+        "action": "install",
+        "ready": true
+      },
+      {
+        "component": "images",
+        "name": "own",
+        "state": "unknown",
+        "action": "none",
+        "note": "Its build file is not on this host",
+        "ready": false
+      }
+    ],
+    "offline": true,
+    "outdated": 4,
+    "ready": 1,
+    "up_to_date": false
+  }
+}

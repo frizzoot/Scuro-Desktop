@@ -1,0 +1,27 @@
+{
+  "command": [
+    "scuro",
+    "upgrade",
+    "-check",
+    "-json",
+    "-offline"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "items": [
+      {
+        "component": "programs",
+        "name": "scuro",
+        "state": "current",
+        "installed": "0.1.0-alpha.1",
+        "action": "none",
+        "ready": false
+      }
+    ],
+    "offline": true,
+    "outdated": 0,
+    "ready": 0,
+    "up_to_date": true
+  }
+}

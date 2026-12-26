@@ -1,0 +1,25 @@
+{
+  "command": [
+    "scuro",
+    "create",
+    "-json",
+    "-from",
+    "/home/user/web.json",
+    "-image",
+    "debian",
+    "-hostname",
+    "file-server",
+    "--",
+    "File server"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "create",
+    "definition": "cccccccccccccccccccccccccccccccc",
+    "image": "debian",
+    "label": "File server",
+    "name": "file-server",
+    "policy_file": "/home/user/web.json"
+  }
+}

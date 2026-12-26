@@ -1,0 +1,527 @@
+{
+  "command": [
+    "scuro",
+    "report",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "required_secure_channel_key_exchange": "X25519MLKEM768",
+    "schema_version": 2,
+    "builds": [
+      {
+        "source_differs": true,
+        "component": "daemon_router",
+        "running": {
+          "version": "0.1.0-alpha.1",
+          "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_state": "clean",
+          "go_version": "go1.27.5",
+          "goos": "linux",
+          "goarch": "amd64",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "installed": {
+          "version": "0.1.0-alpha.1",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_state": "clean",
+          "go_version": "go1.27.5",
+          "goos": "linux",
+          "goarch": "amd64",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "status": "different",
+        "note": "Restart the service"
+      },
+      {
+        "component": "guest_agent",
+        "vm": "web",
+        "running": {
+          "version": "0.1.0-alpha.1",
+          "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_state": "clean",
+          "go_version": "go1.27.5",
+          "goos": "linux",
+          "goarch": "amd64",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "installed": {
+          "version": "0.1.0-alpha.1",
+          "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "source_state": "clean",
+          "go_version": "go1.27.5",
+          "goos": "linux",
+          "goarch": "amd64",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        "status": "matching"
+      }
+    ],
+    "user": "user",
+    "uid": 1000,
+    "host": "workstation",
+    "time": "2026-01-01T00:00:00Z",
+    "summary": [
+      {
+        "resource": "Machines",
+        "count": 4,
+        "detail": "2 running, 1 paused, 1 stopped",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Routes",
+        "count": 4,
+        "detail": "1 remote, 1 blocked, 2 unavailable",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Host Access",
+        "count": 3,
+        "detail": "3 open",
+        "scope": "Mixed",
+        "complete": true
+      },
+      {
+        "resource": "Forwards",
+        "count": 1,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Images",
+        "count": 3,
+        "detail": "2 usable, 1 not usable, 9.0 GiB",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Guest Kernels",
+        "count": 1,
+        "detail": "1 trusted, 1 need attention",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Policies",
+        "count": 2,
+        "detail": "1 valid, 1 not valid",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Secrets",
+        "count": 1,
+        "detail": "Not read completely",
+        "scope": "Own",
+        "complete": false,
+        "problem": "the store is locked"
+      },
+      {
+        "resource": "Vaults",
+        "count": 2,
+        "detail": "2.0 GiB known, 1 unreadable",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Disks",
+        "count": 2,
+        "detail": "8.0 GiB, 1 unreadable",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "GPUs",
+        "count": 2,
+        "detail": "1 in use, 1 with the host",
+        "scope": "Host",
+        "complete": true
+      }
+    ],
+    "missing": [
+      "Peers: the list cannot be read"
+    ],
+    "kernels": [
+      {
+        "release": 3,
+        "key_id": "dddddddddddddddd",
+        "kind": "cpu",
+        "path": "/usr/share/scuro/kernel/vmlinuz-cpu",
+        "version": "6.18.15-scuro-cpu",
+        "label": "managed",
+        "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "built": 1767139200
+      },
+      {
+        "kind": "gpu",
+        "path": "/usr/share/scuro/kernel/vmlinuz-gpu",
+        "error": "not found"
+      },
+      {
+        "kind": "custom",
+        "path": "/opt/kernel/vmlinuz",
+        "label": "custom",
+        "error": "not a kernel image"
+      }
+    ],
+    "machines": [
+      {
+        "exec_state": "ready",
+        "vault_id": "33333333333333333333333333333333",
+        "owner_uid": 1000,
+        "instance": "0123456789abcdef0123456789abcdef",
+        "name": "web",
+        "label": "Web server",
+        "definition": "11111111111111111111111111111111",
+        "cid": 1001,
+        "pid": 4242,
+        "image": "debian",
+        "started": 1767222000,
+        "host_ports": [
+          22,
+          8080
+        ],
+        "channel": "secure",
+        "channel_key_exchange": "X25519MLKEM768",
+        "scratch": "encrypted",
+        "tpm": "measured",
+        "end_to_end": "on",
+        "owner": "user",
+        "inspect": "read-only+swap",
+        "checks_off": [
+          "disk-hash",
+          "rollback"
+        ],
+        "state": "running",
+        "health": "ok",
+        "stats": {
+          "exec_ready": true,
+          "agent_build": {
+            "version": "0.1.0-alpha.1",
+            "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_state": "clean",
+            "go_version": "go1.27.5",
+            "goos": "linux",
+            "goarch": "amd64",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "cpu_percent": 12,
+          "mem_used_mib": 300,
+          "mem_total_mib": 1024,
+          "scratch_used_mib": 10,
+          "scratch_total_mib": 1024,
+          "vault_used_mib": 200,
+          "vault_total_mib": 2048,
+          "net_check": "isolated"
+        },
+        "release": 3,
+        "kernel": "6.18.15-scuro-cpu",
+        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "spec": {
+          "vcpus": 2,
+          "memory_mib": 1024,
+          "scratch_mib": 1024,
+          "vault_mib": 2048,
+          "egress": 2,
+          "routes": 1
+        }
+      },
+      {
+        "owner_uid": 1000,
+        "name": "db",
+        "label": "db",
+        "definition": "22222222222222222222222222222222",
+        "last_instance": "fedcba9876543210fedcba9876543210",
+        "cid": 0,
+        "pid": 0,
+        "image": "debian",
+        "owner": "user",
+        "state": "stopped",
+        "spec": {
+          "vcpus": 1,
+          "memory_mib": 512
+        }
+      },
+      {
+        "exec_state": "paused",
+        "owner_uid": 1000,
+        "instance": "55555555555555555555555555555555",
+        "name": "disk",
+        "label": "disk",
+        "definition": "44444444444444444444444444444444",
+        "cid": 1002,
+        "pid": 4343,
+        "image": "imported",
+        "no_agent": true,
+        "console": true,
+        "started": 1767225540,
+        "owner": "user",
+        "state": "paused",
+        "spec": {
+          "vcpus": 1,
+          "memory_mib": 512
+        }
+      },
+      {
+        "exec_state": "pending",
+        "recovery": "Reconnected after daemon restart",
+        "owner_uid": 1000,
+        "instance": "77777777777777777777777777777777",
+        "name": "model",
+        "label": "Model",
+        "definition": "66666666666666666666666666666666",
+        "cid": 1003,
+        "pid": 4444,
+        "gpus": [
+          "0000:01:00.0"
+        ],
+        "image": "cuda",
+        "previous_boot": true,
+        "started": 1767225570,
+        "channel": "waiting",
+        "tpm": "waiting",
+        "owner": "user",
+        "state": "running",
+        "health": "starting",
+        "release": 2,
+        "kernel": "6.18.15-scuro-gpu",
+        "driver": "nvidia-595.71.05",
+        "spec": {
+          "vcpus": 4,
+          "memory_mib": 8192
+        }
+      }
+    ],
+    "routes": [
+      {
+        "from": "api",
+        "to": "db",
+        "port": 5432,
+        "status": "Unavailable",
+        "note": "Caller unavailable",
+        "unavailable": "from"
+      },
+      {
+        "from": "web",
+        "to": "db",
+        "port": 5432,
+        "status": "Blocked",
+        "note": "db does not allow web",
+        "fix": "Add \"web\" to the \"from\" list of port 5432 in network.listen",
+        "fix_vm": "db"
+      },
+      {
+        "from": "web",
+        "to": "files.attic",
+        "port": 445,
+        "status": "Remote",
+        "note": "Remote policy and availability are not verified"
+      },
+      {
+        "from": "web",
+        "to": "gone",
+        "port": 80,
+        "status": "Unavailable",
+        "note": "Destination unavailable",
+        "unavailable": "to"
+      }
+    ],
+    "host_access": [
+      {
+        "vm": "web",
+        "kind": "Host port",
+        "target": "8123",
+        "open": true
+      },
+      {
+        "vm": "web",
+        "kind": "Private range",
+        "target": "10.1.2.0/24",
+        "open": true
+      },
+      {
+        "vm": "web",
+        "kind": "Private range",
+        "target": "10.2.3.0/24",
+        "open": true,
+        "covered_by": [
+          "10.2.0.0/16"
+        ]
+      }
+    ],
+    "forwards": [
+      {
+        "vm": "web",
+        "port": "8080",
+        "state": "active",
+        "listen": "127.0.0.1:18080",
+        "needs_key": true
+      }
+    ],
+    "images": [
+      {
+        "name": "debian",
+        "tier": "native",
+        "release": 3,
+        "min_release": 3,
+        "owner": "user",
+        "bytes": 1073741824,
+        "stored_bytes": 419430400,
+        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "publisher": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "kernel": "6.18.15-scuro-cpu",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "needs_vault": true,
+        "needs_scratch": true,
+        "needs_sources": [
+          "deb.debian.org"
+        ],
+        "needs_login": true
+      },
+      {
+        "name": "imported",
+        "tier": "fullvm",
+        "boot": "disk",
+        "bytes": 8589934592,
+        "stored_bytes": 2147483648,
+        "manifest": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      {
+        "name": "broken",
+        "error": "the signature is not valid"
+      }
+    ],
+    "policies": [
+      {
+        "name": "broken",
+        "path": "/home/user/.config/scuro/policies/broken.json",
+        "valid": false,
+        "problems": [
+          "version: use 1"
+        ]
+      },
+      {
+        "name": "web",
+        "path": "/home/user/.config/scuro/policies/web.json",
+        "valid": true
+      }
+    ],
+    "secrets": [
+      {
+        "name": "api-key",
+        "owner_uid": 1000,
+        "bytes": 40,
+        "set": 1767139200,
+        "sealed": true,
+        "locked": true,
+        "used_by": [
+          "web"
+        ],
+        "type": "api_key",
+        "schema": 1,
+        "revision": 2,
+        "fields": [
+          "value"
+        ]
+      }
+    ],
+    "vaults": [
+      {
+        "path": "/var/lib/scuro/vaults/web",
+        "id": "33333333333333333333333333333333",
+        "name": "web",
+        "mib": 2048,
+        "mode": "sealed",
+        "owner_uid": 1000,
+        "in_use": true,
+        "boot": {
+          "image": "debian",
+          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "cmdline": "console=hvc0 ro"
+        },
+        "upgrade": "ready",
+        "upgrade_changes": [
+          "image build"
+        ],
+        "upgrade_id": "88888888888888888888888888888888",
+        "upgrade_boot": {
+          "image": "debian",
+          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "cmdline": "console=hvc0 ro"
+        },
+        "used_mib": 200,
+        "total_mib": 2048
+      },
+      {
+        "path": "/var/lib/scuro/vaults/old",
+        "id": "99999999999999999999999999999999",
+        "name": "old",
+        "mib": 1024,
+        "mode": "plain",
+        "owner_uid": 1000,
+        "in_use": false,
+        "error": "the record cannot be read",
+        "busy": true,
+        "empty": true,
+        "upgrade_error": "the measurement failed"
+      }
+    ],
+    "disks": [
+      {
+        "name": "disk",
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "image": "imported",
+        "bytes": 8589934592,
+        "owner_uid": 1000,
+        "in_use": true,
+        "ephemeral": true,
+        "created": 1767139200
+      },
+      {
+        "name": "broken",
+        "image": "",
+        "bytes": 0,
+        "owner_uid": 0,
+        "in_use": false,
+        "unreadable": true
+      }
+    ],
+    "gpus": [
+      {
+        "addr": "0000:01:00.0",
+        "id": "10de:2484",
+        "group": 1,
+        "driver": "vfio-pci",
+        "state": "held",
+        "holder": "model",
+        "others": [
+          "0000:01:00.1"
+        ]
+      },
+      {
+        "hold_reason": "a host program uses it",
+        "addr": "0000:02:00.0",
+        "id": "10de:2204",
+        "group": 2,
+        "driver": "nvidia",
+        "state": "host",
+        "displays": [
+          "DP-1"
+        ],
+        "problems": [
+          "the desktop runs on this card"
+        ]
+      }
+    ]
+  }
+}

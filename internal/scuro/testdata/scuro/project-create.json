@@ -1,0 +1,16 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "create",
+    "-json",
+    "site"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project create",
+    "path": "/home/user/.config/scuro/projects/site/scuro.json",
+    "project": "site"
+  }
+}

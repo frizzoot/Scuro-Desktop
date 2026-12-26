@@ -1,0 +1,14 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "add",
+    "-json",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "/home/user/.config/scuro/projects/site/scuro.json",
+    "@web"
+  ],
+  "status": 1,
+  "errors": "Error: The project or a policy changed after the review. Nothing was changed\n    Hint: Review the change again with -dry-run\n"
+}

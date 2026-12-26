@@ -1,0 +1,111 @@
+{
+  "command": [
+    "scuro",
+    "report",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "required_secure_channel_key_exchange": "X25519MLKEM768",
+    "schema_version": 2,
+    "builds": [],
+    "user": "user",
+    "uid": 1000,
+    "host": "workstation",
+    "time": "2026-01-01T00:00:00Z",
+    "summary": [
+      {
+        "resource": "Machines",
+        "count": 0,
+        "detail": "Not read completely",
+        "scope": "Host",
+        "complete": false,
+        "problem": "the daemon does not answer"
+      },
+      {
+        "resource": "Routes",
+        "count": 0,
+        "detail": "-",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Host Access",
+        "count": 0,
+        "detail": "-",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Forwards",
+        "count": 0,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Images",
+        "count": 0,
+        "detail": "-",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Guest Kernels",
+        "count": 0,
+        "detail": "-",
+        "scope": "Host",
+        "complete": true
+      },
+      {
+        "resource": "Policies",
+        "count": 0,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Secrets",
+        "count": 0,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Vaults",
+        "count": 0,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "Disks",
+        "count": 0,
+        "detail": "-",
+        "scope": "Own",
+        "complete": true
+      },
+      {
+        "resource": "GPUs",
+        "count": 0,
+        "detail": "-",
+        "scope": "Host",
+        "complete": true
+      }
+    ],
+    "missing": [
+      "VMs: the daemon does not answer"
+    ],
+    "kernels": [],
+    "machines": [],
+    "routes": [],
+    "host_access": [],
+    "forwards": [],
+    "images": [],
+    "policies": [],
+    "secrets": [],
+    "vaults": [],
+    "disks": [],
+    "gpus": []
+  }
+}

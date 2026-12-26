@@ -1,0 +1,24 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "issues": [],
+    "projects": [
+      {
+        "name": "site",
+        "path": "/home/user/.config/scuro/projects/site/scuro.json",
+        "status": "Incomplete",
+        "members": [],
+        "routes": 0,
+        "checks": [],
+        "reason": "no_members"
+      }
+    ]
+  }
+}

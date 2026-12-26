@@ -1,0 +1,32 @@
+{
+  "command": [
+    "scuro",
+    "disk",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "disks": [
+      {
+        "name": "disk",
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "image": "imported",
+        "bytes": 8589934592,
+        "owner_uid": 1000,
+        "in_use": true,
+        "ephemeral": true,
+        "created": 1767139200
+      },
+      {
+        "name": "broken",
+        "image": "",
+        "bytes": 0,
+        "owner_uid": 0,
+        "in_use": false,
+        "unreadable": true
+      }
+    ]
+  }
+}
