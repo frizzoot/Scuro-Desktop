@@ -330,7 +330,7 @@
     <button class="text-button" onclick={load}>Retry Details</button></div>
 {:else}
   <p class="empty">{details.live ? 'Rules of the running machine. A rule does not confirm that a service responds.' : 'Rules saved for the next start.'}</p>
-  <Rules rules={{ egress: details.egress, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
+  <Rules rules={{ egress: details.egress, full_internet: details.full_internet, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
   {#if details.budget?.length}
     <dl><dt>Data Budget</dt><dd>{#each details.budget as b}<div>{b}</div>{/each}{#if details.budget_resets}<small>{details.budget_resets}</small>{/if}</dd></dl>
   {/if}

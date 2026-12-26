@@ -2,7 +2,7 @@
   import { onMount, tick, type Snippet } from 'svelte'
   import PolicyReview from './PolicyReview.svelte'
   import SiteFields from './SiteFields.svelte'
-  import { desktop, newSite, siteText, typedSite, type Comparison, type Machine, type Outcome, type Peer, type PolicyDraft, type PolicyEdits } from './desktop'
+  import { anySite, desktop, fullInternet, newSite, siteText, typedSite, type Comparison, type Machine, type Outcome, type Peer, type PolicyDraft, type PolicyEdits } from './desktop'
 
   let { m, peers, busy, apply, suggestion, close, news }: {
     m: Machine, peers: Peer[], busy: boolean, suggestion: string, apply: (m: Machine, token: string) => Promise<Outcome | undefined>, close: (applied: boolean) => void,
@@ -54,6 +54,9 @@
   const count = $derived(!edits || !draft ? 0 : edits.remove_internet.length + edits.remove_routes.length + edits.remove_listen.length
     + edits.add_internet.length + edits.add_routes.length + edits.add_listen.length
     + Number(edits.vcpus !== draft.vcpus) + Number(edits.memory_mib !== draft.memory_mib) + Number(edits.host_exec !== draft.host_exec))
+  // With these edits, the machine has full access to any site.
+  const unlimited = $derived(!!edits && !!draft && (edits.add_internet.some(s => s.host.trim() === '*' && !s.read_only)
+    || (draft.egress ?? []).some((text, i) => text.startsWith('Any public site ') && !text.endsWith('(read-only)') && !edits!.remove_internet.includes(i))))
   const typed = $derived(!!site.host.trim() || !!route.to.trim() || !!listen.port)
 
   async function preview(event: SubmitEvent) {
@@ -144,6 +147,9 @@
     {/if}
     <fieldset><legend>Internet</legend>
       <SiteFields bind:site add={addSite} />
+      <div><button type="button" disabled={!draft.can_full_internet || unlimited} onclick={() => edits!.add_internet.push(anySite())}>Allow Any Website, Full Access</button></div>
+      {#if !draft.can_full_internet}<small>Full access to any website requires Scuro v0.1.0-alpha.2 on the host.</small>{/if}
+      {#if unlimited}<small role="status">{fullInternet}</small>{/if}
       {@render rows(draft.egress, edits.remove_internet, edits.add_internet.map(siteText), i => edits!.add_internet.splice(i, 1), 'No access')}
     </fieldset>
     </div>

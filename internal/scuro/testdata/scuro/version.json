@@ -16,6 +16,7 @@
     "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "capabilities": [
       "attest.json",
+      "internet.full",
       "logs.follow"
     ]
   }

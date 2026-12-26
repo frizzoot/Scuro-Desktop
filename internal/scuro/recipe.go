@@ -27,6 +27,8 @@ type Recipe struct {
 	// Image is the image that the policy leads to, or "".
 	Image   string `json:"image"`
 	HostSSH bool   `json:"host_ssh"` // the host can log in on port 22
+	// CanFull: this Scuro accepts full access to any site.
+	CanFull bool `json:"can_full_internet"`
 	// Images and GPUs are the choices on this host. A GPU that Scuro does not
 	// support is not one of them.
 	Images []Image `json:"images"`
@@ -51,7 +53,7 @@ type NewMachine struct {
 	Vault   int `json:"vault_mib"`
 	Scratch int `json:"scratch_mib"`
 
-	Internet string        `json:"internet"` // policy, none, web or sites
+	Internet string        `json:"internet"` // policy, none, web, full or sites
 	Sites    []NewInternet `json:"sites"`
 	// Sources adds the sites that the image installs from.
 	Sources bool   `json:"sources"`
@@ -132,7 +134,7 @@ func (s *Session) OpenRecipe(file string) Recipe {
 // prepare keeps d for the previews of a new machine. For a policy that names no
 // image, Scuro uses the image with the name of the policy.
 func (s *Session) prepare(c scope, d Document, name string, standard bool) Recipe {
-	r := Recipe{Document: d, Images: []Image{}, GPUs: []GPU{}, gen: c.gen, text: d.text, standard: standard}
+	r := Recipe{Document: d, Images: []Image{}, GPUs: []GPU{}, CanFull: c.has(fullInternet), gen: c.gen, text: d.text, standard: standard}
 	if d.Error != "" || !d.Valid {
 		return r
 	}
@@ -190,7 +192,7 @@ func (p policyDocument) unreached(image Image) []string {
 	for _, site := range image.Sources {
 		reached := false
 		for _, e := range p.Network.Egress {
-			reached = reached || (e.Host == string(site) || e.Host == "*") && slices.Contains(e.Ports, 443)
+			reached = reached || (e.Host == string(site) || e.Host == anySite) && slices.Contains(e.Ports, 443)
 		}
 		if !reached {
 			out = append(out, string(site))
@@ -244,7 +246,13 @@ func (r Recipe) with(n NewMachine, image Image) ([]byte, string) {
 	case "none":
 		egress = nil
 	case "web":
-		egress = []any{map[string]any{"host": "*", "ports": []int{80, 443}, "access": "read_only"}}
+		egress = []any{map[string]any{"host": anySite, "ports": []int{80, 443}, "access": "read_only"}}
+	case "full":
+		if !r.CanFull {
+			return nil, "This Scuro does not support full access to any website. Update Scuro on the host."
+		}
+		// The ports of scuro policy new -network web-full.
+		egress = []any{map[string]any{"host": anySite, "ports": []int{22, 80, 443}, "access": "full"}}
 	case "sites":
 		egress = nil
 		for _, site := range n.Sites {

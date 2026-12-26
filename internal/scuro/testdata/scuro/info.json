@@ -37,7 +37,8 @@
         "models -\u003e /models"
       ],
       "egress": [
-        "example.com 443 [read-only]"
+        "example.com 443 [read-only]",
+        "*:22"
       ],
       "routes": [
         "db:5432"
@@ -48,6 +49,7 @@
       "secrets": [
         "api-key -\u003e api.example.com via Authorization"
       ],
+      "full_internet": true,
       "host_exec": true,
       "conn_rate": "10/s, burst 20",
       "inspect_rpm": 60,

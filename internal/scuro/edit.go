@@ -23,6 +23,8 @@ type Draft struct {
 	Live bool `json:"live"`
 	// SavedDiffers: the next start would use other rules than these.
 	SavedDiffers bool `json:"saved_differs"`
+	// CanFull: this Scuro accepts full access to any site.
+	CanFull bool `json:"can_full_internet"`
 	Rules
 
 	gen  int
@@ -144,7 +146,7 @@ func (c scope) draft(id identity) Draft {
 	if !ok || name != id.name {
 		return Draft{Error: incompatible}
 	}
-	d := Draft{Label: id.label, Name: id.name, Live: *shown.Running, SavedDiffers: shown.Differs, Rules: rules, gen: c.gen, id: id, text: shown.Policy}
+	d := Draft{Label: id.label, Name: id.name, Live: *shown.Running, SavedDiffers: shown.Differs, CanFull: c.has(fullInternet), Rules: rules, gen: c.gen, id: id, text: shown.Policy}
 	d.Token = digest(id.ref, d.Live, d.SavedDiffers, string(d.text))
 	if _, ok := d.open(); !ok {
 		d.ReadOnly = "This policy has a format that this version of Desktop does not know. Edit it with scuro policy save and scuro policy apply."

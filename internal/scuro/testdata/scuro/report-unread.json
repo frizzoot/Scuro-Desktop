@@ -100,6 +100,7 @@
     "machines": [],
     "routes": [],
     "host_access": [],
+    "full_internet": [],
     "forwards": [],
     "images": [],
     "policies": [],

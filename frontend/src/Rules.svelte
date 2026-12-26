@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Rules } from './desktop'
+  import { fullInternet, type Rules } from './desktop'
   // A machine report has no fields for the rows that are optional here.
   let { rules }: { rules: Partial<Rules> } = $props()
 </script>
@@ -12,7 +12,7 @@
 {/snippet}
 
 <dl>
-  <dt>Internet</dt><dd>{@render list(rules.egress, 'No access')}</dd>
+  <dt>Internet</dt><dd>{#if rules.full_internet}<strong>{fullInternet}</strong>{/if}{@render list(rules.egress, 'No access')}</dd>
   <dt>Routes</dt><dd>{@render list(rules.routes, 'None')}</dd>
   <dt>Accepts</dt><dd>{@render list(rules.listen, 'No connections')}</dd>
   <dt>Host Commands</dt><dd>{rules.host_exec ? 'Allowed' : 'Not allowed'}</dd>
