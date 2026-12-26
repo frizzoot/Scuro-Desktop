@@ -1,0 +1,51 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "show",
+    "-json",
+    "/home/user/.config/scuro/policies/gpu.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "hash": "sha256:d20fe00df800226f2a4ddc6c5eb4adeafc2e7d09ec998b4d9b5257400ead9fc4",
+    "policy": {
+      "version": 1,
+      "name": "model",
+      "image": {
+        "name": "cuda",
+        "min_tier": "native"
+      },
+      "resources": {
+        "vcpus": 4,
+        "memory_mib": 8192,
+        "vault_mib": 2048,
+        "vault_seal": "off_insecure"
+      },
+      "gpu": {
+        "mode": "vfio",
+        "card": "0000:01:00.0",
+        "vram_wipe": "required",
+        "driver": "auto"
+      },
+      "network": {
+        "listen": [
+          {
+            "port": 8000,
+            "from": [
+              "host"
+            ]
+          }
+        ],
+        "connect_rate": {
+          "per_second": 20,
+          "burst": 40
+        }
+      },
+      "boot": {
+        "kernel": "gpu"
+      }
+    }
+  }
+}

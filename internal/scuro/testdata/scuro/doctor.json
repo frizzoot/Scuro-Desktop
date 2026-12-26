@@ -1,0 +1,33 @@
+{
+  "command": [
+    "scuro",
+    "doctor",
+    "-json"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "findings": [
+      {
+        "level": "ok",
+        "message": "KVM is available",
+        "group": "required"
+      },
+      {
+        "level": "warning",
+        "message": "mkosi is not installed",
+        "hint": "Install it to build images",
+        "group": "image-builds"
+      },
+      {
+        "level": "error",
+        "message": "The scuro daemon does not run",
+        "hint": "Start it: systemctl start scuro",
+        "group": "required"
+      }
+    ],
+    "kernel": "6.12.57+deb13-amd64",
+    "ok": false,
+    "os": "Debian GNU/Linux 13 (trixie)"
+  }
+}

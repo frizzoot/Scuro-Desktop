@@ -1,0 +1,19 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "save",
+    "-json",
+    "@web",
+    "/home/user/web.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "policy save",
+    "file": "/home/user/web.json",
+    "image": "debian",
+    "name": "web",
+    "running": true
+  }
+}

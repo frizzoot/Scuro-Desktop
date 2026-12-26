@@ -1,0 +1,33 @@
+{
+  "command": [
+    "scuro",
+    "create",
+    "-json",
+    "-from",
+    "/home/user/web.json",
+    "-image",
+    "debian",
+    "-start",
+    "-hostname",
+    "file-server",
+    "--",
+    "File server"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "action": "create",
+    "completed": [
+      "save"
+    ],
+    "definition": "cccccccccccccccccccccccccccccccc",
+    "failed_step": "start",
+    "image": "debian",
+    "label": "File server",
+    "name": "file-server",
+    "outcome": "partial",
+    "policy_file": "/home/user/web.json",
+    "start": true
+  },
+  "errors": "Error: The image debian is not valid\n    The VM stays saved and stopped. Start it with scuro start @file-server once the problem is fixed\n"
+}

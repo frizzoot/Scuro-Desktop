@@ -1,0 +1,20 @@
+{
+  "command": [
+    "scuro",
+    "rename",
+    "-json",
+    "-definition",
+    "11111111111111111111111111111111",
+    "--",
+    "@web",
+    "Front end"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "rename",
+    "label": "Front end",
+    "name": "web",
+    "old_label": "Web server"
+  }
+}

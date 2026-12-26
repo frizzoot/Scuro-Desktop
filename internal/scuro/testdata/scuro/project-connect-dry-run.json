@@ -1,0 +1,54 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "connect",
+    "-json",
+    "-dry-run",
+    "/home/user/.config/scuro/projects/site/scuro.json",
+    "@web",
+    "@db",
+    "5432"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project connect",
+    "added": [
+      {
+        "from": "web",
+        "port": 5432,
+        "to": "db"
+      }
+    ],
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "blocked": [],
+    "changed": true,
+    "dry_run": true,
+    "host_exec_off": [],
+    "host_exec_on": [],
+    "path": "/home/user/.config/scuro/projects/site/scuro.json",
+    "policies": [
+      {
+        "changes": [
+          "+ listen on 5432 for web"
+        ],
+        "file": null,
+        "member": "db",
+        "saved_changes": [],
+        "when": "next_start"
+      },
+      {
+        "changes": [
+          "+ route to db:5432"
+        ],
+        "file": null,
+        "member": "web",
+        "saved_changes": [],
+        "when": "next_start"
+      }
+    ],
+    "project": "site",
+    "removed": []
+  }
+}

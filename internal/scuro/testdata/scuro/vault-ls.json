@@ -1,0 +1,53 @@
+{
+  "command": [
+    "scuro",
+    "vault",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "vaults": [
+      {
+        "path": "/var/lib/scuro/vaults/web",
+        "id": "33333333333333333333333333333333",
+        "name": "web",
+        "mib": 2048,
+        "mode": "sealed",
+        "owner_uid": 1000,
+        "in_use": true,
+        "boot": {
+          "image": "debian",
+          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "cmdline": "console=hvc0 ro"
+        },
+        "upgrade": "ready",
+        "upgrade_changes": [
+          "image build"
+        ],
+        "upgrade_id": "88888888888888888888888888888888",
+        "upgrade_boot": {
+          "image": "debian",
+          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "cmdline": "console=hvc0 ro"
+        },
+        "used_mib": 200,
+        "total_mib": 2048
+      },
+      {
+        "path": "/var/lib/scuro/vaults/old",
+        "id": "99999999999999999999999999999999",
+        "name": "old",
+        "mib": 1024,
+        "mode": "plain",
+        "owner_uid": 1000,
+        "in_use": false,
+        "error": "the record cannot be read",
+        "busy": true,
+        "empty": true,
+        "upgrade_error": "the measurement failed"
+      }
+    ]
+  }
+}

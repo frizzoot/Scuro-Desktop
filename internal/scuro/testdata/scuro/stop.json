@@ -1,0 +1,16 @@
+{
+  "command": [
+    "scuro",
+    "stop",
+    "-json",
+    "-instance",
+    "0123456789abcdef0123456789abcdef",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "stop",
+    "name": "web"
+  }
+}

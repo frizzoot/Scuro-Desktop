@@ -1,0 +1,32 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "apply",
+    "-dry-run",
+    "-json",
+    "@web",
+    "/home/user/.config/scuro/policies/web.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "changes": [
+      "+ egress to example.com:443 (full)",
+      "- route to db:5432"
+    ],
+    "closed": 0,
+    "dry_run": true,
+    "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "live": true,
+    "name": "web",
+    "only_removes": false,
+    "save_failed": false,
+    "saved_changes": [
+      "+ egress to example.com:443 (full)"
+    ],
+    "saved_differs": true,
+    "saved_only_removes": false
+  }
+}

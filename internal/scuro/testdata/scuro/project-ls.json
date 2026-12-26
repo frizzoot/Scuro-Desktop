@@ -1,0 +1,79 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "issues": [],
+    "projects": [
+      {
+        "name": "site",
+        "path": "/home/user/.config/scuro/projects/site/scuro.json",
+        "status": "Pass",
+        "members": [
+          {
+            "name": "api",
+            "kind": "vm"
+          },
+          {
+            "name": "db",
+            "kind": "vm"
+          },
+          {
+            "name": "web",
+            "kind": "vm"
+          }
+        ],
+        "routes": 2,
+        "checks": [
+          {
+            "check": "route",
+            "from": "api",
+            "to": "db",
+            "port": 5432,
+            "listed": true,
+            "found": "Agreed",
+            "result": "Pass"
+          },
+          {
+            "check": "route",
+            "from": "web",
+            "to": "api",
+            "port": 8080,
+            "listed": true,
+            "found": "Agreed",
+            "result": "Pass"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "api",
+            "listed": false,
+            "found": "Off",
+            "result": "Pass"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "db",
+            "listed": false,
+            "found": "Off",
+            "result": "Pass"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "web",
+            "listed": false,
+            "found": "Off",
+            "result": "Pass"
+          }
+        ]
+      }
+    ]
+  }
+}

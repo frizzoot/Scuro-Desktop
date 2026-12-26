@@ -1,0 +1,22 @@
+{
+  "command": [
+    "scuro",
+    "forward",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "forwards": [
+      {
+        "unit": "scuro-forward-web-8080.service",
+        "vm": "web",
+        "port": "8080",
+        "state": "active",
+        "listen": "127.0.0.1:18080",
+        "key_file": "/home/user/.config/scuro/forward-web-8080.key"
+      }
+    ]
+  }
+}

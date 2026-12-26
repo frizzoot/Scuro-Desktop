@@ -1,0 +1,47 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "delete",
+    "-json",
+    "-dry-run",
+    "/home/user/.config/scuro/projects/site/scuro.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project delete",
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "deleted": {
+      "file": "/home/user/.config/scuro/projects/site/scuro.json",
+      "folder": true
+    },
+    "dry_run": true,
+    "folder": "/home/user/.config/scuro/projects/site",
+    "host_exec": [
+      "db"
+    ],
+    "kept_files": [],
+    "kept_vms": [
+      "db",
+      "web"
+    ],
+    "more_files": false,
+    "policy_files": [],
+    "problem": null,
+    "project": "site",
+    "still_allowed": [
+      {
+        "from": "api",
+        "port": 5432,
+        "to": "db"
+      },
+      {
+        "from": "web",
+        "port": 8080,
+        "to": "api"
+      }
+    ],
+    "unknown": []
+  }
+}

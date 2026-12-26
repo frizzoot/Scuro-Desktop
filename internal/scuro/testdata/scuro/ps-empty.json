@@ -1,0 +1,13 @@
+{
+  "command": [
+    "scuro",
+    "ps",
+    "-a",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "vms": []
+  }
+}

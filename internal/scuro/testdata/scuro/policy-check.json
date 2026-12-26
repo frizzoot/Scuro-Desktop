@@ -1,0 +1,20 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "check",
+    "-json",
+    "/home/user/.config/scuro/policies/web.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "files": [
+      {
+        "file": "/home/user/.config/scuro/policies/web.json",
+        "valid": true,
+        "name": "web"
+      }
+    ]
+  }
+}

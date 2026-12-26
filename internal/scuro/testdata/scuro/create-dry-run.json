@@ -1,0 +1,86 @@
+{
+  "command": [
+    "scuro",
+    "create",
+    "-json",
+    "-from",
+    "/home/user/web.json",
+    "-image",
+    "debian",
+    "-start",
+    "-dry-run",
+    "-hostname",
+    "file-server",
+    "--",
+    "File server"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "create",
+    "dry_run": true,
+    "image": "debian",
+    "label": "File server",
+    "name": "file-server",
+    "plan": {
+      "name": "file-server",
+      "image": "debian",
+      "release": 3,
+      "kernel": "6.18.15-scuro-cpu",
+      "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "vault_mib": 0,
+      "existing_vault_mib": 0,
+      "capacity": {
+        "guest_memory_mib": 1024,
+        "qemu_overhead_mib": 128,
+        "available_memory_kib": 8388608,
+        "filesystems": [
+          {
+            "measured": true,
+            "free_bytes": 107374182400,
+            "required_bytes": 1073741824,
+            "reserve_bytes": 1073741824,
+            "disks": [
+              {
+                "path": "/var/lib/scuro/scratch",
+                "required_bytes": 1073741824,
+                "purpose": "scratch disk"
+              }
+            ]
+          }
+        ],
+        "problems": []
+      }
+    },
+    "policy": {
+      "version": 1,
+      "name": "file-server",
+      "image": {
+        "name": "debian",
+        "min_tier": "native"
+      },
+      "resources": {
+        "vcpus": 1,
+        "memory_mib": 512
+      },
+      "gpu": {
+        "mode": "none"
+      },
+      "network": {
+        "routes": [
+          {
+            "to": "api",
+            "port": 8080
+          }
+        ],
+        "connect_rate": {
+          "per_second": 20,
+          "burst": 40
+        }
+      },
+      "boot": {}
+    },
+    "policy_file": "/home/user/web.json",
+    "start": true
+  }
+}

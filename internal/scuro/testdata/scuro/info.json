@@ -1,0 +1,79 @@
+{
+  "command": [
+    "scuro",
+    "info",
+    "-json",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "info": {
+      "label": "Web server",
+      "saved_policy_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "saved_changes": [
+        "- egress to example.com:443"
+      ],
+      "last_stream": {
+        "code": "policy_denied",
+        "kind": "egress",
+        "at": 1767225590,
+        "dest": "example.org:443",
+        "reason": "no egress rule allows it"
+      },
+      "live": true,
+      "vcpus": 2,
+      "memory_mib": 1024,
+      "scratch_mib": 1024,
+      "vault_mib": 2048,
+      "disk": "ephemeral",
+      "max_pids": 512,
+      "tier": "native",
+      "gpu_mode": "vfio",
+      "gpu_devices": [
+        "0000:01:00.0"
+      ],
+      "volumes": [
+        "models -\u003e /models"
+      ],
+      "egress": [
+        "example.com 443 [read-only]"
+      ],
+      "routes": [
+        "db:5432"
+      ],
+      "listen": [
+        "8080 \u003c- host,api"
+      ],
+      "secrets": [
+        "api-key -\u003e api.example.com via Authorization"
+      ],
+      "host_exec": true,
+      "conn_rate": "10/s, burst 20",
+      "inspect_rpm": 60,
+      "budget": [
+        "Upload 12 of 100 MiB"
+      ],
+      "budget_state": "ok",
+      "budget_resets": "Midnight UTC",
+      "denied": [
+        {
+          "code": "policy_denied",
+          "kind": "egress",
+          "at": 1767225590,
+          "dest": "example.org:443",
+          "reason": "no egress rule allows it"
+        }
+      ],
+      "secure_channel": "required",
+      "end_to_end": "required",
+      "scratch_encryption": "required",
+      "vault_seal": "required",
+      "boot_tpm": "required",
+      "vram_wipe": "required",
+      "rollback": "required",
+      "policy_hash": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    "name": "web"
+  }
+}

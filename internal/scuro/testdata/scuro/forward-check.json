@@ -1,0 +1,17 @@
+{
+  "command": [
+    "scuro",
+    "forward",
+    "check",
+    "-json",
+    "@web",
+    "8080"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "code": "ok",
+    "name": "web",
+    "port": 8080
+  }
+}

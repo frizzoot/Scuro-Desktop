@@ -1,0 +1,11 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "create",
+    "-json",
+    "site"
+  ],
+  "status": 1,
+  "errors": "Error: Cannot create the project. A project named site exists\n"
+}

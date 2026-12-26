@@ -1,0 +1,13 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "apply",
+    "-dry-run",
+    "-json",
+    "@web",
+    "/home/user/.config/scuro/policies/web.json"
+  ],
+  "status": 1,
+  "errors": "Error: The resources of a running VM cannot change\n    Hint: Save the policy while stopped: scuro stop @web && scuro policy apply @web '/home/user/.config/scuro/policies/web.json' && scuro start @web\n"
+}

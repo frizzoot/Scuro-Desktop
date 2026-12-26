@@ -1,0 +1,17 @@
+{
+  "command": [
+    "scuro",
+    "rm",
+    "-y",
+    "-json",
+    "-definition",
+    "22222222222222222222222222222222",
+    "@db"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "rm",
+    "name": "db"
+  }
+}

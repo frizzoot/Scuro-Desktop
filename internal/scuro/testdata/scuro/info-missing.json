@@ -1,0 +1,10 @@
+{
+  "command": [
+    "scuro",
+    "info",
+    "-json",
+    "@web"
+  ],
+  "status": 1,
+  "errors": "Error: There is no VM called web\n"
+}

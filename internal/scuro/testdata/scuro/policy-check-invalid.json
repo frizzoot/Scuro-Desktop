@@ -1,0 +1,20 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "check",
+    "-json",
+    "/home/user/.config/scuro/policies/broken.json"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "files": [
+      {
+        "file": "/home/user/.config/scuro/policies/broken.json",
+        "valid": false,
+        "error": "/home/user/.config/scuro/policies/broken.json: policy \"web\" is invalid:\n  image.min_tier: is required. Use native, oci or fullvm\n  resources.vcpus: is required. Use 1-64\n  resources.memory_mib: is required. Use 32-1048576\n  gpu.mode: is required. Use none or vfio"
+      }
+    ]
+  }
+}

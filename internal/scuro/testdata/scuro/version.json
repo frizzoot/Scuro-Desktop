@@ -1,0 +1,19 @@
+{
+  "command": [
+    "scuro",
+    "version",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "version": "0.1.0-alpha.1",
+    "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source_state": "clean",
+    "go_version": "go1.27.5",
+    "goos": "linux",
+    "goarch": "amd64",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "capabilities": []
+  }
+}

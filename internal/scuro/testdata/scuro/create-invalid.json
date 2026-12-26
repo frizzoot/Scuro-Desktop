@@ -1,0 +1,18 @@
+{
+  "command": [
+    "scuro",
+    "create",
+    "-json",
+    "-from",
+    "/home/user/web.json",
+    "-image",
+    "debian",
+    "-start",
+    "-hostname",
+    "Not a hostname",
+    "--",
+    "File server"
+  ],
+  "status": 1,
+  "errors": "Error: \"Not a hostname\" is not a valid hostname: 1-63 characters of a-z, 0-9 and '-', starting with a letter, and not host\n"
+}

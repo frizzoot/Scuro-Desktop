@@ -1,0 +1,16 @@
+{
+  "command": [
+    "scuro",
+    "resume",
+    "-json",
+    "-instance",
+    "55555555555555555555555555555555",
+    "@disk"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "resume",
+    "name": "disk"
+  }
+}

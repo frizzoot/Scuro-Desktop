@@ -1,0 +1,158 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "show",
+    "-json",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "hash": "sha256:2bce0fbc08b02f247711790d8a088a4e568a37aee0acf29d94ae2ba3f205901f",
+    "name": "web",
+    "policy": {
+      "version": 1,
+      "name": "web",
+      "image": {
+        "name": "debian",
+        "min_tier": "native",
+        "digests": [
+          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "rollback_protection": "off_insecure",
+        "disk_verify": "off_insecure"
+      },
+      "resources": {
+        "vcpus": 2,
+        "memory_mib": 1024,
+        "scratch_mib": 1024,
+        "scratch_encryption": "required",
+        "vault_mib": 2048
+      },
+      "gpu": {
+        "mode": "none"
+      },
+      "network": {
+        "egress": [
+          {
+            "host": "example.com",
+            "ports": [
+              443
+            ],
+            "protocol": "tcp",
+            "access": "full"
+          },
+          {
+            "host": "*.example.org",
+            "ports": [
+              80,
+              443
+            ],
+            "protocol": "tcp",
+            "access": "read_only"
+          },
+          {
+            "cidr": "10.1.2.0/24",
+            "ports": [
+              8443
+            ],
+            "protocol": "tcp",
+            "access": "full",
+            "internal": true
+          }
+        ],
+        "routes": [
+          {
+            "to": "db",
+            "port": 5432
+          }
+        ],
+        "remote": [
+          {
+            "peer": "attic",
+            "vm": "files",
+            "port": 445
+          }
+        ],
+        "listen": [
+          {
+            "port": 8080,
+            "from": [
+              "host",
+              "api"
+            ]
+          },
+          {
+            "port": 22,
+            "from": [
+              "host"
+            ]
+          }
+        ],
+        "host_exec": true,
+        "connect_rate": {
+          "per_second": 10,
+          "burst": 20
+        },
+        "secure_channel": "required",
+        "end_to_end": "required",
+        "inspect_requests_per_minute": 60,
+        "bandwidth": {
+          "up_mbit": 50,
+          "down_mbit": 100
+        },
+        "byte_budget": {
+          "upload_mib": 100,
+          "download_mib": 1000,
+          "period": "day",
+          "per_destination": true
+        },
+        "secrets": [
+          {
+            "name": "api-key",
+            "type": "api_key",
+            "env": "API_KEY",
+            "hosts": [
+              "example.com"
+            ],
+            "header": "Authorization",
+            "format": "Bearer {secret}"
+          },
+          {
+            "name": "web-token",
+            "env": "WEB_TOKEN",
+            "hosts": null,
+            "header": "",
+            "verify": true
+          }
+        ],
+        "host_services": [
+          {
+            "port": 8123,
+            "address": "127.0.0.1"
+          }
+        ],
+        "local_ports": [
+          {
+            "local": 5432,
+            "to": "db",
+            "port": 5432
+          }
+        ]
+      },
+      "volumes": [
+        {
+          "name": "models",
+          "mount": "/models"
+        }
+      ],
+      "boot": {
+        "tpm": "required",
+        "kernel": "cpu"
+      }
+    },
+    "running": true,
+    "saved_differs": true
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "ls",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "issues": [],
+    "projects": [
+      {
+        "name": "broken",
+        "path": "/home/user/.config/scuro/projects/broken/scuro.json",
+        "status": "Fail",
+        "members": [
+          {
+            "name": "web",
+            "kind": "file",
+            "file": "web.json"
+          },
+          {
+            "name": "gone",
+            "kind": "file",
+            "file": "gone.json",
+            "problem": "gone.json is missing"
+          },
+          {
+            "name": "db",
+            "kind": "vm"
+          }
+        ],
+        "routes": 2,
+        "checks": [
+          {
+            "check": "route",
+            "from": "api",
+            "to": "db",
+            "port": 5432,
+            "listed": false,
+            "found": "Outside",
+            "result": "Fail"
+          },
+          {
+            "check": "route",
+            "from": "gone",
+            "to": "db",
+            "port": 5432,
+            "listed": true,
+            "found": "Unknown",
+            "result": "Incomplete"
+          },
+          {
+            "check": "route",
+            "from": "web",
+            "to": "api",
+            "port": 8080,
+            "listed": false,
+            "found": "Outside",
+            "result": "Fail"
+          },
+          {
+            "check": "route",
+            "from": "web",
+            "to": "db",
+            "port": 5432,
+            "listed": true,
+            "found": "Blocked",
+            "result": "Fail",
+            "note": "db allows api, not web"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "db",
+            "listed": false,
+            "found": "On",
+            "result": "Fail"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "gone",
+            "listed": false,
+            "found": "Unknown",
+            "result": "Incomplete"
+          },
+          {
+            "check": "host_exec",
+            "from": "host",
+            "to": "web",
+            "listed": false,
+            "found": "Off",
+            "result": "Pass"
+          }
+        ]
+      },
+      {
+        "name": "moved",
+        "path": "/home/user/.config/scuro/projects/moved/scuro.json",
+        "status": "Incomplete",
+        "members": [],
+        "routes": 0,
+        "checks": [],
+        "reason": "no_members"
+      }
+    ]
+  }
+}

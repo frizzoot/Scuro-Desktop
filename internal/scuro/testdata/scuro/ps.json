@@ -1,0 +1,142 @@
+{
+  "command": [
+    "scuro",
+    "ps",
+    "-a",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "vms": [
+      {
+        "exec_state": "ready",
+        "vault_id": "33333333333333333333333333333333",
+        "owner_uid": 1000,
+        "instance": "0123456789abcdef0123456789abcdef",
+        "name": "web",
+        "label": "Web server",
+        "definition": "11111111111111111111111111111111",
+        "cid": 1001,
+        "pid": 4242,
+        "image": "debian",
+        "started": 1767222000,
+        "host_ports": [
+          22,
+          8080
+        ],
+        "channel": "secure",
+        "channel_key_exchange": "X25519MLKEM768",
+        "scratch": "encrypted",
+        "tpm": "measured",
+        "end_to_end": "on",
+        "owner": "user",
+        "inspect": "read-only+swap",
+        "checks_off": [
+          "disk-hash",
+          "rollback"
+        ],
+        "state": "running",
+        "health": "ok",
+        "stats": {
+          "exec_ready": true,
+          "agent_build": {
+            "version": "0.1.0-alpha.1",
+            "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_state": "clean",
+            "go_version": "go1.27.5",
+            "goos": "linux",
+            "goarch": "amd64",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "cpu_percent": 12,
+          "mem_used_mib": 300,
+          "mem_total_mib": 1024,
+          "scratch_used_mib": 10,
+          "scratch_total_mib": 1024,
+          "vault_used_mib": 200,
+          "vault_total_mib": 2048,
+          "net_check": "isolated"
+        },
+        "release": 3,
+        "kernel": "6.18.15-scuro-cpu",
+        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "spec": {
+          "vcpus": 2,
+          "memory_mib": 1024,
+          "scratch_mib": 1024,
+          "vault_mib": 2048,
+          "egress": 2,
+          "routes": 1
+        }
+      },
+      {
+        "owner_uid": 1000,
+        "name": "db",
+        "label": "db",
+        "definition": "22222222222222222222222222222222",
+        "last_instance": "fedcba9876543210fedcba9876543210",
+        "cid": 0,
+        "pid": 0,
+        "image": "debian",
+        "owner": "user",
+        "state": "stopped",
+        "spec": {
+          "vcpus": 1,
+          "memory_mib": 512
+        }
+      },
+      {
+        "exec_state": "paused",
+        "owner_uid": 1000,
+        "instance": "55555555555555555555555555555555",
+        "name": "disk",
+        "label": "disk",
+        "definition": "44444444444444444444444444444444",
+        "cid": 1002,
+        "pid": 4343,
+        "image": "imported",
+        "no_agent": true,
+        "console": true,
+        "started": 1767225540,
+        "owner": "user",
+        "state": "paused",
+        "spec": {
+          "vcpus": 1,
+          "memory_mib": 512
+        }
+      },
+      {
+        "exec_state": "pending",
+        "recovery": "Reconnected after daemon restart",
+        "owner_uid": 1000,
+        "instance": "77777777777777777777777777777777",
+        "name": "model",
+        "label": "Model",
+        "definition": "66666666666666666666666666666666",
+        "cid": 1003,
+        "pid": 4444,
+        "gpus": [
+          "0000:01:00.0"
+        ],
+        "image": "cuda",
+        "previous_boot": true,
+        "started": 1767225570,
+        "channel": "waiting",
+        "tpm": "waiting",
+        "owner": "user",
+        "state": "running",
+        "health": "starting",
+        "release": 2,
+        "kernel": "6.18.15-scuro-gpu",
+        "driver": "nvidia-595.71.05",
+        "spec": {
+          "vcpus": 4,
+          "memory_mib": 8192
+        }
+      }
+    ]
+  }
+}

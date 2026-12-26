@@ -1,0 +1,28 @@
+{
+  "command": [
+    "scuro",
+    "project",
+    "accept",
+    "-json",
+    "-dry-run",
+    "/home/user/.config/scuro/projects/site/scuro.json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "project accept",
+    "added": [],
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "blocked": [],
+    "changed": true,
+    "dry_run": true,
+    "host_exec_off": [],
+    "host_exec_on": [
+      "db"
+    ],
+    "path": "/home/user/.config/scuro/projects/site/scuro.json",
+    "policies": [],
+    "project": "site",
+    "removed": []
+  }
+}
