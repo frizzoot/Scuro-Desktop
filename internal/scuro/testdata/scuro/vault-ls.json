@@ -11,7 +11,7 @@
     "vaults": [
       {
         "path": "/var/lib/scuro/vaults/web",
-        "id": "33333333333333333333333333333333",
+        "id": "WEBVAULTAAAAAAAAAAAAAAAAAA",
         "name": "web",
         "mib": 2048,
         "mode": "sealed",
@@ -19,17 +19,17 @@
         "in_use": true,
         "boot": {
           "image": "debian",
-          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "cmdline": "console=hvc0 ro"
         },
         "upgrade": "ready",
         "upgrade_changes": [
           "image build"
         ],
-        "upgrade_id": "88888888888888888888888888888888",
+        "upgrade_id": "8888888888888888888888888888888888888888888888888888888888888888",
         "upgrade_boot": {
           "image": "debian",
-          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "cmdline": "console=hvc0 ro"
         },
         "used_mib": 200,
@@ -37,7 +37,7 @@
       },
       {
         "path": "/var/lib/scuro/vaults/old",
-        "id": "99999999999999999999999999999999",
+        "id": "OLDVAULTAAAAAAAAAAAAAAAAAA",
         "name": "old",
         "mib": 1024,
         "mode": "plain",

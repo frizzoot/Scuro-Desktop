@@ -4,7 +4,7 @@
     "restart",
     "-json",
     "-instance",
-    "0123456789abcdef0123456789abcdef",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
     "@web"
   ],
   "status": 0,
@@ -14,12 +14,12 @@
     "name": "web",
     "vm": {
       "exec_state": "ready",
-      "vault_id": "33333333333333333333333333333333",
+      "vault_id": "WEBVAULTAAAAAAAAAAAAAAAAAA",
       "owner_uid": 1000,
-      "instance": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "instance": "NEWRUNAAAAAAAAAAAAAAAAAAAA",
       "name": "web",
       "label": "Web server",
-      "definition": "11111111111111111111111111111111",
+      "definition": "WEBAAAAAAAAAAAAAAAAAAAAAAA",
       "cid": 1001,
       "pid": 4242,
       "image": "debian",
@@ -44,13 +44,13 @@
       "stats": {
         "exec_ready": true,
         "agent_build": {
-          "version": "0.1.0-alpha.1",
+          "version": "v0.1.0-alpha.1",
           "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "source_state": "clean",
           "go_version": "go1.27.5",
           "goos": "linux",
           "goarch": "amd64",
-          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "cpu_percent": 12,
@@ -64,7 +64,7 @@
       },
       "release": 3,
       "kernel": "6.18.15-scuro-cpu",
-      "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       "spec": {
         "vcpus": 2,

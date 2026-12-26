@@ -17,7 +17,7 @@
         "owner": "user",
         "bytes": 1073741824,
         "stored_bytes": 419430400,
-        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "publisher": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "kernel": "6.18.15-scuro-cpu",
         "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -35,7 +35,7 @@
         "boot": "disk",
         "bytes": 8589934592,
         "stored_bytes": 2147483648,
-        "manifest": "9999999999999999999999999999999999999999999999999999999999999999"
+        "manifest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
       },
       {
         "name": "broken",

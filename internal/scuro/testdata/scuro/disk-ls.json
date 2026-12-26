@@ -11,7 +11,7 @@
     "disks": [
       {
         "name": "disk",
-        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id": "DISKFILEAAAAAAAAAAAAAAAAAA",
         "image": "imported",
         "bytes": 8589934592,
         "owner_uid": 1000,
