@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.0-alpha.2 (in development)
+
+No changes that you can see yet.
+
 ## v0.1.0-alpha.1
 
 This is the first preview. Use it with Scuro v0.1.0-alpha.1.

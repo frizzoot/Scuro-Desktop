@@ -17,7 +17,8 @@ set of files. If a file changes, make a new version.
 1. Set the version in `VERSION`, run `make resources` and commit both files. A
    test compares them.
 2. Finish the section of that version in `CHANGELOG.md`. Its heading must be
-   the version, because the draft takes its text from there.
+   the version, without "(in development)", because the draft takes its text from
+   there. A test compares it with `VERSION`.
 3. After the merge, wait for the checks on `main`.
 
 ## Build the files
@@ -61,6 +62,9 @@ version of the program that makes the packages, and `tools/go.sum` its checksum.
    ```
 
 4. Read the notes, then publish the draft as a pre-release.
+5. On `main`, set the next version with `-dev` in `VERSION`, such as
+   `v0.1.0-alpha.3-dev`, run `make resources` and add its heading with
+   "(in development)" to `CHANGELOG.md`.
 
 A problem after that needs a new version. Do not replace a file of a published
 release.
