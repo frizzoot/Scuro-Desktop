@@ -14,7 +14,7 @@
         "component": "programs",
         "name": "scuro",
         "state": "current",
-        "installed": "0.1.0-alpha.1",
+        "installed": "v0.1.0-alpha.1",
         "action": "none",
         "ready": false
       }

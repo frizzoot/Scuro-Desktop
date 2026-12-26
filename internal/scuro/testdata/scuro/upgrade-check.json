@@ -14,7 +14,7 @@
         "component": "programs",
         "name": "scuro",
         "state": "current",
-        "installed": "0.1.0-alpha.1",
+        "installed": "v0.1.0-alpha.1",
         "action": "none",
         "ready": false
       },
@@ -56,8 +56,8 @@
         "component": "kernel",
         "name": "cpu",
         "state": "outdated",
-        "installed": "6.18.15",
-        "available": "6.18.20",
+        "installed": "6.18.15-scuro-cpu",
+        "available": "6.18.20-scuro-cpu",
         "action": "install",
         "ready": true
       },

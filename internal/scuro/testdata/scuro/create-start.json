@@ -17,7 +17,7 @@
   "output": {
     "schema_version": 1,
     "action": "create",
-    "definition": "cccccccccccccccccccccccccccccccc",
+    "definition": "FILESERVERAAAAAAAAAAAAAAAA",
     "image": "debian",
     "label": "File server",
     "name": "file-server",
@@ -25,10 +25,10 @@
     "start": true,
     "vm": {
       "owner_uid": 1000,
-      "instance": "dddddddddddddddddddddddddddddddd",
+      "instance": "FILESERVERRUNAAAAAAAAAAAAA",
       "name": "file-server",
       "label": "File server",
-      "definition": "cccccccccccccccccccccccccccccccc",
+      "definition": "FILESERVERAAAAAAAAAAAAAAAA",
       "cid": 1004,
       "pid": 4545,
       "image": "debian",

@@ -13,23 +13,23 @@
         "source_differs": true,
         "component": "daemon_router",
         "running": {
-          "version": "0.1.0-alpha.1",
+          "version": "v0.1.0-alpha.1",
           "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "source_state": "clean",
           "go_version": "go1.27.5",
           "goos": "linux",
           "goarch": "amd64",
-          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "installed": {
-          "version": "0.1.0-alpha.1",
+          "version": "v0.1.0-alpha.1",
           "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "source_state": "clean",
           "go_version": "go1.27.5",
           "goos": "linux",
           "goarch": "amd64",
-          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "status": "different",
@@ -39,23 +39,23 @@
         "component": "guest_agent",
         "vm": "web",
         "running": {
-          "version": "0.1.0-alpha.1",
+          "version": "v0.1.0-alpha.1",
           "revision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "source_state": "clean",
           "go_version": "go1.27.5",
           "goos": "linux",
           "goarch": "amd64",
-          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "sha256": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "installed": {
-          "version": "0.1.0-alpha.1",
+          "version": "v0.1.0-alpha.1",
           "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "source_state": "clean",
           "go_version": "go1.27.5",
           "goos": "linux",
           "goarch": "amd64",
-          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
         },
         "status": "matching"
@@ -151,7 +151,7 @@
     "kernels": [
       {
         "release": 3,
-        "key_id": "dddddddddddddddd",
+        "key_id": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "kind": "cpu",
         "path": "/usr/share/scuro/kernel/vmlinuz-cpu",
         "version": "6.18.15-scuro-cpu",
@@ -174,12 +174,12 @@
     "machines": [
       {
         "exec_state": "ready",
-        "vault_id": "33333333333333333333333333333333",
+        "vault_id": "WEBVAULTAAAAAAAAAAAAAAAAAA",
         "owner_uid": 1000,
-        "instance": "0123456789abcdef0123456789abcdef",
+        "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
         "name": "web",
         "label": "Web server",
-        "definition": "11111111111111111111111111111111",
+        "definition": "WEBAAAAAAAAAAAAAAAAAAAAAAA",
         "cid": 1001,
         "pid": 4242,
         "image": "debian",
@@ -204,13 +204,13 @@
         "stats": {
           "exec_ready": true,
           "agent_build": {
-            "version": "0.1.0-alpha.1",
+            "version": "v0.1.0-alpha.1",
             "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "source_state": "clean",
             "go_version": "go1.27.5",
             "goos": "linux",
             "goarch": "amd64",
-            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
           },
           "cpu_percent": 12,
@@ -224,7 +224,7 @@
         },
         "release": 3,
         "kernel": "6.18.15-scuro-cpu",
-        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "spec": {
           "vcpus": 2,
@@ -239,8 +239,8 @@
         "owner_uid": 1000,
         "name": "db",
         "label": "db",
-        "definition": "22222222222222222222222222222222",
-        "last_instance": "fedcba9876543210fedcba9876543210",
+        "definition": "DBAAAAAAAAAAAAAAAAAAAAAAAA",
+        "last_instance": "DBRUNAAAAAAAAAAAAAAAAAAAAA",
         "cid": 0,
         "pid": 0,
         "image": "debian",
@@ -254,10 +254,10 @@
       {
         "exec_state": "paused",
         "owner_uid": 1000,
-        "instance": "55555555555555555555555555555555",
+        "instance": "DISKRUNAAAAAAAAAAAAAAAAAAA",
         "name": "disk",
         "label": "disk",
-        "definition": "44444444444444444444444444444444",
+        "definition": "DISKAAAAAAAAAAAAAAAAAAAAAA",
         "cid": 1002,
         "pid": 4343,
         "image": "imported",
@@ -275,10 +275,10 @@
         "exec_state": "pending",
         "recovery": "Reconnected after daemon restart",
         "owner_uid": 1000,
-        "instance": "77777777777777777777777777777777",
+        "instance": "MODELRUNAAAAAAAAAAAAAAAAAA",
         "name": "model",
         "label": "Model",
-        "definition": "66666666666666666666666666666666",
+        "definition": "MODELAAAAAAAAAAAAAAAAAAAAA",
         "cid": 1003,
         "pid": 4444,
         "gpus": [
@@ -376,7 +376,7 @@
         "owner": "user",
         "bytes": 1073741824,
         "stored_bytes": 419430400,
-        "manifest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "publisher": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "kernel": "6.18.15-scuro-cpu",
         "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -394,7 +394,7 @@
         "boot": "disk",
         "bytes": 8589934592,
         "stored_bytes": 2147483648,
-        "manifest": "9999999999999999999999999999999999999999999999999999999999999999"
+        "manifest": "sha256:9999999999999999999999999999999999999999999999999999999999999999"
       },
       {
         "name": "broken",
@@ -438,7 +438,7 @@
     "vaults": [
       {
         "path": "/var/lib/scuro/vaults/web",
-        "id": "33333333333333333333333333333333",
+        "id": "WEBVAULTAAAAAAAAAAAAAAAAAA",
         "name": "web",
         "mib": 2048,
         "mode": "sealed",
@@ -446,17 +446,17 @@
         "in_use": true,
         "boot": {
           "image": "debian",
-          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "cmdline": "console=hvc0 ro"
         },
         "upgrade": "ready",
         "upgrade_changes": [
           "image build"
         ],
-        "upgrade_id": "88888888888888888888888888888888",
+        "upgrade_id": "8888888888888888888888888888888888888888888888888888888888888888",
         "upgrade_boot": {
           "image": "debian",
-          "manifest_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "cmdline": "console=hvc0 ro"
         },
         "used_mib": 200,
@@ -464,7 +464,7 @@
       },
       {
         "path": "/var/lib/scuro/vaults/old",
-        "id": "99999999999999999999999999999999",
+        "id": "OLDVAULTAAAAAAAAAAAAAAAAAA",
         "name": "old",
         "mib": 1024,
         "mode": "plain",
@@ -479,7 +479,7 @@
     "disks": [
       {
         "name": "disk",
-        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id": "DISKFILEAAAAAAAAAAAAAAAAAA",
         "image": "imported",
         "bytes": 8589934592,
         "owner_uid": 1000,

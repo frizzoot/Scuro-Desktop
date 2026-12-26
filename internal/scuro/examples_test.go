@@ -247,7 +247,7 @@ func TestReadScuro(t *testing.T) {
 	if t.Failed() {
 		return
 	}
-	if view.Version != "0.1.0-alpha.1" || len(view.Machines) != 4 || len(view.Doctor.Findings) != 3 || len(view.Projects.List[0].Members) != 3 || len(view.Inventory.Peers) != 2 {
+	if view.Version != "v0.1.0-alpha.1" || len(view.Machines) != 4 || len(view.Doctor.Findings) != 3 || len(view.Projects.List[0].Members) != 3 || len(view.Inventory.Peers) != 2 {
 		t.Errorf("%+v", view)
 	}
 	allSet(t, view.Machines)

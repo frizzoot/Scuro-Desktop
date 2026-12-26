@@ -5,9 +5,9 @@
     "-dry-run",
     "-json",
     "-instance",
-    "fedcba9876543210fedcba9876543210",
+    "DBRUNAAAAAAAAAAAAAAAAAAAAA",
     "-definition",
-    "22222222222222222222222222222222",
+    "DBAAAAAAAAAAAAAAAAAAAAAAAA",
     "@db"
   ],
   "status": 0,
