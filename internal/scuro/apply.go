@@ -219,7 +219,7 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 		return refuse(&Problem{kindRetry, "This review is no longer current. Review the changes again."})
 	}
 	reviewed := *s.review
-	c := scope{s, s.gen, s.ctx, *s.target}
+	c := scope{s, s.gen, s.ctx, *s.target, s.features}
 	s.mu.Unlock()
 	id := reviewed.id
 	if busy := c.begin(id.label); busy != nil {

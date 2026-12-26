@@ -1,10 +1,12 @@
 package scuro
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // service is a machine that opens a port to the host.
@@ -93,6 +95,63 @@ func TestCheckBoot(t *testing.T) {
 	h.set(func() { h.before = nil; h.vms[0].Instance = "boot-x" })
 	if c := s.CheckBoot(web); c.OK || !strings.Contains(c.Message, "restarted or was replaced") {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// A valid signature proves only that the record is real. The image has to match
+// too.
+func TestCheckBootParts(t *testing.T) {
+	s, h := onExamples(t)
+	web := machineRef(t, s.Overview(), "web")
+	state := func(c Check) (states []string) {
+		for _, p := range c.Parts {
+			states = append(states, p.State)
+		}
+		return states
+	}
+	for file, want := range map[string]struct {
+		states  []string
+		message string
+	}{
+		"attest-image-failed": {[]string{"passed", "failed", "", "", "", ""}, "The measured root filesystem is not the signed image's (dm-verity root hash differs)."},
+		"attest-quote-failed": {[]string{"failed", "", "", "", "", ""}, "The quote is not signed by the key of this VM."},
+	} {
+		h.instead["attest"] = file
+		c := s.CheckBoot(web)
+		if c.OK || c.Message != want.message || !slices.Equal(state(c), want.states) {
+			t.Errorf("%s: %+v", file, c)
+		}
+	}
+
+	delete(h.instead, "attest")
+	_, good := readExample(t, "attest")
+	real := s.exec
+	for name, change := range map[string]func(string) result{
+		"another boot": func(text string) result {
+			return result{stdout: []byte(strings.Replace(text, `"instance": "0`, `"instance": "f`, 1))}
+		},
+		"another machine": func(text string) result {
+			return result{stdout: []byte(strings.Replace(text, `"name": "web"`, `"name": "dev"`, 1))}
+		},
+		"no comparison": func(text string) result {
+			return result{stdout: []byte(strings.Replace(text, `"matched"`, `"skipped"`, 1))}
+		},
+		"a new result": func(text string) result {
+			return result{stdout: []byte(strings.Replace(text, `"matched"`, `"partly"`, 1))}
+		},
+		"an exit status that differs": func(text string) result { return result{stdout: []byte(text), exit: 1} },
+		"no reply":                    func(string) result { return result{} },
+		"an error":                    func(string) result { return result{exit: 1, stderr: "Error: Web does not answer\n"} },
+	} {
+		s.exec = func(ctx context.Context, limit time.Duration, argv []string) result {
+			if argv[1] == "attest" {
+				return change(string(good.stdout))
+			}
+			return real(ctx, limit, argv)
+		}
+		if c := s.CheckBoot(web); c.OK || c.Message == "" || len(c.Parts) > 0 != (name == "no comparison") {
+			t.Errorf("%s: %+v", name, c)
+		}
 	}
 }
 

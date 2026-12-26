@@ -27,6 +27,8 @@ type Overview struct {
 	ProjectError   string     `json:"projectError"`
 	Upgrades       *Upgrades  `json:"upgrades"`
 	UpgradeError   string     `json:"upgradeError"`
+
+	features []string // the capabilities of scuro version -json
 }
 
 type Machine struct {
@@ -85,12 +87,12 @@ const incompatible = "Scuro returned an unsupported reply. Check the CLI version
 // the upgrades run at the same time, and a failure of one does not hide the others.
 func read(call func(...string) result, unavailable string) (Overview, []identity) {
 	var view Overview
-	version, problem := cliVersion(call, unavailable)
+	version, features, problem := cliVersion(call, unavailable)
 	if problem != "" {
 		view.MachineError, view.HostError, view.ProjectError, view.UpgradeError = problem, problem, problem, problem
 		return view, nil
 	}
-	view.Version = version
+	view.Version, view.features = version, features
 	var ids []identity
 	var paired []Peer
 	var unpaired string
@@ -110,20 +112,23 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 	return view, ids
 }
 
-func cliVersion(call func(...string) result, unavailable string) (version, problem string) {
+// cliVersion also returns the names of the optional features of this Scuro.
+// Scuro v0.1.0-alpha.1 has no such list.
+func cliVersion(call func(...string) result, unavailable string) (version string, features []string, problem string) {
 	r := call("version", "-json")
 	var build struct {
-		Version string `json:"version"`
+		Version      string   `json:"version"`
+		Capabilities []string `json:"capabilities"`
 	}
 	switch {
 	case r.unstarted:
-		return "", r.problem
+		return "", nil, r.problem
 	case r.problem == "" && r.exit != 0:
-		return "", unavailable
+		return "", nil, unavailable
 	case r.problem != "" || json.Unmarshal(r.stdout, &build) != nil || build.Version == "":
-		return "", r.failure()
+		return "", nil, r.failure()
 	}
-	return line(build.Version), ""
+	return line(build.Version), build.Capabilities, ""
 }
 
 func (r result) failure() string {

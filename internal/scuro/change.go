@@ -220,7 +220,7 @@ func (s *Session) Create(token string, start bool) Outcome {
 		return refuse(&Problem{kindRetry, "This preview is no longer current. Review the machine again."})
 	}
 	p := *s.plan
-	c := scope{s, s.gen, s.ctx, *s.target}
+	c := scope{s, s.gen, s.ctx, *s.target, s.features}
 	s.mu.Unlock()
 	if busy := c.begin(p.Label); busy != nil {
 		return refuse(busy)

@@ -1,0 +1,52 @@
+{
+  "command": [
+    "scuro",
+    "attest",
+    "-json",
+    "@web"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "host": {
+      "policy": "1111111111111111111111111111111111111111111111111111111111111111",
+      "key_exchange": "X25519MLKEM768"
+    },
+    "image": {
+      "result": "skipped",
+      "problems": [],
+      "name": "debian",
+      "manifest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "kernel": "gpu",
+      "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "name": "web",
+    "quote": {
+      "instance": "0123456789abcdef0123456789abcdef",
+      "verified": false,
+      "problems": [
+        "the quote is not signed by the key of this VM"
+      ],
+      "pcr_index": 15,
+      "pcr": "5555555555555555555555555555555555555555555555555555555555555555",
+      "events": [
+        {
+          "name": "kernel-cmdline",
+          "value": "console=hvc0 dm-mod.create=\"root,,,ro,0 20480 verity 1 /dev/vda /dev/vda 4096 4096 2560 2561 sha256 6666666666666666666666666666666666666666666666666666666666666666 00ff\" root=/dev/dm-0 scuro.tpm=on scuro.kernel_sha256=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        {
+          "name": "agent-sha256",
+          "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "name": "workload-sha256",
+          "value": "7777777777777777777777777777777777777777777777777777777777777777"
+        },
+        {
+          "name": "workload-start",
+          "value": "/usr/lib/systemd/systemd"
+        }
+      ]
+    }
+  }
+}

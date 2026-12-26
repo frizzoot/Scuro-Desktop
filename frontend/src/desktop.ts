@@ -105,7 +105,8 @@ export interface Inventory {
 // host can connect.
 export interface Peer { ref: string, name: string, address: string, fingerprint: string, paired: number }
 // The answer to a check that changes nothing.
-export interface Check { ok: boolean, message: string }
+export interface Check { ok: boolean, message: string, parts?: CheckPart[] | null }
+export interface CheckPart { name: string, state: 'passed' | 'failed' | '', value: string, detail: string[] | null }
 // A listener on this host that leads to a port in a machine. Without a key,
 // every program on the host can use it.
 export interface Forward { ref: string, vm: string, port: string, state: string, listen: string,

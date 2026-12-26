@@ -39,6 +39,41 @@ test('Checks of a machine show one answer each and change nothing', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('The check of the boot lists each part', async t => {
+  const { page, errors } = await desktop(t)
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('button', { name: 'Development', exact: true }).first().click()
+  const parts = dialog.getByRole('group').filter({ hasText: 'TPM Record' })
+  const answer = (state, value, detail) => page.evaluate(([state, value, detail]) => {
+    window.answers.CheckBoot = () => ({ ok: state === 'passed', message: detail ?? 'Verified.', parts: [
+      { name: 'TPM Record', state: 'passed', value: 'Verified', detail: [] },
+      { name: 'Image', state, value, detail: detail ? [detail] : [] },
+      { name: 'Policy Now', state: '', value: '111111111111', detail: null },
+    ] })
+  }, [state, value, detail])
+  await answer('passed', 'Matches')
+  const check = dialog.getByRole('button', { name: 'Check Measured Boot' })
+  const before = await check.boundingBox()
+  await check.click()
+  await parts.getByText('Matches').waitFor()
+  assert.deepEqual(await check.boundingBox(), before, 'the button stays in its place')
+
+  // A record with a valid signature alone is not a pass.
+  await answer('failed', 'Does not match', 'The measured kernel is another one.')
+  await check.click()
+  await parts.getByText('The measured kernel is another one.').waitFor()
+  assert.equal(await parts.locator('.state.ok').textContent(), 'Verified')
+  assert.equal(await parts.locator('.state.error').textContent(), 'Does not match')
+  assert.equal(await dialog.getByText('Measured boot verified').count(), 0)
+
+  // An answer without parts takes the old list away.
+  await page.evaluate(() => { window.answers.CheckBoot = () => ({ ok: false, message: 'The machine restarted.', parts: null }) })
+  await check.click()
+  await dialog.getByText('The machine restarted.').waitFor()
+  assert.equal(await dialog.getByText('TPM Record').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
 test('Logs and the console open in a terminal', async t => {
   const { page, errors } = await desktop(t)
   const dialog = page.getByRole('dialog')

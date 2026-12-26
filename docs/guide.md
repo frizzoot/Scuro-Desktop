@@ -98,8 +98,9 @@ them. A check does not change the machine.
   host. It shows if a program in the machine accepts it. A route between two
   machines cannot be checked this way.
 - **Measured boot** asks the virtual TPM of the machine what it recorded
-  at the start. Scuro verifies the answer and compares it with the installed
-  image. If this fails, do not trust the machine. Stop it and read the reason.
+  at the start. Scuro verifies the answer and compares it with the signed
+  image. A list then shows the result of each part. If one of them fails, do not
+  trust the machine. Stop it and read the reason.
 
 Two actions open a terminal.
 
