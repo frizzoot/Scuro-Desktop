@@ -71,6 +71,16 @@ test('The check of the boot lists each part', async t => {
   await check.click()
   await dialog.getByText('The machine restarted.').waitFor()
   assert.equal(await dialog.getByText('TPM Record').count(), 0)
+
+  // So does a check that cannot run.
+  await answer('passed', 'Matches')
+  await check.click()
+  await parts.getByText('Matches').waitFor()
+  await page.evaluate(() => { window.answers.CheckBoot = () => { throw new Error('lost') } })
+  await check.click()
+  await dialog.getByText('Desktop could not run this check.').waitFor()
+  assert.equal(await dialog.getByText('TPM Record').count(), 0)
+  assert.equal(await dialog.getByText('Measured boot verified').count(), 0)
   assert.deepEqual(errors, [])
 })
 

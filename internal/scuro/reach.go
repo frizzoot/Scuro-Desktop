@@ -103,10 +103,8 @@ func (s *Session) CheckBoot(ref string) Check {
 		return Check{Message: incompatible}
 	}
 	// The reply is text, so only the exit status decides.
-	return Check{OK: true, Message: bootVerified}
+	return Check{OK: true, Message: "Scuro verified the TPM record of this boot and compared it with the installed image."}
 }
-
-const bootVerified = "Scuro verified the TPM record of this boot and compared it with the signed image."
 
 // bootParts reads scuro attest -json. The parts prove different things, so a
 // record with a valid signature alone is not a pass.
@@ -135,7 +133,14 @@ func bootParts(r result, id identity) Check {
 		return Check{Message: incompatible}
 	}
 	quote, image := reply.Quote, reply.Image
-	if quote.Instance != id.boot {
+	switch quote.Instance {
+	case id.boot:
+	case "": // the scuro command is newer than the services of this host
+		if reasons := sentences(image.Problems); len(reasons) > 0 && r.exit != 0 {
+			return Check{Message: strings.Join(reasons, " ")}
+		}
+		return Check{Message: incompatible}
+	default:
 		return Check{Message: "Scuro checked another boot of " + id.label + ". Refresh, then try again."}
 	}
 	record := Part{Name: "TPM Record", State: "passed", Value: "Verified", Detail: sentences(quote.Problems)}
@@ -146,6 +151,9 @@ func bootParts(r result, id identity) Check {
 	switch image.Result {
 	case "matched":
 		compared.State, compared.Value = "passed", "Matches"
+		if !quote.Verified { // nothing proves what a bad record says
+			compared.State, compared.Value = "", "Matches the unverified record"
+		}
 	case "failed":
 		compared.State, compared.Value = "failed", "Does not match"
 	case "skipped":
@@ -158,7 +166,7 @@ func bootParts(r result, id identity) Check {
 	}
 	ok := quote.Verified && image.Result == "matched"
 	kernel := map[string]string{"": "From the image", "cpu": "CPU kernel of this host", "gpu": "GPU kernel of this host"}[image.Kernel]
-	out := Check{OK: ok, Message: bootVerified, Parts: []Part{record, compared,
+	out := Check{OK: ok, Message: "Scuro verified the TPM record of this boot. The root filesystem and the kernel are the signed ones.", Parts: []Part{record, compared,
 		{Name: "Kernel", Value: cmp.Or(kernel, "Unknown")},
 		{Name: "Image Build", Value: cmp.Or(strings.TrimSpace(string(image.Name)+" "+short(string(image.Manifest))), "Unknown")},
 		{Name: "Policy Now", Value: cmp.Or(short(string(reply.Host.Policy)), "Unknown")},

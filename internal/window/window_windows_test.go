@@ -1,7 +1,9 @@
 package window
 
 import (
+	"os"
 	"runtime"
+	"sync"
 	"testing"
 	"unsafe"
 
@@ -19,8 +21,9 @@ const (
 
 // show opens a real window of the class, as Wails does. The test has no
 // message loop, so a call from another thread would wait forever. A subtest
-// has a goroutine of its own, so each one must keep its thread.
-func show(t *testing.T, state uintptr, r rect) uintptr {
+// has a goroutine of its own, so each one must keep its thread. The second
+// result closes the window before the test ends.
+func show(t *testing.T, state uintptr, r rect) (uintptr, func()) {
 	t.Helper()
 	runtime.LockOSThread()
 	class, _ := windows.UTF16PtrFromString(Class)
@@ -29,12 +32,18 @@ func show(t *testing.T, state uintptr, r rect) uintptr {
 	if h == 0 {
 		t.Fatal("no window", err)
 	}
+	// Only once: Windows can give the number of a closed window to a new one.
+	destroy := sync.OnceFunc(func() {
+		if ok, _, err := user32.NewProc("DestroyWindow").Call(h); ok == 0 {
+			t.Error("the window did not close", err)
+		}
+	})
 	t.Cleanup(func() {
-		user32.NewProc("DestroyWindow").Call(h)
+		destroy()
 		runtime.UnlockOSThread()
 	})
 	user32.NewProc("ShowWindow").Call(h, state)
-	return h
+	return h, destroy
 }
 
 func TestRestore(t *testing.T) {
@@ -57,6 +66,9 @@ func TestRestore(t *testing.T) {
 
 	screen, ok := monitorOf(rect{0, 0, 1, 1})
 	if !ok || screen.Work.width() < 850 || screen.Work.height() < 600 {
+		if os.Getenv("CI") != "" { // a skipped test looks like a passed one there
+			t.Fatal("no desktop to test on", screen)
+		}
 		t.Skip("no desktop to test on", screen)
 	}
 	first := rect{screen.Work.Left + 30, screen.Work.Top + 20, screen.Work.Left + 830, screen.Work.Top + 570}
@@ -71,7 +83,7 @@ func TestRestore(t *testing.T) {
 		{"minimized from maximized", []uintptr{normal, showMaximized, showMinimized}, true},
 	} {
 		t.Run(state.name, func(t *testing.T) {
-			h := show(t, hidden, first)
+			h, destroy := show(t, hidden, first)
 			for _, s := range state.show {
 				user32.NewProc("ShowWindow").Call(h, s)
 			}
@@ -80,10 +92,10 @@ func TestRestore(t *testing.T) {
 			if !ok || saved != want {
 				t.Fatalf("saved %+v, want %+v", saved, want)
 			}
-			user32.NewProc("DestroyWindow").Call(h)
+			destroy()
 
 			// The next window opens in the middle and is hidden until its page is ready.
-			next := show(t, hidden, rect{100, 100, 400, 300})
+			next, _ := show(t, hidden, rect{100, 100, 400, 300})
 			Restore(saved)
 			if visible, _, _ := user32.NewProc("IsWindowVisible").Call(next); visible != 0 {
 				t.Error("Restore showed the window")
@@ -95,7 +107,7 @@ func TestRestore(t *testing.T) {
 	}
 
 	t.Run("another scale, and a monitor that is gone", func(t *testing.T) {
-		h := show(t, hidden, first)
+		h, _ := show(t, hidden, first)
 		Restore(preferences.Window{X: 90000, Y: 90000, Width: 400, Height: 275, DPI: dpiOf(h) / 2})
 		got, _ := Current(nil, nil)
 		if got.Width != 800 || got.Height != 550 || got.X != int(screen.Work.Right)-800 || got.Y != int(screen.Work.Bottom)-550 {

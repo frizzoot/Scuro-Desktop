@@ -10,7 +10,7 @@
   import CheckLine from './CheckLine.svelte'
   import CopyText from './CopyText.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type CheckPart, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
   // Everything here belongs to one reference. Another boot gets a new component.
   let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, refresh, machines, peers, upgrades, suggestion, form, children }: {
@@ -115,9 +115,13 @@
   }
   // Scuro v0.1.0-alpha.1 gives no parts, only a result.
   async function checkBoot() {
-    const next = await desktop().CheckBoot(m.ref)
-    boot = next.parts ?? undefined
-    return next
+    let next: Check | undefined
+    try {
+      next = await desktop().CheckBoot(m.ref)
+      return next
+    } finally {
+      boot = next?.parts ?? undefined // an old answer does not stay
+    }
   }
   function stopChecking() {
     checks++
