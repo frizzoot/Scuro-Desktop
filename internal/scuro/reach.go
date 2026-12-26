@@ -1,18 +1,29 @@
 package scuro
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Check is the answer to one question that changes nothing.
 type Check struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message"`
+	Parts   []Part `json:"parts"` // of a check that proves several things
+}
+
+// Part is one thing that a check looked at.
+type Part struct {
+	Name   string   `json:"name"`
+	State  string   `json:"state"` // passed, failed, or "" for a fact that was not checked
+	Value  string   `json:"value"`
+	Detail []string `json:"detail"`
 }
 
 // portAnswers are the codes of scuro forward check.
@@ -66,7 +77,6 @@ func (s *Session) CheckPort(ref string, port int) Check {
 }
 
 // CheckBoot asks Scuro to verify what the virtual TPM recorded at this boot.
-// The reply is text, so only the exit status decides.
 func (s *Session) CheckBoot(ref string) Check {
 	c, id, problem := s.lookup(ref)
 	if problem != nil {
@@ -75,14 +85,113 @@ func (s *Session) CheckBoot(ref string) Check {
 	if !slices.Contains(id.actions, CheckBoot) {
 		return Check{Message: id.label + " has no measured boot to check."}
 	}
-	r := c.plan("attest", "@"+id.name)
+	parts := c.has("attest.json")
+	args := []string{"attest", "@" + id.name}
+	if parts {
+		args = []string{"attest", "-json", "@" + id.name}
+	}
+	r := c.plan(args...)
 	if reason := c.unchanged(id); reason != "" {
 		return Check{Message: reason}
 	}
-	if r.problem != "" || r.exit != 0 {
+	switch {
+	case parts && r.problem == "" && len(r.stdout) > 0:
+		return bootParts(r, id)
+	case r.problem != "" || r.exit != 0:
 		return Check{Message: r.failure()}
+	case parts:
+		return Check{Message: incompatible}
 	}
-	return Check{OK: true, Message: "Scuro verified the TPM record of this boot and compared it with the installed image."}
+	// The reply is text, so only the exit status decides.
+	return Check{OK: true, Message: bootVerified}
+}
+
+const bootVerified = "Scuro verified the TPM record of this boot and compared it with the signed image."
+
+// bootParts reads scuro attest -json. The parts prove different things, so a
+// record with a valid signature alone is not a pass.
+func bootParts(r result, id identity) Check {
+	var reply struct {
+		Schema int    `json:"schema_version"`
+		Name   string `json:"name"`
+		Quote  *struct {
+			Instance string        `json:"instance"`
+			Verified bool          `json:"verified"`
+			Problems []displayText `json:"problems"`
+		} `json:"quote"`
+		Image *struct {
+			Result   string        `json:"result"`
+			Problems []displayText `json:"problems"`
+			Name     displayText   `json:"name"`
+			Manifest displayText   `json:"manifest"`
+			Kernel   string        `json:"kernel"`
+		} `json:"image"`
+		Host struct {
+			Policy      displayText `json:"policy"`
+			KeyExchange displayText `json:"key_exchange"`
+		} `json:"host"`
+	}
+	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name || reply.Quote == nil || reply.Image == nil {
+		return Check{Message: incompatible}
+	}
+	quote, image := reply.Quote, reply.Image
+	if quote.Instance != id.boot {
+		return Check{Message: "Scuro checked another boot of " + id.label + ". Refresh, then try again."}
+	}
+	record := Part{Name: "TPM Record", State: "passed", Value: "Verified", Detail: sentences(quote.Problems)}
+	if !quote.Verified {
+		record.State, record.Value = "failed", "Not verified"
+	}
+	compared := Part{Name: "Image", Detail: sentences(image.Problems)}
+	switch image.Result {
+	case "matched":
+		compared.State, compared.Value = "passed", "Matches"
+	case "failed":
+		compared.State, compared.Value = "failed", "Does not match"
+	case "skipped":
+		compared.Value = "Not compared"
+	default:
+		return Check{Message: incompatible}
+	}
+	if (quote.Verified && image.Result != "failed") != (r.exit == 0) {
+		return Check{Message: incompatible}
+	}
+	ok := quote.Verified && image.Result == "matched"
+	kernel := map[string]string{"": "From the image", "cpu": "CPU kernel of this host", "gpu": "GPU kernel of this host"}[image.Kernel]
+	out := Check{OK: ok, Message: bootVerified, Parts: []Part{record, compared,
+		{Name: "Kernel", Value: cmp.Or(kernel, "Unknown")},
+		{Name: "Image Build", Value: cmp.Or(strings.TrimSpace(string(image.Name)+" "+short(string(image.Manifest))), "Unknown")},
+		{Name: "Policy Now", Value: cmp.Or(short(string(reply.Host.Policy)), "Unknown")},
+		{Name: "Key Exchange Now", Value: cmp.Or(string(reply.Host.KeyExchange), "Unknown")},
+	}}
+	if !ok {
+		reasons := append(slices.Clone(record.Detail), compared.Detail...)
+		if len(reasons) == 0 {
+			reasons = []string{record.Name + ": " + record.Value + ". " + compared.Name + ": " + compared.Value + "."}
+		}
+		out.Message = strings.Join(reasons, " ")
+	}
+	return out
+}
+
+// short is the start of a hash, enough to compare two on screen.
+func short(hash string) string {
+	hash = strings.TrimPrefix(hash, "sha256:")
+	return hash[:min(len(hash), 12)]
+}
+
+// sentences makes a sentence of each problem that Scuro lists.
+func sentences(problems []displayText) []string {
+	out := []string{}
+	for _, p := range problems {
+		text := []rune(string(p))
+		if len(text) == 0 {
+			continue
+		}
+		text[0] = unicode.ToUpper(text[0])
+		out = append(out, strings.TrimSuffix(string(text), ".")+".")
+	}
+	return out
 }
 
 // logLines is how much of the console OpenLogs shows.

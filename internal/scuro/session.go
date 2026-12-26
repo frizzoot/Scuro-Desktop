@@ -59,6 +59,7 @@ type Session struct {
 	forwards map[string]forward // the forwards of the last read, by reference
 	images   []Image            // usable images of the last read
 	gpus     []GPU              // the cards of the last read
+	features []string           // what this Scuro can do, from the last read
 	projects map[string]Project // the projects of the last read, by reference
 	peers    map[string]string  // the names of the paired hosts, by reference
 	picked   string             // the policy path that the user picked last
@@ -104,7 +105,7 @@ func (s *Session) reset() {
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading = nil, nil
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
-	s.images, s.gpus, s.picked, s.received = nil, nil, "", ""
+	s.images, s.gpus, s.features, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil
 }
 
@@ -114,7 +115,12 @@ type scope struct {
 	gen    int
 	ctx    context.Context
 	target Target
+	// features are the capabilities of this Scuro. Without a name in this list
+	// Desktop does what works with Scuro v0.1.0-alpha.1.
+	features []string
 }
+
+func (c scope) has(feature string) bool { return slices.Contains(c.features, feature) }
 
 // scope captures the selected host for one request.
 func (s *Session) scope() (scope, *Problem) {
@@ -129,7 +135,7 @@ func (s *Session) selected() (scope, *Problem) {
 	if s.target == nil {
 		return scope{}, &Problem{kindChoose, "Select a host first."}
 	}
-	return scope{s, s.gen, s.ctx, *s.target}, nil
+	return scope{s, s.gen, s.ctx, *s.target, s.features}, nil
 }
 
 func (c scope) read(args ...string) result {
@@ -180,7 +186,7 @@ func (s *Session) Overview() Overview {
 		target, problem = s.resolve(ctx, wanted)
 	}
 	if problem == nil {
-		c := scope{s, gen, ctx, *target}
+		c := scope{s, gen, ctx, *target, nil}
 		r.view, ids = read(c.read, c.unavailable())
 		if inv := r.view.Inventory; inv != nil && inv.UID != nil && *inv.UID != target.UID {
 			r.view, ids, target, other = Overview{}, nil, nil, true
@@ -200,7 +206,7 @@ func (s *Session) Overview() Overview {
 		s.reset()
 		s.shown = seq
 	default:
-		s.target, s.shown = target, seq
+		s.target, s.shown, s.features = target, seq, r.view.features
 		s.ids = make(map[string]identity, len(ids))
 		for _, id := range ids {
 			if id.ref != "" {
@@ -312,9 +318,9 @@ func (s *Session) Select(distribution string) Selection {
 	if problem != nil {
 		return Selection{Error: problem}
 	}
-	c := scope{s, gen, ctx, *target}
+	c := scope{s, gen, ctx, *target, nil}
 	// The CLI has to run before the choice is kept.
-	if _, failed := cliVersion(c.read, c.unavailable()); failed != "" {
+	if _, _, failed := cliVersion(c.read, c.unavailable()); failed != "" {
 		notice = "This selection is not saved. " + failed
 	} else if distribution != "" {
 		if s.choose(gen, func() error { return s.prefs.Save(preferences.Host(*target)) }) != nil {
@@ -429,7 +435,7 @@ func (s *Session) lookup(ref string) (scope, identity, *Problem) {
 	if !ok || s.target == nil {
 		return scope{}, identity{}, &Problem{kindGone, "This machine changed since the last read. Review it again."}
 	}
-	return scope{s, s.gen, s.ctx, *s.target}, id, nil
+	return scope{s, s.gen, s.ctx, *s.target, s.features}, id, nil
 }
 
 // find reads the machine list again and returns the VM with this hostname,

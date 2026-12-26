@@ -22,7 +22,7 @@ direct connections to its daemon or changes to its storage.
 
 | Command | Accepted result | Failure behavior |
 | --- | --- | --- |
-| `scuro version -json` | Exit 0 and a nonempty version. Development builds can report `unknown`. | Stop the refresh and explain the installation or response problem. |
+| `scuro version -json` | Exit 0 and a nonempty version. Development builds can report `unknown`. `capabilities` names the optional features of this Scuro. Without a name in it, the desktop does what works with Scuro v0.1.0-alpha.1. | Stop the refresh and explain the installation or response problem. |
 | `scuro report -json` | Exit 0, schema 2, a complete Machines summary and a machine array. | Retain partial resource warnings. If the report cannot supply the machine list, use the fallback below. |
 | `scuro ps -a -json` (fallback) | Exit 0, schema 1 and an array named `vms`. | Show an unavailable list. Only an empty array means there are no VMs. |
 | `scuro doctor -json` | Schema 1 with findings. Exit 0 accompanies `ok: true` and exit 1 accompanies `ok: false`. | Show failed checks with their hints. Treat inconsistent status or malformed JSON as unavailable. |
@@ -250,7 +250,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckPeer` | `scuro peer ping NAME` | Exit 0. Scuro connected to the paired host and its key is the trusted one. Nothing changes. |
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
-| `CheckBoot` | `scuro attest @NAME`, then `scuro ps -a -json` | Exit 0, and the same boot is listed. The reply is only text. Nothing changes. |
+| `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 @NAME` in a terminal that waits for Enter | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
 | `AddForward` | `scuro ps -a -json`, `scuro forward ls -json`, then `scuro forward -d -listen 127.0.0.1:LOCAL @NAME PORT` | Exit 0, and `scuro forward ls -json` lists it with that address and a key file. |

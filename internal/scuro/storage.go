@@ -394,7 +394,7 @@ func (s *Session) Delete(token string) Outcome {
 		return refuse(&Problem{kindRetry, "This review is no longer current. Review the deletion again."})
 	}
 	reviewed := *s.deleting
-	c := scope{s, s.gen, s.ctx, *s.target}
+	c := scope{s, s.gen, s.ctx, *s.target, s.features}
 	s.mu.Unlock()
 	x := reviewed.storage
 	if busy := c.begin(x.label()); busy != nil {

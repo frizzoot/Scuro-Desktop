@@ -172,6 +172,15 @@ func TestReadScuro(t *testing.T) {
 	if port := s.CheckPort(web, 8080); !port.OK {
 		t.Error(port)
 	}
+	boot := s.CheckBoot(web)
+	if !boot.OK || len(boot.Parts) != 6 {
+		t.Errorf("%+v", boot)
+	}
+	for _, part := range boot.Parts {
+		if part.Value == "" || part.Value == "Unknown" {
+			t.Errorf("%+v", part)
+		}
+	}
 	if r := s.ReviewPolicy(view.Inventory.Policies[1].Ref); r.Error != "" || !r.Valid || r.Name == "" {
 		t.Errorf("%+v", r)
 	}

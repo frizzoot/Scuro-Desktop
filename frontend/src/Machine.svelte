@@ -10,7 +10,7 @@
   import CheckLine from './CheckLine.svelte'
   import CopyText from './CopyText.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type CheckPart, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
   // Everything here belongs to one reference. Another boot gets a new component.
   let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, refresh, machines, peers, upgrades, suggestion, form, children }: {
@@ -50,6 +50,7 @@
   let saved = $state<Saved>()
   let ssh = $state<{ state: 'checking' | 'waiting' | 'ready' | 'ended' | 'timeout', detail: string }>()
   let checks = 0
+  let boot = $state.raw<CheckPart[]>()
   // The details scroll, and the actions stay beside them. Each action has its
   // own place, so the list looks the same for every state of a machine.
   const groups = $derived(slots(m))
@@ -111,6 +112,12 @@
     }
     ssh = { state: 'timeout', detail: '' }
     tell('SSH', 'No answer in 15 minutes. The machine keeps running.')
+  }
+  // Scuro v0.1.0-alpha.1 gives no parts, only a result.
+  async function checkBoot() {
+    const next = await desktop().CheckBoot(m.ref)
+    boot = next.parts ?? undefined
+    return next
   }
   function stopChecking() {
     checks++
@@ -252,7 +259,7 @@
       </div>
     {/if}
     {#if m.actions.includes('boot')}
-      <CheckLine subject="Measured boot" passed="verified" label="Check Measured Boot" run={() => desktop().CheckBoot(m.ref)} {tell} />
+      <CheckLine subject="Measured boot" passed="verified" label="Check Measured Boot" run={checkBoot} {tell} />
     {/if}
     {#each ports as port (port)}
       <CheckLine subject={'Port ' + port} passed="responded" label={'Check Port ' + port} run={() => desktop().CheckPort(m.ref, port)} {tell} />
@@ -298,6 +305,17 @@
     <dt>Channel Now</dt><dd>{sentence(m.channel) || '—'}</dd>
     <dt>Virtual TPM Now</dt><dd>{sentence(m.tpm) || '—'}</dd>
   </dl>
+{/if}
+{#if boot}
+  <details open>
+    <summary>Measured Boot</summary>
+    <dl>
+      {#each boot as part (part.name)}
+        <dt>{part.name}</dt><dd>{#if part.state}<span class={['state', part.state === 'passed' ? 'ok' : 'error']}>{part.value}</span>{:else}{part.value}{/if}{#each part.detail ?? [] as text}<small>{text}</small>{/each}</dd>
+      {/each}
+    </dl>
+    <p class="empty">The check covers the TPM record and the image. The other rows are what Scuro reports.</p>
+  </details>
 {/if}
 {#if !m.ref}
   <p class="empty">Scuro did not return a hostname that Desktop can use for details.</p>

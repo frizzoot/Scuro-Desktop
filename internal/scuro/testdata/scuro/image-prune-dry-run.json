@@ -1,0 +1,20 @@
+{
+  "command": [
+    "scuro",
+    "image",
+    "prune",
+    "-dry-run",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "images": [
+      {
+        "name": "broken",
+        "manifest": "",
+        "reason": "The signature is not valid"
+      }
+    ]
+  }
+}
