@@ -69,10 +69,17 @@ func TestClosing(t *testing.T) {
 	if n, _ := ending(s); n != 0 {
 		t.Errorf("WSL does not stop it: %d", n)
 	}
+	if err := s.KeepMachines(); err != nil || len(*left) != 1 {
+		t.Errorf("WSL does not stop it, but Desktop left %q, %v", *left, err)
+	}
 	l, _ := local(t, dev("boot"))
 	l.Overview()
 	if n, _ := ending(l); n != 0 {
 		t.Errorf("on Linux: %d", n)
+	}
+	l.leave = s.leave
+	if err := l.KeepMachines(); err != nil || len(*left) != 1 {
+		t.Errorf("on Linux, Desktop left %q, %v", *left, err)
 	}
 	if l.CanEnd() {
 		t.Error("on Linux, nothing ends")

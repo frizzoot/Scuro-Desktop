@@ -111,12 +111,12 @@ func (s *Session) Closing() Closing {
 }
 
 // KeepMachines keeps the distribution running without Desktop, until its last
-// machine stops.
+// machine stops. It does nothing if closing Desktop stops no machine.
 func (s *Session) KeepMachines() error {
 	s.mu.Lock()
 	target := s.target
 	s.mu.Unlock()
-	if target == nil {
+	if !s.wsl || target == nil || neverIdle(s.wslconfig) {
 		return nil
 	}
 	return s.leave(target.wsl("sh", "-c", whileRunning))
