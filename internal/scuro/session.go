@@ -38,9 +38,13 @@ type Session struct {
 	open  func(argv []string) error // an interactive command in a terminal
 	held  func(stop context.Context, limit time.Duration, argv []string) result
 	show  func(folder string) error
+	idle  func(ctx context.Context, argv []string) // runs argv until ctx ends
+	leave func(argv []string) error                // runs argv on without Desktop
 	root  context.Context
 	wait  time.Duration // for the result of a change
 	temp  string        // a private folder for the text of a policy, or ""
+
+	wslconfig string // the file with the settings of WSL
 
 	saving sync.Mutex // for the file with the selection
 
@@ -50,6 +54,7 @@ type Session struct {
 	cancel   context.CancelFunc
 	wanted   string // the distribution selected in this session, if any
 	target   *Target
+	kept     bool // a command keeps the distribution of target running
 	reading  *reading
 	seq      int // the last read started
 	shown    int // the read that supplied ids
@@ -88,7 +93,7 @@ type reading struct {
 // read. It never ends a command that changes a VM.
 func NewSession(ctx context.Context) *Session {
 	prefs, _ := preferences.Default() // an empty path reports its own errors
-	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, show: showFolder, root: ctx, wait: writeWait}
+	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, show: showFolder, idle: keepOpen, leave: leaveRunning, wslconfig: wslConfig(), root: ctx, wait: writeWait}
 	if cache, err := os.UserCacheDir(); err == nil {
 		s.temp = filepath.Join(cache, "scuro-desktop")
 	}
@@ -103,7 +108,7 @@ func (s *Session) reset() {
 	s.cancel()
 	s.gen++
 	s.ctx, s.cancel = context.WithCancel(s.root)
-	s.target, s.reading = nil, nil
+	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.features, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil
@@ -207,6 +212,9 @@ func (s *Session) Overview() Overview {
 		s.shown = seq
 	default:
 		s.target, s.shown, s.features = target, seq, r.view.features
+		if target != nil {
+			s.keepRunning()
+		}
 		s.ids = make(map[string]identity, len(ids))
 		for _, id := range ids {
 			if id.ref != "" {
@@ -296,6 +304,10 @@ func (s *Session) Select(distribution string) Selection {
 		defer s.mu.Unlock()
 		return Selection{Error: s.copyRuns()}
 	}
+	if s.kept && s.target != nil && s.target.Distribution != distribution && len(s.active()) > 0 {
+		// The machines of the old host do not depend on what Desktop shows.
+		go s.leave(s.target.wsl("sh", "-c", whileRunning))
+	}
 	s.reset()
 	s.wanted = distribution
 	gen, ctx := s.gen, s.ctx
@@ -337,6 +349,7 @@ func (s *Session) Select(distribution string) Selection {
 		s.reset()
 	}
 	s.target = target
+	s.keepRunning()
 	return Selection{Target: target, Notice: notice}
 }
 

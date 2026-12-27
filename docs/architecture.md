@@ -212,6 +212,25 @@ a WSL distribution, a Linux user and a UID. Every command there starts with
 `wsl.exe --distribution D --user U --exec`, so a change to the WSL default
 cannot redirect it.
 
+WSL stops a distribution without a running command after 15 seconds, also when
+a service of it runs. Its machines then lose their power. After the first read,
+the desktop therefore keeps `cat` running in the selected distribution. It ends
+when its standard input closes: when another host is selected, and when the
+desktop ends for any reason. If the user stops WSL, the desktop does not start it
+again by itself. The next read does.
+
+When the window closes, `OnBeforeClose` keeps it open if a change or a copy
+runs, or if a WSL distribution is kept running. The page then calls `Closing`,
+shows what ends with the window, and closes it with `Leave`. If the page does not
+react for five seconds, the next request closes the window and the machines keep
+running.
+
+**Keep Running** starts a hidden command that is independent of the desktop. It
+reads `scuro ps -json` every 30 seconds and ends when no machine runs. The desktop
+starts the same command when the user selects another host. The question about
+machines does not appear if `.wslconfig` has a negative `instanceIdleTimeout`,
+because WSL then does not stop a distribution.
+
 `internal/preferences` stores an explicit choice in `scuro-desktop/host.json`
 below the configuration directory of the user. The file is an untrusted input.
 Before use, the distribution must be in the WSL list and the account must have

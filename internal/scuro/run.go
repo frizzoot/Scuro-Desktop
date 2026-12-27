@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"os/exec"
 	"time"
 )
@@ -68,6 +69,9 @@ func held(stop context.Context, limit time.Duration, argv []string) result {
 	})()
 	return collect(ctx, cmd)
 }
+
+// keepOpen runs a command that reads its standard input until ctx or Desktop ends.
+func keepOpen(ctx context.Context, argv []string) { held(ctx, math.MaxInt64, argv) }
 
 func collect(ctx context.Context, cmd *exec.Cmd) result {
 	out := limitBuffer{limit: 4 << 20}

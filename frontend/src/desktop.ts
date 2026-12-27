@@ -569,6 +569,14 @@ export const saveText = (m: Machine, s: Saved) => s.error || 'The policy of ' + 
 
 export interface About { version: string, revision: string }
 
+// What ends with the window. All of it is empty when nothing does.
+export interface Closing {
+  change: string
+  copying: string
+  distribution: string
+  machines: { ref: string, name: string, label: string }[]
+}
+
 interface Bridge {
   About(): Promise<About>
   Overview(): Promise<Overview>
@@ -619,6 +627,9 @@ interface Bridge {
   CopyFiles(request: CopyRequest): Promise<Outcome>
   CancelCopy(): Promise<void>
   OpenReceived(): Promise<string>
+  Closing(): Promise<Closing>
+  KeepMachines(): Promise<string>
+  Leave(): Promise<void>
 }
 export interface Launch { error: string, command: string }
 

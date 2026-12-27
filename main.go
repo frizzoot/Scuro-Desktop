@@ -11,6 +11,8 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
 	"github.com/frizzoot/Scuro-Desktop/internal/scuro"
@@ -35,6 +37,8 @@ var icon []byte
 // Desktop is the complete set of operations exposed to the webview. Each one
 // is a fixed Scuro operation. The session validates every argument.
 type Desktop struct {
+	leaving atomic.Bool  // the user confirmed, or nothing ends with the window
+	asked   atomic.Int64 // when the page got a question that it did not take, or 0
 	session *scuro.Session
 	window  context.Context
 
@@ -187,39 +191,54 @@ func (d *Desktop) start(ctx context.Context) {
 	}
 }
 
-// close keeps the place of the window. Without it, the next window has the
-// default one, so an error here is not worth a message.
+// close is the answer to every request to close the window. The page asks the
+// user, so the window stays until the page calls Leave.
 func (d *Desktop) close(ctx context.Context) (prevent bool) {
-	if d.confirmClose(ctx) {
-		return true
+	if !d.leaving.Load() && d.session.CanEnd() {
+		if since := d.asked.Load(); since == 0 || time.Since(time.Unix(0, since)) < pageLimit {
+			d.asked.CompareAndSwap(0, time.Now().UnixNano())
+			dialog.EventsEmit(ctx, "closing")
+			return true
+		}
+		// The page does not answer. The window must close, and nothing is lost
+		// if the machines keep running.
+		_ = d.session.KeepMachines()
 	}
+	// Without its place, the next window has the default one, so an error here
+	// is not worth a message.
 	if now, ok := window.Current(ctx, d.place); ok {
 		_ = d.file.Save(now)
 	}
 	return false
 }
 
-// confirmClose explains what a closed window does to the work that is still
-// running. A change continues without the window. A copy ends.
-func (d *Desktop) confirmClose(ctx context.Context) (prevent bool) {
-	change, copying := d.session.Pending(), d.session.Copying()
-	var text []string
-	if change != "" {
-		text = append(text, "Scuro is still working on "+change+". If you close the window, the work continues, but you will not see the result here. Check the result the next time you open Desktop.")
+// pageLimit is how long the page has to react to a request to close.
+const pageLimit = 5 * time.Second
+
+// Closing tells the page what ends with the window. If nothing does, the window
+// closes.
+func (d *Desktop) Closing() scuro.Closing {
+	d.asked.Store(0)
+	c := d.session.Closing()
+	if c.Empty() {
+		d.Leave()
 	}
-	if copying != "" {
-		text = append(text, "A copy with "+copying+" is not finished. If you close the window, the copy stops. Files that were already copied stay.")
+	return c
+}
+
+// KeepMachines keeps the machines running without Desktop. It returns a problem
+// or "".
+func (d *Desktop) KeepMachines() string {
+	if d.session.KeepMachines() != nil {
+		return "Desktop could not keep the machines running."
 	}
-	if text == nil {
-		return false
-	}
-	answer, err := dialog.MessageDialog(ctx, dialog.MessageDialogOptions{
-		Type:          dialog.QuestionDialog,
-		Title:         "Close Scuro Desktop?",
-		Message:       strings.Join(text, "\n\n"),
-		DefaultButton: "No",
-	})
-	return err == nil && answer != "Yes"
+	return ""
+}
+
+// Leave closes the window without a question.
+func (d *Desktop) Leave() {
+	d.leaving.Store(true)
+	dialog.Quit(d.window)
 }
 
 func main() {
