@@ -239,8 +239,10 @@ machines in it stop like computers that lose their power. While the desktop is
 open, it keeps the selected distribution running. If machines run when you close
 the desktop, it asks what to do:
 
-- **Yes** keeps the distribution running until its last machine stops.
-- **No** closes the desktop, and Windows can stop the machines soon after.
+- **Keep Running** closes the desktop. The machines continue in the background
+  until you stop them or Windows shuts down.
+- **Stop and Close** shuts the machines down, then closes the desktop. If a
+  machine does not shut down, the desktop stays open and gives the reason.
 - **Cancel** keeps the desktop open.
 
 To keep machines running that you start in a terminal, change

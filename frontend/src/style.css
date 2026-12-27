@@ -606,6 +606,9 @@ dialog > .notice { margin: 8px var(--inset); background: var(--field) }
 .choices [aria-current] { border-color: var(--accent) }
 .choices small { margin-left: auto }
 .dialog-body .text-button { padding-left: 0 }
+#close-text { display: grid; gap: 8px }
+.closing .progress { min-height: 1.5em; margin-top: 8px }
+.closing .aside { margin-right: auto }
 /* The line above the actions also ends the details. */
 .inspector dl:has(+ .sticky), .inspector > dl:last-child { border-bottom: 0 }
 dd .text-button { padding: 0; width: auto }

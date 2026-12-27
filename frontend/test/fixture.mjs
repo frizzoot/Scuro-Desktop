@@ -69,6 +69,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
         window.dispatchEvent(new Event('resize'))
       },
       Quit: () => window.actions.push('quit'),
+      EventsOn: (name, run) => { window.events = { ...window.events, [name]: run }; return () => {} },
       ClipboardSetText: async text => { window.actions.push('copy ' + text); return true },
     }
     window.reply = first

@@ -304,7 +304,7 @@ func (s *Session) Select(distribution string) Selection {
 		defer s.mu.Unlock()
 		return Selection{Error: s.copyRuns()}
 	}
-	if s.kept && s.target != nil && s.target.Distribution != distribution && s.active() > 0 {
+	if s.kept && s.target != nil && s.target.Distribution != distribution && len(s.active()) > 0 {
 		// The machines of the old host do not depend on what Desktop shows.
 		go s.leave(s.target.wsl("sh", "-c", whileRunning))
 	}

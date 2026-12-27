@@ -12,7 +12,7 @@
   also needs Scuro v0.1.0-alpha.2.
 - On Windows, the selected WSL distribution and its machines keep running while the
   desktop is open. Before, Windows stopped them soon after the last terminal closed.
-  If machines run when you close the desktop, it asks if they should keep running.
+  If machines run when you close the desktop, it can keep them running or stop them.
 
 ## v0.1.0-alpha.1
 

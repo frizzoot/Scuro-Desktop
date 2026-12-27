@@ -31,6 +31,7 @@
   import Menu, { type Anchor } from './Menu.svelte'
   import Finder from './Finder.svelte'
   import PowerDialog from './PowerDialog.svelte'
+  import CloseDialog from './CloseDialog.svelte'
   import { asks, entries, type Command, type Entry, type Shortcut } from './finder'
   import Notice from './Notice.svelte'
   import ActivityDialog from './ActivityDialog.svelte'
@@ -426,6 +427,13 @@
     await refresh()
   }
 
+  // The list on screen is read again, because the window can stay open.
+  async function stopToClose(m: { ref: string, name: string, label: string }) {
+    const outcome = await submit('stop', m.name, m.name, 'Stopping ' + m.label + '…', () => desktop().StopMachine(m.ref))
+    void refresh()
+    return outcome
+  }
+
   async function remove(m: Machine, token: string) {
     const outcome = await submit('remove-machine', m.name, m.name, 'Removing ' + (m.label || m.name) + '…', () => desktop().RemoveMachine(token))
     if (!outcome) return
@@ -701,6 +709,7 @@
     </span>
     <button class="bell" aria-label="Refresh" title="Refresh (F5)" aria-keyshortcuts="F5 Control+R" disabled={loading} onclick={refresh}><Icon name="Refresh" size={15}/></button>
   </footer>
+  <CloseDialog busy={pending} stop={stopToClose} />
   {#if menu}
     {#key menu}<Menu m={menu.m} at={menu.at} busy={pending} run={choose} close={closeMenu} />{/key}
   {/if}

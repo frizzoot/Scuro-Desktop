@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,35 +39,75 @@ func (s *Session) keepRunning() {
 	}()
 }
 
-// active counts the machines of the last read that a stop of WSL would end.
+// active lists the machines of the last read that a stop of WSL would end.
 // Call it with the mutex held.
-func (s *Session) active() (n int) {
+func (s *Session) active() (vms []Ending) {
 	for _, id := range s.ids {
 		if id.state == "running" || id.state == "paused" {
-			n++
+			vms = append(vms, Ending{id.ref, id.name, id.label})
 		}
 	}
-	return n
+	slices.SortFunc(vms, func(a, b Ending) int { return strings.Compare(a.Label+a.Name, b.Label+b.Name) })
+	return vms
 }
 
-// Ending says how many machines can stop when Desktop closes, and names their
-// distribution. It is 0 when WSL does not stop it.
-func (s *Session) Ending() (machinesRunning int, distribution string) {
+// Ending is a machine that can stop when Desktop closes.
+type Ending struct {
+	Ref   string `json:"ref"`
+	Name  string `json:"name"`
+	Label string `json:"label"`
+}
+
+// Closing is what a closed window does to the work that is still running. A
+// change continues without the window. A copy ends, and so can the machines in
+// WSL.
+type Closing struct {
+	Change       string   `json:"change"`
+	Copying      string   `json:"copying"`
+	Distribution string   `json:"distribution"`
+	Machines     []Ending `json:"machines"`
+}
+
+// Empty reports whether nothing speaks against closing.
+func (c Closing) Empty() bool { return c.Change == "" && c.Copying == "" && len(c.Machines) == 0 }
+
+// CanEnd reports, without a read, whether Closing can have something to say.
+func (s *Session) CanEnd() bool {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.writing != "" || s.copying != "" || s.kept
+}
+
+// Closing reads the machines again, because one can have started or stopped
+// since the last read. Without an answer, the last read counts.
+func (s *Session) Closing() Closing {
+	s.mu.Lock()
+	c := Closing{Change: s.writing, Copying: s.copying, Machines: []Ending{}}
 	if !s.wsl || !s.kept || s.target == nil {
 		s.mu.Unlock()
-		return 0, ""
+		return c
 	}
-	target, last := *s.target, s.active()
+	gen, target := s.gen, *s.target
 	s.mu.Unlock()
 	if neverIdle(s.wslconfig) {
-		return 0, ""
+		return c
 	}
-	// A machine can have started or stopped since the last read.
-	if vms, _, problem := machines(s.exec(s.root, closeLimit, target.scuro("ps", "-json"))); problem == "" {
-		last = len(vms)
+	_, ids, problem := machines(s.exec(s.root, closeLimit, target.scuro("ps", "-a", "-json")))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gen != gen {
+		return c
 	}
-	return last, target.Distribution
+	if problem == "" {
+		s.ids = make(map[string]identity, len(ids))
+		for _, id := range ids {
+			if id.ref != "" {
+				s.ids[id.ref] = id
+			}
+		}
+	}
+	c.Machines, c.Distribution = append(c.Machines, s.active()...), target.Distribution
+	return c
 }
 
 // KeepMachines keeps the distribution running without Desktop, until its last

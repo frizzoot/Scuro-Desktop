@@ -20,15 +20,27 @@ func keeping(t *testing.T) (*Session, *fakeWSL, *[][]string) {
 	return s, w, left
 }
 
-func TestEnding(t *testing.T) {
+// ending counts the machines that end, and names their distribution.
+func ending(s *Session) (int, string) {
+	c := s.Closing()
+	return len(c.Machines), c.Distribution
+}
+
+func TestClosing(t *testing.T) {
 	s, w, left := keeping(t)
-	if n, _ := s.Ending(); n != 0 {
+	if n, _ := ending(s); n != 0 {
 		t.Errorf("before the first read: %d", n)
 	}
 	s.Overview()
-	if n, d := s.Ending(); n != 1 || d != "Ubuntu" {
+	if n, d := ending(s); n != 1 || d != "Ubuntu" {
 		t.Errorf("got %d in %q", n, d)
 	}
+	// The page can stop each of them.
+	if c := s.Closing(); c.Empty() || !s.CanEnd() || s.Change(c.Machines[0].Ref, Stop).Status == rejected {
+		t.Errorf("got %+v", c)
+	}
+	w.hosts["Ubuntu"].set(func() { w.hosts["Ubuntu"].vms[0].State = "running" })
+	s.Overview()
 	if err := s.KeepMachines(); err != nil {
 		t.Error(err)
 	}
@@ -39,14 +51,14 @@ func TestEnding(t *testing.T) {
 	w.hosts["Ubuntu"].set(func() {
 		w.hosts["Ubuntu"].before = func([]string) *result { return &result{problem: "slow"} }
 	})
-	if n, _ := s.Ending(); n != 1 {
+	if n, _ := ending(s); n != 1 {
 		t.Errorf("without an answer: %d", n)
 	}
 	// The machine stopped after the last read.
 	w.hosts["Ubuntu"].set(func() {
 		w.hosts["Ubuntu"].before = func([]string) *result { return &result{stdout: []byte(`{"schema_version":1,"vms":[]}`)} }
 	})
-	if n, _ := s.Ending(); n != 0 {
+	if n, _ := ending(s); n != 0 {
 		t.Errorf("after the stop: %d", n)
 	}
 	w.hosts["Ubuntu"].set(func() { w.hosts["Ubuntu"].before = nil })
@@ -54,13 +66,20 @@ func TestEnding(t *testing.T) {
 	if err := os.WriteFile(s.wslconfig, []byte("[general]\r\ninstanceIdleTimeout = -1\r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := s.Ending(); n != 0 {
+	if n, _ := ending(s); n != 0 {
 		t.Errorf("WSL does not stop it: %d", n)
 	}
 	l, _ := local(t, dev("boot"))
 	l.Overview()
-	if n, _ := l.Ending(); n != 0 {
+	if n, _ := ending(l); n != 0 {
 		t.Errorf("on Linux: %d", n)
+	}
+	if l.CanEnd() {
+		t.Error("on Linux, nothing ends")
+	}
+	l.writing, l.copying = "Development", "Research"
+	if c := l.Closing(); !l.CanEnd() || c.Change != "Development" || c.Copying != "Research" || c.Empty() {
+		t.Errorf("work: %+v", c)
 	}
 }
 
