@@ -236,8 +236,14 @@ start the distribution.
 
 Windows stops a WSL distribution soon after its last program ends, and the
 machines in it stop like computers that lose their power. While the desktop is
-open, it keeps the selected distribution running. To keep your machines running
-after you close the desktop, change
+open, it keeps the selected distribution running. If machines run when you close
+the desktop, it asks what to do:
+
+- **Yes** keeps the distribution running until its last machine stops.
+- **No** closes the desktop, and Windows can stop the machines soon after.
+- **Cancel** keeps the desktop open.
+
+To keep machines running that you start in a terminal, change
 [one setting of WSL](https://github.com/frizzoot/Scuro/blob/main/docs/getting-started.md#windows-with-wsl2).
 
 An explicit choice is saved. If that distribution or its account changes, the

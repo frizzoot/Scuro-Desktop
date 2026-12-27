@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
@@ -199,9 +200,39 @@ func (d *Desktop) close(ctx context.Context) (prevent bool) {
 	return false
 }
 
-// confirmClose explains what a closed window does to the work that is still
-// running. A change continues without the window. A copy ends.
+// confirmClose asks before a closed window ends something.
 func (d *Desktop) confirmClose(ctx context.Context) (prevent bool) {
+	if d.confirmWork(ctx) {
+		return true
+	}
+	n, distribution := d.session.Ending()
+	if n == 0 {
+		return false
+	}
+	switch window.Ask("Close Scuro Desktop?", endingText(n, distribution)) {
+	case window.Yes:
+		return d.session.KeepMachines() != nil && window.Ask("Close Scuro Desktop?", "Desktop could not keep "+distribution+" running. Close anyway?") != window.Yes
+	case window.No:
+		return false
+	}
+	return true
+}
+
+// endingText explains what WSL does to running machines when Desktop closes.
+func endingText(n int, distribution string) string {
+	machines, them := "A machine is", "it"
+	if n > 1 {
+		machines, them = strconv.Itoa(n)+" machines are", "them"
+	}
+	return machines + " running in " + distribution + ". WSL stops " + them + " soon after the last program that uses " + distribution + " closes, as if the power went off.\n\n" +
+		"Keep " + them + " running after you close Desktop?\n\n" +
+		"Yes: " + distribution + " stays on until its last machine stops.\n" +
+		"No: WSL can stop " + them + "."
+}
+
+// confirmWork explains what a closed window does to the work that is still
+// running. A change continues without the window. A copy ends.
+func (d *Desktop) confirmWork(ctx context.Context) (prevent bool) {
 	change, copying := d.session.Pending(), d.session.Copying()
 	var text []string
 	if change != "" {

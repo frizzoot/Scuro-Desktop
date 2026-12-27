@@ -402,7 +402,8 @@ func windowsSession(t *testing.T) (*Session, *fakeWSL) {
 	s.wsl = true
 	s.temp = filepath.Join(t.TempDir(), "edits")
 	s.prefs = preferences.File(filepath.Join(t.TempDir(), "host.json"))
-	s.exec, s.idle = w.run, nil
+	s.exec, s.idle, s.wslconfig = w.run, nil, ""
+	s.leave = func(argv []string) error { t.Errorf("left %q", argv); return nil }
 	return s, w
 }
 
@@ -1125,6 +1126,7 @@ func TestKeepRunning(t *testing.T) {
 	s, _ := windowsSession(t)
 	started, ended := make(chan string, 9), make(chan string, 9)
 	quit := make(chan bool)
+	s.leave = func([]string) error { return nil }
 	s.idle = func(ctx context.Context, argv []string) {
 		started <- strings.Join(argv, " ")
 		select {

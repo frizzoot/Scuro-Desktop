@@ -75,3 +75,12 @@ func TestWindowsResources(t *testing.T) {
 		t.Error("the application manifest is missing")
 	}
 }
+
+func TestEndingText(t *testing.T) {
+	if got := endingText(1, "Ubuntu"); !strings.Contains(got, "A machine is running in Ubuntu. WSL stops it soon") {
+		t.Error(got)
+	}
+	if got := endingText(2, "Ubuntu"); !strings.Contains(got, "2 machines are running in Ubuntu. WSL stops them soon") {
+		t.Error(got)
+	}
+}
