@@ -56,6 +56,8 @@ func unnamed(text string) string {
 	}
 	if strings.HasSuffix(rest, ", real value") {
 		out += ", with its real value in the machine"
+	} else if strings.HasSuffix(rest, ", sent by the guest agent") {
+		out += ", sent by the guest agent"
 	}
 	return out
 }

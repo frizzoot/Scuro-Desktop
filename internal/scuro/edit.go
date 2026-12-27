@@ -54,8 +54,12 @@ type NewInternet struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
-// rule is the entry in a policy, or a problem.
-func (n NewInternet) rule() (map[string]any, string) {
+// noFull is the problem of full access to any site with an older Scuro.
+const noFull = "This Scuro does not support full access to any website. Update Scuro on the host."
+
+// rule is the entry in a policy, or a problem. canFull: this Scuro accepts
+// full access to any site.
+func (n NewInternet) rule(canFull bool) (map[string]any, string) {
 	entry := map[string]any{"access": "full"}
 	if n.ReadOnly {
 		entry["access"] = "read_only"
@@ -70,6 +74,9 @@ func (n NewInternet) rule() (map[string]any, string) {
 	}
 	entry["ports"] = ports
 	host := strings.ToLower(strings.TrimSpace(n.Host))
+	if host == anySite && !n.ReadOnly && !canFull {
+		return nil, noFull
+	}
 	if addr, err := netip.ParseAddr(host); err == nil && addr.Zone() == "" {
 		host = netip.PrefixFrom(addr, addr.BitLen()).String()
 	}
@@ -275,7 +282,7 @@ func (d Draft) edited(e PolicyEdits) ([]byte, string) {
 		put(network, name, append(list, entry))
 	}
 	for _, n := range e.AddInternet {
-		entry, problem := n.rule()
+		entry, problem := n.rule(d.CanFull)
 		if problem != "" {
 			return nil, problem
 		}

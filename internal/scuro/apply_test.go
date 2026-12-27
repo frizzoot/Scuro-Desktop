@@ -362,10 +362,13 @@ func TestSlowApply(t *testing.T) {
 // The names of a secret stay in Go, as in the rules of a policy.
 func TestSecretsInChanges(t *testing.T) {
 	for in, want := range map[string]string{
-		"+ secret key as KEY for a.example.com, b.example.com, header X-Key, type bearer, format Token {}": "a secret for a.example.com, b.example.com",
-		"- secret key as KEY for a.example.com, header Authorization, real value":                          "a secret for a.example.com, with its real value in the machine",
-		"+ secret in a new form": "a secret",
-		"+ secrets of a kind":    "secrets of a kind",
+		"+ secret key as KEY for a.example.com, b.example.com, header X-Key, type bearer, format Token {}":     "a secret for a.example.com, b.example.com",
+		"- secret key as KEY for a.example.com, header Authorization, real value":                              "a secret for a.example.com, with its real value in the machine",
+		"+ secret key as KEY for a.scuro, header Authorization, sent by the guest agent":                       "a secret for a.scuro, sent by the guest agent",
+		"- secret key as KEY for a.scuro, header X-Key, type bearer, format Token {}, sent by the guest agent": "a secret for a.scuro, sent by the guest agent",
+		"+ secret key as KEY, real value": "a secret, with its real value in the machine",
+		"+ secret in a new form":          "a secret",
+		"+ secrets of a kind":             "secrets of a kind",
 	} {
 		if got := edits([]string{in})[0]; string(got.Text) != want {
 			t.Errorf("%q: %+v", in, got)
