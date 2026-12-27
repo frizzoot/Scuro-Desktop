@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0-alpha.2 (in development)
+## v0.1.0-alpha.2
 
 - The check of the measured boot lists its parts: the record of the virtual TPM, the
   image, and the kernel, policy and key exchange in use. This needs Scuro
@@ -8,8 +8,9 @@
 - **Open Logs** goes on with new text until the machine stops. This also needs Scuro
   v0.1.0-alpha.2.
 - **New Machine** and **Edit Policy** can give a machine full access to any website. The
-  review says that the machine can send data to any site. It is never the default, and it
-  also needs Scuro v0.1.0-alpha.2.
+  review says that the machine can send data to any site. It is never the default, and
+  it does not open the local network. Rules of the policy for the host and other machines
+  stay as they are. This also needs Scuro v0.1.0-alpha.2.
 - On Windows, the selected WSL distribution and its machines keep running while the
   desktop is open. Before, Windows stopped them soon after the last terminal closed.
   If machines run when you close the desktop, it can keep them running or stop them.
