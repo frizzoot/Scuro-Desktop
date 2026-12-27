@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -56,7 +57,14 @@ func TestTerminal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	// Only the programs of this test and a shell: a terminal that is installed
+	// on this computer must not open.
+	if sh, err := exec.LookPath("sh"); err != nil {
+		t.Fatal(err)
+	} else if err := os.Symlink(sh, filepath.Join(dir, "sh")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
 	t.Setenv("LOG", log)
 	write("xdg-terminal-exec", `exec "$@"`)
 	write("scuro", `printf '[%s]' "$@" > "$LOG"`)

@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte'
   import Rules from './Rules.svelte'
   import SiteFields from './SiteFields.svelte'
-  import { desktop, fullInternet, hostName, memory, newSite, sentence, siteText, typedSite, type MachineForm, type Outcome, type Plan, type Policy, type Project, type Recipe, type Target } from './desktop'
+  import { desktop, hostName, memory, newSite, sentence, siteText, typedSite, type MachineForm, type Outcome, type Plan, type Policy, type Project, type Recipe, type Target } from './desktop'
 
   let { target, policies, projects, waiting, create, finished, close }: {
     target?: Target | null,
@@ -244,10 +244,12 @@
                     <option value="sites">Named Sites</option>
                   </select></label>
               </div>
+              {#if form.internet !== 'policy' && recipe.egress?.length}<small>This replaces the Internet rules of the policy: {recipe.egress.join('; ')}.</small>{/if}
               {#if form.internet === 'policy'}
                 <ul class="edits">{#each recipe.egress ?? [] as text}<li><span>{text}</span></li>{:else}<li>No access</li>{/each}</ul>
               {:else if form.internet === 'full'}
-                <small>{fullInternet} The local network, this host and other machines stay blocked.</small>
+                <small>Programs in this machine can send data to any public site on ports 22, 80 and 443. This setting does not open the local network. Rules of the policy for this host and other machines stay:</small>
+                <ul class="edits">{#each recipe.routes ?? [] as text}<li><span>{text}</span></li>{:else}<li>No connections to this host or other machines</li>{/each}</ul>
               {:else if form.internet === 'sites'}
                 <SiteFields bind:site add={addSite} />
                 {#if form.sites.length}

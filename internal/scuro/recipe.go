@@ -249,14 +249,14 @@ func (r Recipe) with(n NewMachine, image Image) ([]byte, string) {
 		egress = []any{map[string]any{"host": anySite, "ports": []int{80, 443}, "access": "read_only"}}
 	case "full":
 		if !r.CanFull {
-			return nil, "This Scuro does not support full access to any website. Update Scuro on the host."
+			return nil, noFull
 		}
 		// The ports of scuro policy new -network web-full.
 		egress = []any{map[string]any{"host": anySite, "ports": []int{22, 80, 443}, "access": "full"}}
 	case "sites":
 		egress = nil
 		for _, site := range n.Sites {
-			entry, problem := site.rule()
+			entry, problem := site.rule(r.CanFull)
 			if problem != "" {
 				return nil, problem
 			}

@@ -2,6 +2,7 @@ package scuro
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -209,6 +210,70 @@ func TestFullInternet(t *testing.T) {
 	}
 	if !strings.Contains(h.made[0], `"egress":[{"access":"full","host":"*","ports":[22,80,443]}]`) {
 		t.Fatal(h.made[0])
+	}
+}
+
+// Full access replaces the rules for the Internet. The rules for the host and
+// other machines stay, and the form can show both.
+func TestFullInternetKeepsRoutes(t *testing.T) {
+	s, h := newHost(t)
+	h.set(func() { h.features = []string{"internet.full"} })
+	s.Overview()
+	const network = `{"version":1,"name":"debian-tools","image":{"name":"debian","min_tier":"native"},"resources":{"vcpus":2,"memory_mib":2048},
+"network":{"egress":[%s],"routes":[{"to":"db","port":5432}],"remote":[{"peer":"lab","vm":"model","port":8080}],"host_services":[{"port":1234}]}}`
+	const private = `{"cidr":"10.0.0.0/8","ports":[443],"access":"full","internal":true}`
+	r := s.OpenRecipe(recipeFile(t, fmt.Sprintf(network, private)))
+	routes := texts("db port 5432|model on lab port 8080|This host port 1234")
+	if !slices.Equal(r.Egress, texts("10.0.0.0/8 port 443 (private network)")) || !slices.Equal(r.Routes, routes) {
+		t.Fatalf("%+v", r)
+	}
+	n := form(r, "Box")
+	n.Internet = "full"
+	p := s.PreviewNew(n)
+	if p.Error != "" || !p.FullInternet || !slices.Equal(p.Egress, texts("Any public site port 22, 80, 443")) || !slices.Equal(p.Routes, routes) {
+		t.Fatalf("%+v", p)
+	}
+	if out := s.Create(p.Token, false); out.Status != done {
+		t.Fatalf("%+v", out)
+	}
+	if want := fmt.Sprintf(network, `{"access":"full","host":"*","ports":[22,80,443]}`); !equal(t, h.made[0], want) {
+		t.Fatalf("got  %s\nwant %s", h.made[0], want)
+	}
+}
+
+// Each way to write full access to any site needs the feature. Read-only
+// access to any site and full access to one site do not.
+func TestFullInternetNeedsTheFeature(t *testing.T) {
+	doc, _ := json.Marshal(json.RawMessage(debianPolicy))
+	rules, _, ok := readPolicy(doc)
+	if !ok {
+		t.Fatal("the policy cannot be read")
+	}
+	for _, c := range []struct {
+		site   NewInternet
+		refuse bool
+	}{
+		{NewInternet{Host: "*", Ports: "443"}, true},
+		{NewInternet{Host: " * ", Ports: "8443"}, true},
+		{NewInternet{Host: "*", Ports: "443", ReadOnly: true}, false},
+		{NewInternet{Host: "example.com", Ports: "443"}, false},
+	} {
+		for _, can := range []bool{false, true} {
+			want := ""
+			if c.refuse && !can {
+				want = noFull
+			}
+			r := Recipe{Document: Document{Rules: rules}, CanFull: can, text: doc}
+			n := form(r, "Box")
+			n.Internet, n.Sites = "sites", []NewInternet{c.site}
+			if _, problem := r.with(n, Image{}); problem != want {
+				t.Errorf("new machine, %+v, feature %v: %q", c.site, can, problem)
+			}
+			d := Draft{Rules: rules, CanFull: can, text: doc}
+			if _, problem := d.edited(PolicyEdits{CPUs: d.CPUs, Memory: d.Memory, HostExec: d.HostExec, AddInternet: []NewInternet{c.site}}); problem != want {
+				t.Errorf("edit, %+v, feature %v: %q", c.site, can, problem)
+			}
+		}
 	}
 }
 

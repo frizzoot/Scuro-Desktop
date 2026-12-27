@@ -94,18 +94,23 @@ test('New Machine sends each setting of the form for one review', async t => {
 })
 
 test('New Machine says what full access to any website allows', async t => {
-  const { page, errors, dialog, button, select, label, sent } = await open(t, () => { window.recipe.can_full_internet = true })
+  const { page, errors, dialog, button, select, label, sent } = await open(t, () => { Object.assign(window.recipe, { can_full_internet: true, routes: ['db port 5432', 'This host port 1234'] }) })
   await label.fill('Box')
   await dialog.getByText('deb.debian.org port 443 (read-only)').first().waitFor()
-  assert.equal(await dialog.getByText(/send data to any site/).count(), 0) // never the default
+  assert.equal(await dialog.getByText(/send data to any/).count(), 0) // never the default
   await select('Access').selectOption({ label: 'Any Website, Full Access' })
-  await dialog.getByText(/This machine can send data to any site/).waitFor()
+  await dialog.getByText(/can send data to any public site on ports 22, 80 and 443\. This setting does not open the local network\./).waitFor()
+  // It replaces the rules for the Internet, and the other rules stay.
+  await dialog.getByText('This replaces the Internet rules of the policy: deb.debian.org port 443 (read-only); snapshot.debian.org port 443 (read-only).').waitFor()
+  await dialog.getByText('db port 5432').waitFor()
+  await dialog.getByText('This host port 1234').waitFor()
   assert.equal(await dialog.getByRole('checkbox', { name: 'Allow the sites that the image installs from' }).count(), 0)
   await page.evaluate(() => {
     window.answers.PreviewMachine = form => { window.sent = form; return { ...window.recipe, error: '', token: 'n-1', label: 'Box', name: 'box', egress: ['Any public site port 22, 80, 443'], full_internet: true } }
   })
   await button('Review').click()
   await dialog.getByText('Full Internet. This machine can send data to any site.', { exact: true }).waitFor()
+  await dialog.getByText('This host port 1234').waitFor()
   assert.equal(await page.evaluate(() => window.sent.internet), 'full')
   assert.deepEqual(errors, [])
 })
