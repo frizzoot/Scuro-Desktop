@@ -38,6 +38,7 @@ type Session struct {
 	open  func(argv []string) error // an interactive command in a terminal
 	held  func(stop context.Context, limit time.Duration, argv []string) result
 	show  func(folder string) error
+	idle  func(ctx context.Context, argv []string) // runs argv until ctx ends
 	root  context.Context
 	wait  time.Duration // for the result of a change
 	temp  string        // a private folder for the text of a policy, or ""
@@ -50,6 +51,7 @@ type Session struct {
 	cancel   context.CancelFunc
 	wanted   string // the distribution selected in this session, if any
 	target   *Target
+	kept     bool // a command keeps the distribution of target running
 	reading  *reading
 	seq      int // the last read started
 	shown    int // the read that supplied ids
@@ -88,7 +90,7 @@ type reading struct {
 // read. It never ends a command that changes a VM.
 func NewSession(ctx context.Context) *Session {
 	prefs, _ := preferences.Default() // an empty path reports its own errors
-	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, show: showFolder, root: ctx, wait: writeWait}
+	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, show: showFolder, idle: keepOpen, root: ctx, wait: writeWait}
 	if cache, err := os.UserCacheDir(); err == nil {
 		s.temp = filepath.Join(cache, "scuro-desktop")
 	}
@@ -103,10 +105,30 @@ func (s *Session) reset() {
 	s.cancel()
 	s.gen++
 	s.ctx, s.cancel = context.WithCancel(s.root)
-	s.target, s.reading = nil, nil
+	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.features, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil
+}
+
+// keepRunning keeps the distribution of the host running, until another host is
+// selected or Desktop ends. WSL stops a distribution without a command, and its
+// machines with it, soon after the last one ends. If the user stops WSL, only
+// the next read starts it again. Call it with the mutex held.
+func (s *Session) keepRunning() {
+	if !s.wsl || s.kept || s.idle == nil {
+		return
+	}
+	s.kept = true
+	gen, ctx, argv := s.gen, s.ctx, s.target.wsl("cat")
+	go func() {
+		s.idle(ctx, argv)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.gen == gen {
+			s.kept = false
+		}
+	}()
 }
 
 // scope is one consistent view of the session for a request.
@@ -207,6 +229,9 @@ func (s *Session) Overview() Overview {
 		s.shown = seq
 	default:
 		s.target, s.shown, s.features = target, seq, r.view.features
+		if target != nil {
+			s.keepRunning()
+		}
 		s.ids = make(map[string]identity, len(ids))
 		for _, id := range ids {
 			if id.ref != "" {
@@ -337,6 +362,7 @@ func (s *Session) Select(distribution string) Selection {
 		s.reset()
 	}
 	s.target = target
+	s.keepRunning()
 	return Selection{Target: target, Notice: notice}
 }
 

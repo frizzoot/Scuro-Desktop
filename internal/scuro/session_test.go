@@ -402,7 +402,7 @@ func windowsSession(t *testing.T) (*Session, *fakeWSL) {
 	s.wsl = true
 	s.temp = filepath.Join(t.TempDir(), "edits")
 	s.prefs = preferences.File(filepath.Join(t.TempDir(), "host.json"))
-	s.exec = w.run
+	s.exec, s.idle = w.run, nil
 	return s, w
 }
 
@@ -1117,5 +1117,74 @@ func TestConnect(t *testing.T) {
 	h.set(func() { h.vms[0] = dev("next") })
 	if c := s.CheckSSH(r); !c.Ended {
 		t.Fatalf("a check followed another boot: %+v", c)
+	}
+}
+
+// The selected distribution stays running, and only that one.
+func TestKeepRunning(t *testing.T) {
+	s, _ := windowsSession(t)
+	started, ended := make(chan string, 9), make(chan string, 9)
+	quit := make(chan bool)
+	s.idle = func(ctx context.Context, argv []string) {
+		started <- strings.Join(argv, " ")
+		select {
+		case <-ctx.Done():
+		case <-quit:
+		}
+		ended <- argv[1]
+	}
+	next := func(c chan string) string {
+		t.Helper()
+		select {
+		case v := <-c:
+			return v
+		case <-time.After(5 * time.Second):
+			t.Fatal("nothing happened")
+			return ""
+		}
+	}
+	s.Overview()
+	s.Overview()
+	if got := next(started); got != "--distribution Ubuntu --user dev --exec cat" {
+		t.Errorf("got %q", got)
+	}
+	s.Select("Test Space é")
+	if got := next(ended); got != "Ubuntu" {
+		t.Errorf("ended %q", got)
+	}
+	if got := next(started); !strings.HasPrefix(got, "--distribution Test Space é ") {
+		t.Errorf("got %q", got)
+	}
+	// The user stops WSL. Only the next read starts the distribution again.
+	quit <- true
+	next(ended)
+	time.Sleep(50 * time.Millisecond)
+	if len(started) != 0 {
+		t.Error("started again without a read")
+	}
+	s.Overview()
+	next(started)
+	if len(started) != 0 {
+		t.Error("two commands keep one distribution running")
+	}
+}
+
+func TestKeepOpenEnds(t *testing.T) {
+	if onWindows {
+		t.Skip("needs WSL")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { keepOpen(ctx, []string{"cat"}); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("it did not stay open")
+	case <-time.After(200 * time.Millisecond):
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it did not end")
 	}
 }

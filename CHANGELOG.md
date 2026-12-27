@@ -10,6 +10,8 @@
 - **New Machine** and **Edit Policy** can give a machine full access to any website. The
   review says that the machine can send data to any site. It is never the default, and it
   also needs Scuro v0.1.0-alpha.2.
+- On Windows, the selected WSL distribution and its machines keep running while the
+  desktop is open. Before, Windows stopped them soon after the last terminal closed.
 
 ## v0.1.0-alpha.1
 

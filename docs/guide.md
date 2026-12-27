@@ -234,6 +234,12 @@ Select the host in the header to choose another distribution. Every command
 and terminal then uses that distribution and account. Opening the desktop can
 start the distribution.
 
+Windows stops a WSL distribution soon after its last program ends, and the
+machines in it stop like computers that lose their power. While the desktop is
+open, it keeps the selected distribution running. To keep your machines running
+after you close the desktop, change
+[one setting of WSL](https://github.com/frizzoot/Scuro/blob/main/docs/getting-started.md#windows-with-wsl2).
+
 An explicit choice is saved. If that distribution or its account changes, the
 desktop asks you to choose again. It does not use another one. To forget the
 choice, select **Use WSL Default**.
