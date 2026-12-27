@@ -12,6 +12,8 @@ does not change Scuro, your machines, vaults, disks, policies or projects.
 | GPU | Not necessary. For a machine with a GPU, an NVIDIA GPU of the Turing generation (GTX 16, RTX 20) or newer | Not necessary. Scuro cannot use a GPU in WSL2 |
 | Account | A regular account that can run `scuro doctor` without sudo | The default Linux user of the distribution can run `scuro doctor` without sudo |
 
+There is no Desktop for ARM computers. Use the terminal dashboard of Scuro there.
+
 Install Scuro first. Its [getting started
 guide](https://github.com/frizzoot/Scuro/blob/main/docs/getting-started.md) has
 the steps, also for [Windows with

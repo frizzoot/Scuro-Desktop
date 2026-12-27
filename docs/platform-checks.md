@@ -18,6 +18,7 @@ works. The [release steps](release.md#what-a-release-needs) use these results.
 The cases ran on 2026-12-23 with the development versions of Desktop and Scuro of
 that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of
 a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux distribution ran again.
+N16 to N18 are new in v0.1.0-alpha.2. The files of that release still need a run of all cases.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -36,6 +37,9 @@ a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux 
 | N13. Paired hosts: list, check, lost connection, removed trust, a connection between two machines | Part | Part |
 | N14. Delete an image after its review, and an image that was built again after the review | Pass | Not Run |
 | N15. **Upgrades** beside `scuro upgrade -check`, then **Open Upgrade**, a stopped machine with a vault and a restart | Not Run | Pass |
+| N16. **Measured boot** of a machine: the list of parts, and with a Scuro v0.1.0-alpha.1 that sends no list | Tests | Tests |
+| N17. **Open Logs** of a running machine: new text appears, the machine stops, the window closes early | Tests | Tests |
+| N18. **Any Website, Full Access**: a new machine sends data to a site, the review names the risk, the local network stays blocked | Tests | Tests |
 
 ### Notes for Linux
 
