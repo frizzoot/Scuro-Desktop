@@ -18,8 +18,11 @@ works. The [release steps](release.md#what-a-release-needs) use these results.
 The cases ran on 2026-12-23 with the development versions of Desktop and Scuro of
 that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of
 a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux distribution ran again.
-N16 to N19 are new in v0.1.0-alpha.2 and ran on 2026-12-27 with development versions of it. The files of that
-release still need a run of all cases.
+N16 to N19 are new in v0.1.0-alpha.2 and ran on 2026-12-27 with development
+versions of it: N16 to N18 with Desktop 1ea05eb, and N19 with 8ca19d4. A small
+change to N19 in 76fe98c has only the automated tests. The other cases were not
+repeated for v0.1.0-alpha.2. The files of a release exist only after its tag, so
+the results with them are added on `main` after the release.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
