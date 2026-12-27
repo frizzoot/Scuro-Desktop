@@ -18,7 +18,8 @@ works. The [release steps](release.md#what-a-release-needs) use these results.
 The cases ran on 2026-12-23 with the development versions of Desktop and Scuro of
 that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of
 a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux distribution ran again.
-N16 to N18 are new in v0.1.0-alpha.2. The files of that release still need a run of all cases.
+N16 to N19 are new in v0.1.0-alpha.2 and ran on 2026-12-27 with development versions of it. The files of that
+release still need a run of all cases.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -37,9 +38,10 @@ N16 to N18 are new in v0.1.0-alpha.2. The files of that release still need a run
 | N13. Paired hosts: list, check, lost connection, removed trust, a connection between two machines | Part | Part |
 | N14. Delete an image after its review, and an image that was built again after the review | Pass | Not Run |
 | N15. **Upgrades** beside `scuro upgrade -check`, then **Open Upgrade**, a stopped machine with a vault and a restart | Not Run | Pass |
-| N16. **Measured boot** of a machine: the list of parts, and with a Scuro v0.1.0-alpha.1 that sends no list | Tests | Tests |
-| N17. **Open Logs** of a running machine: new text appears, the machine stops, the window closes early | Tests | Tests |
-| N18. **Any Website, Full Access**: a new machine sends data to a site, the review names the risk, the local network stays blocked | Tests | Tests |
+| N16. **Measured boot** of a machine: the list of parts, and with a Scuro v0.1.0-alpha.1 that sends no list | Tests | Pass |
+| N17. **Open Logs** of a running machine: new text appears, the machine stops, the window closes early | Tests | Pass |
+| N18. **Any Website, Full Access**: a new machine sends data to a site, the review names the risk, the local network stays blocked | Tests | Pass |
+| N19. WSL stops a distribution without a program: machines keep running while Desktop is open, then **Keep Running**, **Stop and Close** and **Cancel** | Does not apply | Pass |
 
 ### Notes for Linux
 
@@ -97,6 +99,13 @@ N16 to N18 are new in v0.1.0-alpha.2. The files of that release still need a run
   After the image was built again, the stopped machine was **Outdated**. **Open
   Upgrade** changed its vault in the terminal. The machine then started on the new
   image, and its file was still there.
+- **N16.** A Scuro that sends no list is only in the automated tests.
+- **N18.** In the machine, a public site answered. An address of the local network
+  was refused.
+- **N19.** With all terminals closed, the distribution stayed on while Desktop was
+  open. After **Keep Running**, it stayed on without Desktop. After **Stop and
+  Close**, WSL stopped it. With `instanceIdleTimeout=-1` in `.wslconfig`, Desktop
+  closed without a question and the distribution stayed on.
 
 ## Linux distributions
 
