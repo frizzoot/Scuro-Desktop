@@ -47,7 +47,7 @@ support other GPUs.
 
 Take the file from the [releases](https://github.com/frizzoot/Scuro-Desktop/releases)
 and follow the [install guide](docs/install.md). It also covers the checksums,
-updates, removal and settings. Before the first release, [build it from
+updates, removal and settings. You can also [build it from
 source](#build-from-source).
 
 ## Documentation

@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0-alpha.2 (in development)
+## v0.1.0-alpha.2
 
 - The check of the measured boot lists its parts: the record of the virtual TPM, the
   image, and the kernel, policy and key exchange in use. This needs Scuro
