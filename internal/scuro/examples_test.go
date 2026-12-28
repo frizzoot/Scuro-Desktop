@@ -56,6 +56,9 @@ func exampleName(args []string) string {
 			name += "-start"
 		}
 	}
+	if slices.Contains(args, "-allow-read") {
+		name = "policy-allow-read"
+	}
 	if slices.Contains(args, "-dry-run") {
 		name += "-dry-run"
 	}
@@ -100,7 +103,7 @@ type request struct {
 
 // withValue lists the options that take a value. Those with true say which
 // machine or review the request is for, so the value counts too.
-var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
+var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
 
 // optional are the options that Desktop leaves out for some machines.
 var optional = map[string][]string{"start": {"-definition"}, "create": {"-from", "-image", "-hostname"}}
@@ -265,7 +268,7 @@ func TestReadScuro(t *testing.T) {
 	if a.Error != nil || a.Missing != "" || len(a.Rows) != 3 || len(a.Events) != 3 {
 		t.Fatalf("%+v", a)
 	}
-	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request")
+	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request", "NetworkActivityRow.Full")
 	h.instead["net-activity"] = "net-activity-old-service"
 	if a := s.NetworkActivity(web); a.Error != nil || a.Missing == "" {
 		t.Errorf("%+v", a)
@@ -374,6 +377,11 @@ func TestChangeScuro(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	is("apply", done, s.ApplyPolicy(c.Token))
+	c = s.ReviewRule(s.NetworkActivity(web).Rows[0].Site)
+	if c.Error != "" || c.Rule != "files.example.org:443" || !c.LiveOnly || c.Unclear || len(c.Now) != 1 || len(c.Next) != 0 {
+		t.Errorf("%+v", c)
+	}
+	is("allow read", done, s.ApplyPolicy(c.Token))
 	if runtime.GOOS != "windows" { // the paths are those of a Linux host
 		files := s.PickSources([]string{write(t, filepath.Join(t.TempDir(), "notes.txt"), "notes")})
 		is("copy", done, s.Copy(CopyRequest{Ref: web, Pick: files.Ref, Path: "/tmp/"}))

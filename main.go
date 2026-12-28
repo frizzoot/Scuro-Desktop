@@ -54,7 +54,8 @@ func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.D
 func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
 	return d.session.NetworkActivity(ref)
 }
-func (d *Desktop) ReadRecipe(ref string) scuro.Recipe { return d.session.ReadRecipe(ref) }
+func (d *Desktop) ReviewRule(site string) scuro.Comparison { return d.session.ReviewRule(site) }
+func (d *Desktop) ReadRecipe(ref string) scuro.Recipe      { return d.session.ReadRecipe(ref) }
 func (d *Desktop) PreviewMachine(n scuro.NewMachine) scuro.Plan {
 	return d.session.PreviewNew(n)
 }

@@ -6,6 +6,9 @@
   programs tried to reach, with the exact result, a count and the last time. The
   list is read when you open it or select **Refresh**. This needs Scuro
   v0.1.0-alpha.3. With an older one, the recent refusals are there.
+- **Review Rule** in that list adds read-only access to one refused site. The review
+  shows what changes now and at the next start, and other changes that wait for the
+  next start stay. After it, the list says if a new connection was seen.
 
 ## v0.1.0-alpha.2
 

@@ -3,12 +3,17 @@ package scuro
 import (
 	"encoding/json"
 	"net"
+	"regexp"
 	"strconv"
 	"time"
 )
 
-// netActivity is the feature of a Scuro that records network activity.
-const netActivity = "net.activity"
+// The features of a Scuro that records network activity, and that can add one
+// read-only rule.
+const (
+	netActivity = "net.activity"
+	allowRead   = "policy.allow.read"
+)
 
 // NetworkActivity is what one boot of a machine did on the network. The guest
 // chose the names in it, so they never go into a log, a message or a setting.
@@ -19,6 +24,10 @@ type NetworkActivity struct {
 	// every other error.
 	Missing string `json:"missing"`
 	Since   int64  `json:"since"`
+	// Epoch and Seq are a place in the record. A row with a higher Seq in the
+	// same epoch is newer.
+	Epoch string `json:"epoch"`
+	Seq   int64  `json:"seq"`
 	// Dropped counts the rows that Scuro removed to make space.
 	Dropped int                  `json:"dropped"`
 	Rows    []NetworkActivityRow `json:"rows"`
@@ -28,6 +37,8 @@ type NetworkActivity struct {
 
 // NetworkActivityRow is one destination with one result.
 type NetworkActivityRow struct {
+	// Site is the same for all rows with this destination, or empty.
+	Site   string      `json:"site"`
 	Dest   displayText `json:"dest"`
 	Result string      `json:"result"`
 	Note   string      `json:"note"`
@@ -36,7 +47,22 @@ type NetworkActivityRow struct {
 	Request bool  `json:"request"`
 	Count   int   `json:"count"`
 	Last    int64 `json:"last"`
+	Seq     int64 `json:"seq"`
+	// Read: ReviewRule can review a read-only rule for it.
+	Read bool `json:"read"`
+	// Full: it needs full access, which only an edit of the policy gives.
+	Full bool `json:"full"`
 }
+
+// site is a destination that ReviewRule can add. Its host stays as Scuro
+// reported it.
+type site struct {
+	id   identity
+	dest string
+}
+
+// siteName is the form of a host in a rule. Scuro checks it in full.
+var siteName = regexp.MustCompile(`^[a-z0-9_]([a-z0-9_.-]{0,251}[a-z0-9])?$`)
 
 // NetworkEvent is one kind of refusal with its count.
 type NetworkEvent struct {
@@ -84,14 +110,36 @@ func (s *Session) NetworkActivity(ref string) NetworkActivity {
 	if (id.state != "running" && id.state != "paused") || !machineID.MatchString(id.boot) {
 		return NetworkActivity{Error: &Problem{kindRetry, "Scuro records network activity only while a machine runs."}}
 	}
-	a, failure := networkActivity(c.read("net", "activity", "-json", "-instance", id.boot, "@"+id.name), id)
+	a, sites, failure := c.networkActivity(c.read("net", "activity", "-json", "-instance", id.boot, "@"+id.name), id)
 	switch {
 	case !c.current():
 		return NetworkActivity{Error: anotherHost()}
 	case failure != "":
 		return NetworkActivity{Error: &Problem{kindRetry, failure}}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gen != c.gen {
+		return NetworkActivity{Error: anotherHost()}
+	}
+	s.sites = sites
 	return a
+}
+
+// ReviewRule previews read-only access to one refused site: for the rules in
+// force, and for the next start. The page sends the reference of a row.
+func (s *Session) ReviewRule(ref string) Comparison {
+	s.mu.Lock()
+	want, ok := s.sites[ref]
+	s.mu.Unlock()
+	if !ok {
+		return Comparison{Error: "This list is no longer current. Refresh the network activity."}
+	}
+	c, id, problem := s.lookup(want.id.ref)
+	if problem != nil {
+		return Comparison{Error: problem.Message}
+	}
+	return s.keepReview(c, c.compare(id, source{read: want.dest}))
 }
 
 // netEntry is one row of scuro net activity.
@@ -102,16 +150,19 @@ type netEntry struct {
 	Code  string    `json:"code"`
 	Count int       `json:"count"`
 	Last  time.Time `json:"last_seen"`
-	Seq   uint64    `json:"last_seq"`
+	Seq   int64     `json:"last_seq"`
+	Read  bool      `json:"can_allow_read"`
 }
 
-func networkActivity(r result, id identity) (NetworkActivity, string) {
+func (c scope) networkActivity(r result, id identity) (NetworkActivity, map[string]site, string) {
 	var reply struct {
 		Schema    int       `json:"schema_version"`
 		Name      string    `json:"name"`
 		Supported *bool     `json:"supported"`
 		Instance  string    `json:"instance"`
 		Since     time.Time `json:"since"`
+		Epoch     string    `json:"epoch"`
+		Seq       int64     `json:"seq"`
 		Dropped   int       `json:"dropped"`
 		Events    struct {
 			Streams   int `json:"too_many_streams"`
@@ -121,17 +172,26 @@ func networkActivity(r result, id identity) (NetworkActivity, string) {
 		Entries []netEntry `json:"entries"`
 	}
 	if r.problem != "" || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name || reply.Supported == nil {
-		return NetworkActivity{}, r.failure()
+		return NetworkActivity{}, nil, r.failure()
 	}
 	if r.exit == 1 && !*reply.Supported {
-		return NetworkActivity{Missing: "The running Scuro service is older than the installed Scuro. It records network activity after its next restart."}, ""
+		return NetworkActivity{Missing: "The running Scuro service is older than the installed Scuro. It records network activity after its next restart."}, nil, ""
 	}
 	if r.exit != 0 || !*reply.Supported || reply.Instance != id.boot || reply.Entries == nil {
-		return NetworkActivity{}, r.failure()
+		return NetworkActivity{}, nil, r.failure()
 	}
-	out := NetworkActivity{Since: reply.Since.Unix(), Dropped: reply.Dropped, Rows: []NetworkActivityRow{}, Events: []NetworkEvent{}}
+	out := NetworkActivity{Since: reply.Since.Unix(), Epoch: line(reply.Epoch), Seq: reply.Seq, Dropped: reply.Dropped, Rows: []NetworkActivityRow{}, Events: []NetworkEvent{}}
+	sites := map[string]site{}
 	for _, e := range reply.Entries {
-		out.Rows = append(out.Rows, e.row())
+		row := e.row()
+		if e.Host != "" {
+			row.Site = digest(id.ref, e.Host, e.Port)
+		}
+		if e.Read && c.has(allowRead) && siteName.MatchString(e.Host) {
+			row.Read = true
+			sites[row.Site] = site{id, net.JoinHostPort(e.Host, strconv.Itoa(e.Port))}
+		}
+		out.Rows = append(out.Rows, row)
 	}
 	for _, e := range []NetworkEvent{
 		{"Too many open connections", reply.Events.Streams},
@@ -142,7 +202,7 @@ func networkActivity(r result, id identity) (NetworkActivity, string) {
 			out.Events = append(out.Events, e)
 		}
 	}
-	return out, ""
+	return out, sites, ""
 }
 
 func (e netEntry) row() NetworkActivityRow {
@@ -155,7 +215,12 @@ func (e netEntry) row() NetworkActivityRow {
 		}
 	}
 	row := NetworkActivityRow{Dest: "Invalid name", Result: words[0], Note: words[1], Tone: "warning",
-		Request: e.Kind == "request_refused", Count: e.Count, Last: e.Last.Unix()}
+		Request: e.Kind == "request_refused", Count: e.Count, Last: e.Last.Unix(), Seq: e.Seq}
+	if e.Code == "no_rule" && e.Port == 22 {
+		row.Full, row.Note = true, "Git over SSH and other SSH connections need full access."
+	} else if e.Code == "method_not_allowed" {
+		row.Full = true
+	}
 	if e.Host != "" {
 		row.Dest = displayText(line(net.JoinHostPort(e.Host, strconv.Itoa(e.Port))))
 	}

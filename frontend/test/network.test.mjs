@@ -56,3 +56,73 @@ test('an older Scuro shows its refusals, and an error shows its reason', async t
   await refresh.waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('a refused site gets a reviewed rule, and the record shows a new connection', async t => {
+  const { page, errors, dialog, box, refresh } = await open(t)
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  await page.evaluate(() => {
+    window.answers.ReviewRule = () => ({ error: '', problems: null, token: 'r-1', live: true, now: [{ kind: 'added', text: 'egress to files.example.org:443 (read-only)' }], next: [], unclear: false, only_removes: false, rule: 'files.example.org:443', live_only: false })
+    window.answers.ApplyPolicy = () => window.outcome
+    window.outcome = { status: 'rejected', message: 'Nothing was applied. Another action runs.', name: 'dev', comparison: null }
+  })
+  await box.locator('summary').click()
+  const review = button('Review Rule for files.example.org:443')
+  await review.waitFor()
+  assert.equal(await dialog.getByRole('button', { name: /^Review Rule for/ }).count(), 1)
+  await review.click()
+  await dialog.getByText('Scuro has not looked up this name').waitFor()
+  await dialog.getByText('None. The next start already allows this.').waitFor()
+  await dialog.getByText('Other changes that wait for the next start stay as they are.').waitFor()
+  await button('Cancel').click()
+  await box.getByText('No rule for this destination').waitFor() // still open, and not read again
+
+  // A refusal keeps the review on screen, but it cannot be sent again.
+  await review.click()
+  await button('Apply Now').click()
+  await dialog.getByText('Another action runs.').waitFor()
+  assert.equal(await button('Apply Now').count(), 0)
+  await button('Review Again').click()
+
+  await page.evaluate(() => { window.outcome = { status: 'done', message: 'The new network rules of Development are in force and saved.', name: 'dev', comparison: null } })
+  await button('Apply Now').click()
+  await box.getByText('Rule in force').waitFor()
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ApplyPolicy')).length), 2)
+  const says = async (change, text) => {
+    await page.evaluate(change)
+    await refresh.click()
+    await box.locator('.since').getByText(text).waitFor()
+  }
+  await says(() => { window.network = { ...window.network } }, 'No new connection since the review')
+  await says(() => { window.network = { ...window.network, dropped: 1 } }, 'Result unknown')
+  // Another site does not count, and neither does another result.
+  await says(() => { window.network = { ...window.network, seq: 11, rows: [{ ...window.network.rows[1], seq: 11 }, { ...window.network.rows[0], result: 'Name not found', tone: 'error', seq: 10 }] } }, 'The machine tried again')
+  await says(() => { window.network = { ...window.network, seq: 12, rows: [{ ...window.network.rows[1], site: 'files', result: 'Opened', tone: 'ok', seq: 12 }] } }, 'New connection observed')
+  await says(() => { window.network = { ...window.network, epoch: 'f' } }, 'Result unknown')
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify({ ...localStorage })), /example/)
+  assert.deepEqual(errors, [])
+})
+
+test('a rule without a confirmed result has no evidence, and full access is an edit', async t => {
+  const { page, errors, dialog, box } = await open(t)
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  await page.evaluate(() => {
+    window.answers.ReviewRule = () => ({ error: '', problems: null, token: 'r-1', live: true, now: [{ kind: 'added', text: 'egress' }], next: [], unclear: false, only_removes: false, rule: 'files.example.org:443', live_only: true })
+    window.answers.ApplyPolicy = () => ({ status: 'unknown', message: 'The result is not confirmed.', name: 'dev', comparison: null })
+    window.answers.EditPolicy = () => ({ ...window.recipe, token: 'd', label: 'Development', name: 'dev', read_only: '', live: true, saved_differs: false })
+  })
+  await box.locator('summary').click()
+  await button('Review Rule for files.example.org:443').click()
+  await dialog.getByText('Scuro cannot save this rule for the next start').waitFor()
+  await dialog.getByText('ends when the machine stops').waitFor()
+  await button('Apply Now').click()
+  await dialog.getByText('The result is not confirmed.').waitFor()
+  await box.getByText('No rule for this destination').waitFor()
+  assert.equal(await box.locator('.since').count(), 0)
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ApplyPolicy')).length), 1)
+
+  await button('Edit Policy for api.example.com:443').click()
+  await dialog.getByText('Full access to api.example.com:443 in place of read-only access').waitFor()
+  await button('Review Changes').waitFor()
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewEdit')).length), 0)
+  assert.deepEqual(errors, [])
+})

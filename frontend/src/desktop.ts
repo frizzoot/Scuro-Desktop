@@ -376,12 +376,15 @@ export interface NetworkActivity {
   error: Problem | null
   missing: string // why this Scuro has no record
   since: number
+  epoch: string // with seq, a place in the record
+  seq: number
   dropped: number
   rows: NetworkActivityRow[] | null
   events: { text: string, count: number }[] | null
 }
 
 export interface NetworkActivityRow {
+  site: string // the same for all rows of a destination
   dest: string
   result: string
   note: string
@@ -389,7 +392,13 @@ export interface NetworkActivityRow {
   request: boolean // HTTP requests on open connections
   count: number
   last: number
+  seq: number
+  read: boolean // ReviewRule can review a read-only rule
+  full: boolean // it needs full access
 }
+
+// The place in the record when a reviewed rule was in force.
+export interface Mark { site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.
 export interface Rules {
@@ -471,6 +480,8 @@ export interface Comparison {
   next: Edit[] | null
   unclear: boolean
   only_removes: boolean
+  rule?: string // the one read-only site that this review adds
+  live_only?: boolean // Scuro cannot save the rule for the next start
 }
 
 // The policy of one machine, open for an edit. The rows keep their order.
@@ -604,6 +615,7 @@ interface Bridge {
   SelectTarget(name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
   MachineDetails(ref: string): Promise<Details>
   NetworkActivity(ref: string): Promise<NetworkActivity>
+  ReviewRule(site: string): Promise<Comparison>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>
   PreviewMachine(form: MachineForm): Promise<Plan>

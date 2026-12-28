@@ -696,8 +696,11 @@ summary small { font-weight: 400 }
 .related td:not(:first-child) { width: 1%; white-space: nowrap }
 .related p.empty:last-child { padding-bottom: 9px }
 /* The results are sentences. A guest can choose a long name. */
+.network { scroll-margin-top: 38px } /* below the title */
 .network .state { font: inherit; text-transform: none }
 .network .lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space); padding: 0 var(--inset) 9px 0 }
+.network td .text-button { padding: 4px 0 0 }
+.network .since { padding: 0 var(--inset) 9px; font-size: 13px }
 .network table { table-layout: fixed; min-width: 560px }
 .network td { overflow-wrap: anywhere }
 .network th:nth-child(1) { width: 38% }

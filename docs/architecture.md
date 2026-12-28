@@ -270,6 +270,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
+| `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
@@ -282,7 +283,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenApply` | `scuro policy apply @NAME FILE` in a terminal | The terminal opened. A new comparison shows the result. |
 | `EditPolicy` | `scuro policy show -json @NAME` | The reply names the same machine and says if it runs. Nothing changes. |
 | `ReviewEdit` | `scuro policy show -json @NAME`, `scuro policy check -json FILE`, then `scuro policy apply -dry-run -json @NAME FILE` | The policy is still the one that was opened. Nothing changes. |
-| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE` | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
+| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE`. After `ReviewRule`, both have `-instance ID -allow-read HOST:PORT` in place of the file | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
 | `SavePolicy` | `scuro ps -a -json`, then `scuro policy save -json @NAME FILE` | Exit 0 and the reply names the same machine and file. The user chooses the file in the system dialog, and it must not exist. |
 | `SetLabel` | `scuro rename -json -definition ID -- @NAME LABEL` | Exit 0 for that hostname with the same label. Another label in the reply is a partial result. |
 | `CreateProject` | `scuro project create -json NAME` | Exit 0 and the reply names the project. |
@@ -303,6 +304,14 @@ A guest chooses the names in its network activity. They stay in the open window:
 never put them in a message, the history, a setting or a log. The page reads
 them only when the user opens the list or selects **Refresh**. A result that
 Desktop does not know shows as its kind, without a note.
+
+The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
+sites of the latest list, and only those that Scuro offers. Do not decide in Desktop
+if a rule is possible. Full access is never one click: the row opens **Edit Policy**.
+When a rule is in force, the page reads the list once and keeps `epoch` and `seq`. A
+row for this site with the kind `opened` and a higher `last_seq` in the same epoch is a
+new connection. Another epoch, or a list that lost rows, is an unknown result.
+A connection is not proof that a program got what it needs.
 
 `attest`, `logs`, `console` and `forward` take a hostname and no ID of a boot.
 The desktop reads the machine list again and refuses the action, or drops the

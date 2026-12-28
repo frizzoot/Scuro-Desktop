@@ -129,6 +129,24 @@ Connections to other machines and to this host are not in it.
 
 An older Scuro does not have this list. The same place then shows the recent refusals.
 
+To allow a refused site, select **Review Rule** next to it. The review shows what
+changes now and at the next start. Nothing changes until you select **Apply Now**.
+
+- The rule is only for this name and port, and only for reading. Programs can still
+  send data in web addresses and headers.
+- Scuro does not look up the name. Check that it is the site that you want.
+- Other changes that wait for the next start stay as they are.
+- If Scuro cannot save the rule for the next start, the review says so. The rule then
+  ends when the machine stops.
+
+Then try again in the machine and select **Refresh**. **New connection observed**
+means that Scuro saw one after the review. **Result unknown** means that the list
+does not cover that time, so check the program itself.
+
+A `git clone`, Git over SSH and most APIs need full access. The list then has
+**Edit Policy** in place of **Review Rule**, and you choose the access there. Not every
+refused site has a button, for example when a stored secret is for that site.
+
 ### Logs and the console
 
 Two actions open a terminal.

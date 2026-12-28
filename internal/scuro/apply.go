@@ -28,6 +28,10 @@ type Comparison struct {
 	Unclear bool `json:"unclear"`
 	// OnlyRemoves: Scuro established that the change adds no access.
 	OnlyRemoves bool `json:"only_removes"`
+	// Rule is the one read-only site that this review adds, or empty.
+	Rule displayText `json:"rule"`
+	// LiveOnly: Scuro cannot save the change for the next start.
+	LiveOnly bool `json:"live_only"`
 
 	gen  int
 	id   identity
@@ -76,10 +80,21 @@ func edits(rows []string) []Edit {
 }
 
 // source is a policy for Scuro: a file on the host, or a text that Desktop
-// holds, such as an edit.
+// holds, such as an edit. With read, it is one read-only rule for that HOST:PORT
+// in place of a policy.
 type source struct {
 	path string
 	text []byte
+	read string
+}
+
+// args are the arguments of an apply. A rule is only for the boot on screen.
+func (src source) args(id identity, path string, options ...string) []string {
+	args := append([]string{"policy", "apply"}, options...)
+	if src.read != "" {
+		return append(args, "-instance", id.boot, "-allow-read", src.read, "@"+id.name)
+	}
+	return append(args, "@"+id.name, path)
 }
 
 // share gives Scuro a path for the policy. A text goes to a private
@@ -177,7 +192,7 @@ func (c scope) compare(id identity, src source) Comparison {
 			return Comparison{Error: "Scuro cannot use these settings.", Problems: found}
 		}
 	}
-	r := c.read("policy", "apply", "-dry-run", "-json", "@"+id.name, path)
+	r := c.read(src.args(id, path, "-dry-run", "-json")...)
 	// The reply names a hostname. Check that it is still the same machine.
 	if problem := c.unchanged(id); problem != "" {
 		return Comparison{Error: problem}
@@ -193,6 +208,7 @@ func (c scope) compare(id identity, src source) Comparison {
 		Base         string   `json:"base"`
 		Removes      bool     `json:"only_removes"`
 		SavedRemoves bool     `json:"saved_only_removes"`
+		LiveOnly     bool     `json:"live_only"`
 	}
 	if r.problem != "" || r.exit != 0 {
 		return Comparison{Error: r.failure()}
@@ -200,10 +216,11 @@ func (c scope) compare(id identity, src source) Comparison {
 	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name || !reply.DryRun || reply.Live == nil || reply.Changes == nil {
 		return Comparison{Error: incompatible}
 	}
-	out := Comparison{Live: *reply.Live, Now: []Edit{}, Next: edits(reply.Changes), OnlyRemoves: reply.Removes, id: id, src: src, base: reply.Base}
+	out := Comparison{Live: *reply.Live, Now: []Edit{}, Next: edits(reply.Changes), OnlyRemoves: reply.Removes, Rule: displayText(line(src.read)), LiveOnly: reply.LiveOnly, id: id, src: src, base: reply.Base}
 	if out.Live {
 		out.Now, out.Next = edits(reply.Changes), edits(reply.Saved)
-		out.Unclear = reply.Differs && len(reply.Saved) == 0
+		// A rule leaves the other differences of the saved policy as they are.
+		out.Unclear = src.read == "" && reply.Differs && len(reply.Saved) == 0
 		if len(out.Now) == 0 {
 			out.OnlyRemoves = reply.SavedRemoves
 		}
@@ -242,7 +259,11 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 		if again.Error != "" {
 			return refuse(&Problem{kindRetry, again.Error})
 		}
-		return Outcome{Status: changed, Message: "The machine, its policy or the file changed since the review. Review the changes again.", Name: id.name, Comparison: &again}
+		what := "The machine, its policy or the file"
+		if reviewed.src.read != "" {
+			what = "The machine or its policy"
+		}
+		return Outcome{Status: changed, Message: what + " changed since the review. Review the changes again.", Name: id.name, Comparison: &again}
 	}
 	path, remove, problem := c.share(reviewed.src)
 	if problem != "" {
@@ -254,7 +275,7 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 		s.review = nil // one review, one request
 	}
 	s.mu.Unlock()
-	return c.applied(reviewed, c.writeThen(remove, "policy", "apply", "-y", "-json", "-base", reviewed.base, "@"+id.name, path))
+	return c.applied(reviewed, c.writeThen(remove, reviewed.src.args(id, path, "-y", "-json", "-base", reviewed.base)...))
 }
 
 // applied interprets the reply. Without a clear one, it compares again.
@@ -281,12 +302,19 @@ func (c scope) applied(reviewed Comparison, r result) Outcome {
 			closed = fmt.Sprintf(" %d open connections were closed.", reply.Closed)
 		}
 		switch {
+		case r.exit == 1 && *reply.Live && reply.SaveFailed && reviewed.src.read != "":
+			return Outcome{Status: partial, Message: "The new rule of " + id.label + " is in force, but Scuro could not save it for the next start." +
+				" The saved policy did not change. Check the host, then refresh the network activity and review the rule again.", Name: id.name}
+		case r.exit == 0 && reviewed.LiveOnly:
+			return Outcome{Status: done, Message: "The new rule of " + id.label + " is in force until the machine stops. Scuro cannot save it for the next start.", Name: id.name}
 		case r.exit == 1 && *reply.Live && reply.SaveFailed:
 			return Outcome{Status: partial, Message: "The new network rules of " + id.label + " are in force, but Scuro could not save them." + closed +
 				" A restart brings back the policy that was saved before. Check the host, then apply the policy again.", Name: id.name}
 		case r.exit != 0 || reply.SaveFailed:
 		case !*reply.Live:
 			return Outcome{Status: done, Message: "The policy of " + id.label + " is saved. It takes effect at the next start.", Name: id.name}
+		case len(reply.Changes) == 0 && reviewed.src.read != "":
+			return Outcome{Status: done, Message: "The rule is saved for the next start of " + id.label + ".", Name: id.name}
 		case len(reply.Changes) == 0:
 			return Outcome{Status: done, Message: "The rules in force are saved for the next start of " + id.label + ".", Name: id.name}
 		default:
