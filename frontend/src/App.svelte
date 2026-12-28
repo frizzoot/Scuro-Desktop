@@ -357,7 +357,14 @@
     const now = data
     if (!now?.version || now === watched || page !== 'Home' && page !== 'Network') return
     watched = now
-    void desktop().AllNetworkActivity().catch(() => ({ missing: '', machines: null })).then(reply => { if (watched === now) network = { of: now, reply } })
+    void desktop().AllNetworkActivity().catch(() => ({ missing: '', machines: null })).then(reply => {
+      if (watched !== now) return
+      // The focus stays on its row, or goes to the heading if that is gone.
+      const at = document.activeElement
+      const key = !modal && at instanceof HTMLElement && content.contains(at) ? at.dataset.focus : ''
+      network = { of: now, reply }
+      if (key) void tick().then(() => { if (!modal && document.activeElement !== at) land(content, key, content.scrollTop, content) })
+    })
   })
 
   // An option reads the host again when the user returns to the window. It does

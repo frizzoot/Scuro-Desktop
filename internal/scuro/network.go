@@ -108,6 +108,10 @@ var netResults = map[string][2]string{
 
 // NetworkActivity reads the record of the boot on screen. Nothing changes.
 func (s *Session) NetworkActivity(ref string) NetworkActivity {
+	s.mu.Lock()
+	s.reads++
+	read := s.reads
+	s.mu.Unlock()
 	c, id, problem := s.lookup(ref)
 	if problem != nil {
 		return NetworkActivity{Error: problem}
@@ -131,7 +135,11 @@ func (s *Session) NetworkActivity(ref string) NetworkActivity {
 	if s.gen != c.gen {
 		return NetworkActivity{Error: anotherHost()}
 	}
-	s.sites = sites
+	// A slow answer for a window that is closed does not replace the list of
+	// the next one.
+	if s.reads == read {
+		s.sites = sites
+	}
 	return a
 }
 

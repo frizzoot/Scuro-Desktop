@@ -255,6 +255,52 @@ func TestAllNetworkActivity(t *testing.T) {
 	}
 }
 
+// A window can close before its list is there. The late answer does not replace
+// the list of the next window.
+func TestLateNetworkActivity(t *testing.T) {
+	s, h := local(t, dev("boot"))
+	other := dev("boot2")
+	other.Name = "other"
+	h.vms = []fakeVM{dev("boot"), other}
+	h.features = []string{netActivity, allowRead}
+	started, release := make(chan bool), make(chan bool)
+	h.before = func(args []string) *result {
+		if args[0] != "net" {
+			return nil
+		}
+		name, boot := "other", "boot2"
+		if slices.Contains(args, "@dev") || slices.Contains(args, "boot") {
+			name, boot = "dev", "boot"
+			started <- true
+			<-release
+		}
+		r := reply(object{"schema_version": 1, "name": name, "supported": true, "instance": boot, "since": "2026-01-01T00:00:10Z", "vm_events": object{}, "entries": []object{
+			{"host": name + ".example.com", "port": 443, "kind": "refused", "code": "no_rule", "can_allow_read": true, "count": 1, "last_seen": "2026-01-01T00:00:10Z"}}})
+		return &r
+	}
+	s.Overview()
+	first, second := ref(t, s, "dev"), ref(t, s, "other")
+	late := make(chan NetworkActivity)
+	go func() { late <- s.NetworkActivity(first) }()
+	<-started
+	now := s.NetworkActivity(second)
+	release <- true
+	old := <-late
+	if now.Error != nil || old.Error != nil || len(now.Rows) != 1 || len(old.Rows) != 1 {
+		t.Fatalf("%+v\n%+v", now, old)
+	}
+	const stale = "no longer current"
+	if s.sites[now.Rows[0].Site].id.ref != second || len(s.sites) != 1 {
+		t.Errorf("%+v", s.sites)
+	}
+	if c := s.ReviewRule(now.Rows[0].Site, "read"); strings.Contains(c.Error, stale) {
+		t.Errorf("%+v", c)
+	}
+	if c := s.ReviewRule(old.Rows[0].Site, "read"); !strings.Contains(c.Error, stale) || c.Token != "" {
+		t.Errorf("%+v", c)
+	}
+}
+
 func TestAllowAndBlockSites(t *testing.T) {
 	s, w := windowsSession(t) // a review hands an edited policy to Scuro
 	h := w.hosts["Ubuntu"]

@@ -391,7 +391,7 @@ test('rows of many machines have a machine filter, and open by reference', async
   const home = page.locator('.outside')
   await home.getByText('1 Blocked · 2 Allowed').waitFor() // rows, not times
   await home.getByText('1 machine unreadable').waitFor()
-  await home.getByRole('button', { name: /^files\.example\.org:443, Development, No rule/ }).click()
+  await home.getByRole('button', { name: /^files\.example\.org:443, Development \(dev\), No rule/ }).click()
   const row = page.getByRole('dialog').locator('.network li').filter({ hasText: 'files.example.org' })
   await row.waitFor()
   await page.waitForFunction(() => document.activeElement.matches('.network li'))
@@ -413,6 +413,15 @@ test('rows of many machines have a machine filter, and open by reference', async
   assert.equal(await filter.inputValue(), 'research-1')
   await page.getByRole('button', { name: 'Reset Filters' }).click()
   assert.equal(await rows.count(), 2)
+
+  // The focus stays with its row, and does not go to another machine.
+  const good = rows.getByRole('button', { name: /api\.example\.com/ })
+  await good.focus()
+  await page.evaluate(() => { window.all.machines[1].rows = [{ ...window.network.rows[1], dest: 'newest.example.net:443', last: 1900000000 }] })
+  await page.keyboard.press('F5')
+  await rows.first().getByText('newest.example.net').waitFor()
+  assert.ok(await good.evaluate(e => e === document.activeElement))
+  await good.press('Tab') // the table still works after the move
 
   // While a read runs, the old rows open nothing, and a late answer changes nothing.
   await page.evaluate(() => {
@@ -456,5 +465,66 @@ test('Home says what it knows about quiet and unread machines, and Find opens th
   await page.keyboard.type('network activity')
   await page.keyboard.press('Enter')
   await page.getByText('No running or paused machines').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a new read keeps the focus on the same offer, or takes it off the list', async t => {
+  const { page, errors, dialog, box, refresh, show } = await open(t)
+  const set = rows => page.evaluate(rows => { window.network = { ...window.network, rows } }, rows)
+  const back = async text => {
+    await page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+    await box.getByText(text).waitFor()
+  }
+  const reviews = () => page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewRule')))
+  const [file, good] = await page.evaluate(() => window.network.rows)
+  const row = (site, x = {}) => ({ ...file, site, dest: site + '.example.org:443', ...x })
+  await page.evaluate(() => { window.answers.ReviewRule = () => ({ error: 'Not now.' }) })
+  await set([row('first'), row('second'), good])
+  await show()
+  const second = box.getByRole('button', { name: 'Allow Read-Only second.example.org:443' })
+  await second.focus()
+  await set([row('newest'), row('second'), row('first'), good])
+  await back('newest.example.org')
+  assert.ok(await second.evaluate(e => e === document.activeElement))
+  await page.keyboard.press('Enter')
+  await dialog.getByText('Not now.').waitFor()
+  assert.deepEqual(await reviews(), ['ReviewRule second read'])
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click()
+
+  // Gone, or with another access: Enter only reads again.
+  for (const [i, rows] of [[row('newest'), row('third'), good], [row('second', { read: false, full: true }), row('fourth')]].entries()) {
+    await set([row('first'), row('second')])
+    await refresh.click()
+    await second.focus()
+    await set(rows)
+    await back(i ? 'fourth.example.org' : 'third.example.org')
+    await page.waitForFunction(() => document.activeElement.ariaLabel === 'Refresh Network Activity')
+    await page.keyboard.press('Enter')
+    assert.equal((await reviews()).length, 1)
+  }
+  // The user can be elsewhere when the answer comes.
+  await dialog.getByRole('button', { name: 'Edit Policy' }).focus()
+  await set([row('fifth')])
+  await back('fifth.example.org')
+  assert.equal(await page.evaluate(() => document.activeElement.innerText.trim()), 'Edit Policy')
+  assert.deepEqual(errors, [])
+})
+
+test('a failed read is not a missing entry', async t => {
+  const { page, errors } = await desktop(t)
+  await page.evaluate(() => {
+    window.good = window.network
+    window.all = { missing: '', machines: [{ ref: 'dev-1', problem: '', rows: window.network.rows }] }
+    window.network = { error: { kind: 'retry', message: 'Daemon busy' }, missing: '', rows: null, events: null }
+  })
+  await page.keyboard.press('F5')
+  await page.locator('.outside').getByRole('button', { name: /^files/ }).click()
+  const box = page.getByRole('dialog').locator('.network')
+  await box.getByText('Daemon busy').waitFor()
+  assert.equal(await box.getByText('Entry not found').count(), 0)
+  await page.evaluate(() => { window.network = window.good })
+  await box.getByRole('button', { name: 'Refresh Network Activity' }).click()
+  await page.waitForFunction(() => document.activeElement.matches('.network li') && document.activeElement.innerText.includes('files.example.org'))
+  assert.equal(await box.getByText('Entry not found').count(), 0)
   assert.deepEqual(errors, [])
 })

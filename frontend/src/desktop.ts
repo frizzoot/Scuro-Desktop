@@ -437,8 +437,8 @@ export const plural = (n: number, one: string) => n.toLocaleString() + ' ' + (n 
 
 // One row of the lists that show all machines. The key tells it apart from the
 // others on screen. It is never kept.
-export type ActivityRow = NetworkActivityRow & { machine: Machine, key: string }
-export const activityName = (r: ActivityRow) => r.dest + ', ' + machineName(r.machine) + ', ' + activityReason(r)
+export type ActivityRow = NetworkActivityRow & { machine: Machine, name: string, key: string }
+export const activityName = (r: ActivityRow) => r.dest + ', ' + r.name + ', ' + activityReason(r)
 
 // What can be said about the activity of all machines. Nothing here claims that
 // there was none: a machine can be unread, and a record can lose rows.
@@ -456,10 +456,12 @@ export function activityView(data: Overview, all: AllActivity | undefined): Acti
   if (!all.machines) return view('failed', 'Desktop could not read the network activity.')
   if (!all.machines.length) return view('none')
   const problems: ActivityView['problems'] = []
+  // Two machines can have one label.
+  const named = (m: Machine) => machineName(m) + (data.machines!.some(x => x !== m && machineName(x) === machineName(m)) ? ' (' + m.name + ')' : '')
   const rows = all.machines.flatMap(a => {
     const machine = data.machines!.find(m => m.ref === a.ref)
     if (!machine || a.problem) {
-      problems.push({ name: machine ? machineName(machine) : 'A machine', text: a.problem || 'It changed since the last read.' })
+      problems.push({ name: machine ? named(machine) : 'A machine', text: a.problem || 'It changed since the last read.' })
       return []
     }
     const seen = new Map<string, number>()
@@ -467,7 +469,7 @@ export function activityView(data: Overview, all: AllActivity | undefined): Acti
       const same = [a.ref, r.dest, r.request, r.result].join(' ')
       const n = seen.get(same) ?? 0
       seen.set(same, n + 1)
-      return { ...r, machine, key: same + (n ? ' #' + n : '') }
+      return { ...r, machine, name: named(machine), key: same + (n ? ' #' + n : '') }
     })
   }).sort((a, b) => b.last - a.last)
   if (problems.length === all.machines.length) return view('failed', problems.map(p => p.name + ': ' + p.text).join(' '), [], problems)

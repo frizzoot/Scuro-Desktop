@@ -83,7 +83,7 @@
       }
       case 'Network Activity': return {
         columns: ['Site', 'Machine', 'Result', 'Reason', 'Count', 'Last Seen'], status: 2,
-        rows: activity.rows.map(x => [x.dest, machineName(x.machine), activityState(x), x.tone === 'ok' ? '' : activityReason(x), x.count.toLocaleString(), clock(x.last)]),
+        rows: activity.rows.map(x => [x.dest, x.name, activityState(x), x.tone === 'ok' ? '' : activityReason(x), x.count.toLocaleString(), clock(x.last)]),
         refs: activity.rows.map(x => x.key),
         note: 'Running and paused machines of this account, with the sites outside that they tried to reach. Select a row to open its machine and to review a rule there. The list of a machine starts again when it starts.',
       }
@@ -203,7 +203,7 @@
     <table class={{ watched: watching }}>
       <thead><tr>{#each table.columns as col}<th class={{ number: numbers.has(col) }}>{col}</th>{/each}{#if table.refs}<th><span class="sr">Open</span></th>{/if}</tr></thead>
       <tbody>
-        {#each rows as row}
+        {#each rows as row, i (watching ? row.ref : i)}
           <tr>
             {#each row.cells as value, index}
               <td class={{ number: numbers.has(table.columns[index]), fixed: index === table.status || (index > 0 && String(value).length <= (watching && index !== 3 ? 24 : 10)) }}>

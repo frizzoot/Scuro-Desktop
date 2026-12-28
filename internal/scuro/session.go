@@ -65,6 +65,7 @@ type Session struct {
 	images   []Image            // usable images of the last read
 	gpus     []GPU              // the cards of the last read
 	sites    map[string]site    // the destinations of the last network activity
+	reads    int                // the network activity that was asked for last
 	features []string           // what this Scuro can do, from the last read
 	projects map[string]Project // the projects of the last read, by reference
 	peers    map[string]string  // the names of the paired hosts, by reference

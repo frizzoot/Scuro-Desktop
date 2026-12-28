@@ -122,7 +122,8 @@ window. Select **Refresh** to read it at any other time.
 The tab **Network Activity** on the Network screen has the sites of all your running
 machines, newest first. You can filter it by machine and by result. Select a row to open that
 machine at the same row of its own list. Home shows the last three that were blocked or
-failed. The numbers count sites, not attempts. If a machine could not
+failed. The totals count rows. Each row
+groups the attempts with the same result for one machine and site. If a machine could not
 be read, Home says so and Network gives the reason. Both are read again
 with each refresh of the screen (F5) and with **Refresh** on Network.
 

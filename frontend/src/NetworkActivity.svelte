@@ -17,6 +17,7 @@
   let alive = true
   let reading = $state(false)
   let kept = $state(false) // the refusals of an older Scuro are from an earlier read
+  let waited = false // the row is still to be found
   let gone = $state(false) // the row that a list asked for
   let box = $state<HTMLElement>()
   let button = $state<HTMLButtonElement>()
@@ -29,9 +30,16 @@
     // The details already have the refusals when the list opens.
     if (alive && next.missing && read) kept = !await reload()
     if (!alive) return
+    // The focus stays on its row. If that is gone or offers something else, it
+    // goes to Refresh, so that a key never starts a review of another site.
+    const at = document.activeElement
+    const held = at instanceof HTMLElement && at.closest('li') && box?.contains(at) ? at : undefined
     gone = false
     read = next
     reading = false
+    if (!held || seek) return
+    await tick()
+    if (alive && document.activeElement !== held) (held.isConnected ? held : button)?.focus({ preventScroll: true })
   }
   $effect(() => { if (visible && !read) untrack(refresh) })
   // The list is open while the user tries again in a terminal, so it is read
@@ -43,12 +51,20 @@
   $effect(() => {
     if (!visible || !read || !seek) return
     const to = seek
+    // A failed read does not say if the row is there. Look again after the next one.
+    if (read.error && !to.action) {
+      waited = true
+      return
+    }
     seek = undefined
+    const at = document.activeElement
+    const elsewhere = waited && at !== document.body && !box?.contains(at) // the user moved on
+    waited = false
     void tick().then(() => {
       const row = [...box?.querySelectorAll('li') ?? []].find(li => li.dataset.row === JSON.stringify([to.dest, to.request, to.result]))
       gone = !row && !to.action
       const target = row?.querySelector<HTMLElement>(`[data-site=${to.action}]`) ?? row ?? button
-      target?.focus({ preventScroll: true })
+      if (!elsewhere) target?.focus({ preventScroll: true })
       row?.scrollIntoView({ block: 'nearest' })
     })
   })
@@ -82,6 +98,15 @@
   const names = ['Blocked', 'Failed', 'Allowed']
   const groups = $derived(names.map(name => ({ name, rows: rows.filter(r => activityState(r) === name) })).filter(g => g.rows.length))
   const shown = $derived(filter ? groups.filter(g => g.name === filter) : groups)
+  // A row has no reference in an older Scuro, and two can look the same.
+  function keyed(list: NetworkActivityRow[]) {
+    const seen = new Map<string, number>()
+    return list.map(r => {
+      const key = same(r), n = seen.get(key) ?? 0
+      seen.set(key, n + 1)
+      return { r, to: offer(r), key: key + n }
+    })
+  }
   // An offer names the access that the review is about.
   const offer = (r: NetworkActivityRow): [SiteAction, string] | undefined =>
     r.read ? ['read', 'Allow Read-Only'] : r.full ? ['full', 'Allow Full Access'] : r.block ? ['block', 'Block'] : undefined
@@ -121,13 +146,13 @@
     {#each shown as g (g.name)}
       <h4>{g.name}</h4>
       <ul>
-        {#each g.rows.map(r => [r, offer(r)] as const) as [r, to]}
+        {#each keyed(g.rows) as { r, to, key } (key)}
           <li data-row={same(r)} tabindex="-1">
             <div><span class={['state', r.tone]}><strong>{r.dest}</strong></span>
               {#if r.tone !== 'ok'}<small>{activityReason(r)}{#if r.note}. {r.note}{/if}</small>{:else if r.note}<small>{r.note}</small>{/if}</div>
             <div class="seen"><span>{r.count.toLocaleString()} {r.count === 1 ? 'time' : 'times'}</span><small>{r.count === 1 ? '' : 'Last '}{clock(r.last)}</small></div>
             <div class="do">
-              {#if to}<button class={to[0] === 'block' ? 'block' : 'allow'} data-site={to[0]} disabled={busy} aria-label={to[1] + ' ' + r.dest} onclick={() => review(r, to[0])}>{to[1]}</button>{/if}
+              {#key to?.[0]}{#if to}<button class={to[0] === 'block' ? 'block' : 'allow'} data-site={to[0]} disabled={busy} aria-label={to[1] + ' ' + r.dest} onclick={() => review(r, to[0])}>{to[1]}</button>{/if}{/key}
             </div>
           </li>
         {/each}

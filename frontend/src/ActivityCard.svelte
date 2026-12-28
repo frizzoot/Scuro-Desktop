@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { activityName, activityReason, activityState, clock, machineName, plural, type ActivityRow, type ActivityView, type Navigate } from './desktop'
+  import { activityName, activityReason, activityState, clock, plural, type ActivityRow, type ActivityView, type Navigate } from './desktop'
 
   // The latest blocked and failed sites of all machines on Home, only for information. A row
   // opens its machine, which reads its own list.
@@ -31,7 +31,7 @@
     {/if}
     {#each bad.slice(0, 3) as r (r.key)}
       <button class="outside-row" data-focus={'activity ' + r.key} aria-disabled={updating} aria-label={activityName(r)} onclick={() => { if (!updating) open(r) }}>
-        <span class={['state', r.tone]}><b>{r.dest}</b></span><span>{machineName(r.machine)}</span><small>{activityReason(r)}</small><small>{clock(r.last)}</small>
+        <span class={['state', r.tone]}><b>{r.dest}</b></span><span>{r.name}</span><small>{activityReason(r)}</small><small>{clock(r.last)}</small>
         <Icon name="Next" size={14}/>
       </button>
     {/each}

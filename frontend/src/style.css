@@ -812,4 +812,3 @@ legend { font-weight: 600; padding: 0 10px 0 0 }
 @container (min-width: 1040px) {
   .pair:has(> section + section) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
-
