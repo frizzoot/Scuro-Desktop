@@ -1,0 +1,25 @@
+{
+  "command": [
+    "scuro",
+    "clone",
+    "-json",
+    "-definition",
+    "DBAAAAAAAAAAAAAAAAAAAAAAAA",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "-hostname",
+    "database-copy",
+    "--",
+    "@db",
+    "Database copy"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "clone",
+    "definition": "DBCOPYAAAAAAAAAAAAAAAAAAAA",
+    "label": "Database copy",
+    "name": "database-copy",
+    "source": "db"
+  }
+}

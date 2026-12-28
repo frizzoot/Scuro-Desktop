@@ -2,6 +2,7 @@ package scuro
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -27,6 +28,9 @@ type Overview struct {
 	ProjectError   string     `json:"projectError"`
 	Upgrades       *Upgrades  `json:"upgrades"`
 	UpgradeError   string     `json:"upgradeError"`
+	// Controls are missing without a ControlError for an older Scuro.
+	Controls     *Controls `json:"controls"`
+	ControlError string    `json:"controlError"`
 
 	features []string // the capabilities of scuro version -json
 }
@@ -101,11 +105,17 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 	wg.Go(func() { view.Doctor, view.HostError = checks(call("doctor", "-json")) })
 	wg.Go(func() { view.Projects, view.ProjectError = projects(call("project", "ls", "-json")) })
 	wg.Go(func() { view.Upgrades, view.UpgradeError = upgrades(call(upgradeCheck...)) })
+	if slices.Contains(features, controlJSON) {
+		wg.Go(func() { view.Controls, view.ControlError = controls(call("control", "status", "-json")) })
+	}
 	view.Inventory, view.Machines, ids, view.InventoryError = inventory(call("report", "-json"))
 	if view.Inventory == nil {
 		view.Machines, ids, view.MachineError = machines(call("ps", "-a", "-json"))
 	}
 	wg.Wait()
+	if slices.Contains(features, cloneReview) {
+		clonable(view.Machines, ids)
+	}
 	if view.Inventory != nil {
 		view.Inventory.addPeers(paired, unpaired)
 	}

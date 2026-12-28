@@ -1,15 +1,14 @@
 # Rename and clone: decision
 
-**The label can be changed. Clone is deferred.** **Edit Label** changes only
-the label of a machine. Its hostname stays, and Scuro has no command that
-changes it. The desktop has no control for a clone, also not a disabled one.
-Use `scuro clone` in a terminal.
+**The label can be changed, and a machine can be cloned.** **Edit Label** changes
+only the label of a machine. Its hostname stays, and Scuro has no command that
+changes it. **Clone Machine** saves a stopped copy.
 
 The desktop makes a change only if Scuro can refuse it when the machine is no
-longer the one that the user reviewed. Start, removal and policy changes have
-such a check. `scuro rename` got one for this feature. Clone has none. A read
-just before the change does not help, because the machine can be replaced after
-the read.
+longer the one that the user reviewed. A read just before the change does not
+help, because the machine can be replaced after the read. `scuro clone` has such
+a check since Scuro v0.1.0-alpha.3. With an older Scuro, the desktop has no
+control for a clone, also not a disabled one.
 
 ## What was checked
 
@@ -42,29 +41,23 @@ one that was entered, the desktop shows it.
 
 ## Clone
 
-`scuro clone [-image IMAGE] [-hostname HOSTNAME] [-project PROJECT] [-start]
-[-json] VM LABEL` saves a new machine with the saved policy and the image of
-the original. Memory, vault and disk are not copied.
+`scuro clone -dry-run -json -definition ID VM LABEL` shows the copy and saves
+nothing. `scuro clone -json -definition ID -base BASE -hostname HOSTNAME VM LABEL`
+saves it. Memory, vault and disk are not copied.
 
 | Question | Result |
 | --- | --- |
-| Can the request name the reviewed source? | No. It does not accept `-definition`. A source that was replaced, or has another policy since the review, is copied as it is now. |
-| Is there a preview? | No. It does not accept `-dry-run`. `scuro create -dry-run` describes a policy file, not a saved machine. |
-| What access does the copy get? | All rules of the saved policy. The JSON result does not list them. A running source can have other rules in force. |
-| Is a second request after a lost reply safe? | Only with `-hostname`. The second one is then refused, because the hostname is in use. Without it, Scuro made a second copy with `-2` in its hostname. |
-| Is a partial result clear? | Yes. After a failed start, the result has `outcome`, `completed` and `failed_step`, and the copy stays saved and stopped. A project that does not exist is refused before anything is saved. |
+| Can the request name the reviewed source? | Yes, with `-definition` and the `base` of the preview. It is refused when the machine, its saved policy, its login keys or the settings of the copy are not the same. |
+| What access does the copy get? | All rules of the saved policy. The preview has the whole policy, and `rules_differ` when the running source has other rules in force. |
+| What else is copied? | The public SSH keys for login. The preview has their number, and the review shows it. |
+| Is a second request after a lost reply safe? | Yes. The hostname is fixed to the reviewed one, so the second request is refused because the hostname is in use. |
 
-**Reconsider when** `scuro clone -dry-run -json` returns the source, the new
-hostname, the access, the image and the storage, and `scuro clone` accepts the
-reviewed source and policy and refuses any other. Start with a stopped copy
-that joins no project.
+A copy starts stopped and joins no project. Both can be done after it exists.
 
 Do not build a clone from `scuro policy save` and `scuro create`. The two
 commands do not share one check, so the source can change between them.
 
-## Before a control for a clone is added
+## Still to check on a real host
 
-Repeat these cases for a clone on a real host: cancel, a source that is replaced
-after the review, a partial result, a lost reply, two quick requests, another
-account and the recovery from each one. A clone does not block a preview
-release.
+Cancel, a source that is replaced after the review, a lost reply, two quick
+requests, another account and the recovery from each one.

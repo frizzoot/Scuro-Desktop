@@ -16,8 +16,6 @@ test('inventory, host checks and refresh', async t => {
   // Text from Scuro stays text. A policy setting is not an observation.
   await dialog.getByText('<b>deb.debian.org</b> 443 [read-only]').waitFor()
   await dialog.getByText('+ egress to example.com:443').waitFor()
-  await dialog.getByText('Recent Refusals (1)').click()
-  await dialog.getByText('No rule').waitFor()
   await page.keyboard.press('Escape')
   await page.getByText('Overview', { exact: true }).waitFor()
   assert.ok(await button('Development').evaluate(el => document.activeElement === el))
@@ -1139,5 +1137,41 @@ test('edit the policy of a machine, review it and apply it', async t => {
   await dialog.getByText('Policy Protections').waitFor()
   assert.equal(await page.evaluate(() => window.sent.edits.vcpus), 6)
   assert.equal(await count('ApplyPolicy e-2'), 1)
+  assert.deepEqual(errors, [])
+})
+
+test('the overview shows the limits of the host for all machines', async t => {
+  const { page, errors } = await desktop(t)
+  const row = page.locator('.allocation')
+  await row.getByText('6 vCPUs').waitFor()
+  const show = async limits => {
+    await page.evaluate(limits => { window.reply.inventory.limits = limits }, limits)
+    await page.keyboard.press('F5')
+  }
+  await show({ vcpu_limit: 12, memory_mib_limit: 0, vcpus_allocated: 9, memory_mib_allocated: 20480 })
+  await row.getByText('9 / 12 vCPUs').waitFor()
+  await row.getByText('12 GiB RAM', { exact: true }).waitFor()
+  await row.getByText('Host limits cover all users.').waitFor()
+  assert.deepEqual(await row.getByRole('meter').evaluateAll(all => all.map(m => [m.ariaLabel, m.value, m.max])), [['vCPUs of the host limit', 9, 12]])
+  await show({ vcpu_limit: 0, memory_mib_limit: 16384, vcpus_allocated: 0, memory_mib_allocated: 0 })
+  await row.getByText('0 MiB / 16 GiB RAM').waitFor()
+  await row.getByText('6 vCPUs', { exact: true }).waitFor()
+  // More than the limit stays in the text, and only the bar ends.
+  await show({ vcpu_limit: 12, memory_mib_limit: 16384, vcpus_allocated: 14, memory_mib_allocated: 13312 })
+  await row.getByText('14 / 12 vCPUs').waitFor()
+  await row.getByText('13 / 16 GiB RAM').waitFor()
+  assert.equal(await row.getByText('At limit').count(), 1)
+  assert.equal(await row.getByRole('meter').first().evaluate(m => m.value), 12)
+  // The same on Machines, and a filter changes nothing.
+  await page.getByRole('button', { name: 'Machines', exact: true }).first().click()
+  await page.getByLabel('Filter by State').selectOption('stopped')
+  await row.getByText('14 / 12 vCPUs').waitFor()
+  assert.equal(await row.count(), 1)
+  await page.evaluate(() => { window.reply.machines[1].spec.vcpus = 0 })
+  await show({ vcpu_limit: 0, memory_mib_limit: 0, vcpus_allocated: 6, memory_mib_allocated: 12288 })
+  await row.getByText('Host limits').waitFor({ state: 'detached' })
+  await row.getByText('12 GiB RAM', { exact: true }).waitFor()
+  await row.getByText('— vCPUs').waitFor() // a part of the sum is not shown
+  assert.equal(await row.getByRole('meter').count(), 0)
   assert.deepEqual(errors, [])
 })

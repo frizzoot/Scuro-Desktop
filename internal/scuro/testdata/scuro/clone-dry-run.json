@@ -1,0 +1,85 @@
+{
+  "command": [
+    "scuro",
+    "clone",
+    "-dry-run",
+    "-json",
+    "-definition",
+    "DBAAAAAAAAAAAAAAAAAAAAAAAA",
+    "--",
+    "@db",
+    "Database copy"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "clone",
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "dry_run": true,
+    "image": "debian",
+    "label": "Database copy",
+    "login_keys": 1,
+    "name": "database-copy",
+    "plan": {
+      "name": "database-copy",
+      "image": "debian",
+      "release": 3,
+      "kernel": "6.18.15-scuro-cpu",
+      "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "vault_mib": 0,
+      "existing_vault_mib": 0,
+      "capacity": {
+        "guest_memory_mib": 1024,
+        "qemu_overhead_mib": 128,
+        "available_memory_kib": 8388608,
+        "filesystems": [
+          {
+            "measured": true,
+            "free_bytes": 107374182400,
+            "required_bytes": 1073741824,
+            "reserve_bytes": 1073741824,
+            "disks": [
+              {
+                "path": "/var/lib/scuro/scratch",
+                "required_bytes": 1073741824,
+                "purpose": "scratch disk"
+              }
+            ]
+          }
+        ],
+        "problems": []
+      }
+    },
+    "policy": {
+      "version": 1,
+      "name": "database-copy",
+      "image": {
+        "min_tier": "native"
+      },
+      "resources": {
+        "vcpus": 1,
+        "memory_mib": 512
+      },
+      "gpu": {
+        "mode": "none"
+      },
+      "network": {
+        "routes": [
+          {
+            "to": "api",
+            "port": 8080
+          }
+        ],
+        "connect_rate": {
+          "per_second": 20,
+          "burst": 40
+        }
+      },
+      "boot": {}
+    },
+    "rules_differ": true,
+    "source": "db",
+    "source_definition": "DBAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "errors": "Warning: Db runs with other rules than its saved ones. The copy gets the saved ones\n"
+}

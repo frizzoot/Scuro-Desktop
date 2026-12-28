@@ -1,0 +1,48 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "vms",
+    "resume",
+    "-y",
+    "-json"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "action": "vms-resume",
+    "complete": false,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": false,
+      "releasing": true,
+      "traffic_blocked": true,
+      "vm": [
+        {
+          "managed": false,
+          "name": "disk",
+          "state": "paused"
+        },
+        {
+          "gpu": true,
+          "managed": false,
+          "name": "model",
+          "state": "running"
+        },
+        {
+          "managed": true,
+          "name": "web",
+          "problem": "QMP unavailable",
+          "resumes": true,
+          "state": "paused"
+        }
+      ],
+      "vms": true
+    },
+    "error": "control change incomplete. Networking stays blocked: web: QMP unavailable"
+  },
+  "errors": "Error: Control change incomplete. Networking stays blocked: web: QMP unavailable\n"
+}

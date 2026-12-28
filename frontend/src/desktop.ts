@@ -14,7 +14,7 @@ export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume'
 export interface Machine {
   // Names this boot or saved definition for a request. Empty if unavailable.
   ref: string
-  actions: (Action | 'terminal' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'remove')[]
+  actions: (Action | 'terminal' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove')[]
   name: string
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
@@ -59,7 +59,7 @@ export const imageState = (x: Image) => x.error ? 'Error' : 'Usable'
 
 export function stateTone(value: string | number) {
   if (['Allowed','Open','Valid','Usable','Attached','Active'].includes(String(value))) return 'ok'
-  if (['Error','Unreadable','Invalid','Blocked'].includes(String(value))) return 'error'
+  if (['Error','Unreadable','Invalid','Blocked','Failed'].includes(String(value))) return 'error'
   if (['Unavailable','Waiting','Busy'].includes(String(value))) return 'warning'
   return ''
 }
@@ -99,6 +99,7 @@ export interface Inventory {
   disks: Disk[] | null
   policies: Policy[] | null
   gpus: Gpu[] | null
+  limits?: { vcpu_limit: number, memory_mib_limit: number, vcpus_allocated: number, memory_mib_allocated: number } | null
   peers: Peer[] | null
 }
 // Another Scuro host that this one trusts. Without an address, only the other
@@ -274,7 +275,24 @@ export interface Overview {
   projectError: string
   upgrades: { outdated: number, items: Upgrade[] } | null
   upgradeError: string
+  controls?: Controls | null // missing for an older Scuro
+  controlError?: string
 }
+
+// The holds on all running machines of this account.
+export interface Controls {
+  network: boolean // this account asked for it
+  machines: boolean
+  releasing: boolean // a resume did not finish
+  host_network: boolean // the administrator asked for it
+  host_machines: boolean
+  blocked: boolean // networking is blocked now, for any reason
+  fixed: boolean // Scuro accepts no change
+  problem: string
+  list: { name: string, state: string, held: boolean, gpu: boolean, problem: string }[] | null
+}
+export type ControlAction = 'block' | 'restore' | 'pause' | 'resume'
+
 
 // The other machines that a Scuro command could mean by this label. Scuro
 // compares it with every label and hostname.
@@ -327,7 +345,7 @@ export const resources = [
 ] as const
 const lists = (page: string) => resources.filter(r => r.page === page).map(r => r.name)
 export const tabs = {
-  Network: lists('Network'),
+  Network: [...lists('Network'), 'Network Activity'],
   Assets: lists('Assets'),
   Access: ['Machine Rules', ...lists('Access')],
   Host: ['Host Checks', 'Upgrades', ...lists('Host')],
@@ -370,6 +388,106 @@ export interface Details {
   denied: { at: number, kind: string, dest: string, reason: string }[] | null
   copy: '' | 'ssh' | 'agent' // how Scuro can copy files now
 }
+
+// What one boot of a machine did on the network.
+export interface NetworkActivity {
+  error: Problem | null
+  missing: string // why this Scuro has no record
+  since: number
+  epoch: string // with seq, a place in the record
+  seq: number
+  dropped: number
+  rows: NetworkActivityRow[] | null
+  events: { text: string, count: number }[] | null
+}
+
+export interface NetworkActivityRow {
+  site: string // the same for all rows of a destination
+  dest: string
+  result: string
+  note: string
+  tone: 'ok' | 'warning' | 'error'
+  request: boolean // HTTP requests on open connections
+  count: number
+  last: number
+  seq: number
+  read: boolean // ReviewRule can review a read-only rule
+  full: boolean // ReviewRule can review full access
+  block: boolean // a rule allows it now, and ReviewRule can review its end
+}
+export type SiteAction = 'read' | 'full' | 'block'
+
+// All running machines of this account, only for information.
+export interface AllActivity {
+  missing: string
+  machines: { ref: string, problem: string, rows: NetworkActivityRow[] | null }[] | null
+}
+
+export const activityState = (r: NetworkActivityRow) => ({ ok: 'Allowed', warning: 'Blocked', error: 'Failed' })[r.tone]
+export const activityReason = (r: NetworkActivityRow) => (r.request && r.result !== 'Request blocked' ? 'Request blocked: ' : '') + r.result
+
+// A time of today needs no date.
+export function clock(seconds: number) {
+  const at = new Date(seconds * 1000)
+  return at.toLocaleString(undefined, { dateStyle: at.toDateString() === new Date().toDateString() ? undefined : 'short', timeStyle: 'medium' })
+}
+
+export const machineName = (m: Machine) => m.label || m.name
+export const plural = (n: number, one: string) => n.toLocaleString() + ' ' + (n === 1 ? one : one + 's')
+
+// One row of the lists that show all machines. The key tells it apart from the
+// others on screen. It is never kept.
+export type ActivityRow = NetworkActivityRow & { machine: Machine, name: string, key: string }
+export const activityName = (r: ActivityRow) => r.dest + ', ' + r.name + ', ' + activityReason(r)
+
+// What can be said about the activity of all machines. Nothing here claims that
+// there was none: a machine can be unread, and a record can lose rows.
+export interface ActivityView {
+  state: 'reading' | 'unsupported' | 'none' | 'failed' | 'ok'
+  text: string
+  rows: ActivityRow[] // newest first
+  problems: { name: string, text: string }[] // the machines without rows
+}
+export function activityView(data: Overview, all: AllActivity | undefined): ActivityView {
+  const view = (state: ActivityView['state'], text = '', rows: ActivityRow[] = [], problems: ActivityView['problems'] = []) => ({ state, text, rows, problems })
+  if (!data.machines) return view('failed', data.machineError || 'Scuro did not return the machines.')
+  if (!all) return data.machines.some(m => m.state === 'running' || m.state === 'paused') ? view('reading') : view('none')
+  if (all.missing) return view('unsupported', all.missing)
+  if (!all.machines) return view('failed', 'Desktop could not read the network activity.')
+  if (!all.machines.length) return view('none')
+  const problems: ActivityView['problems'] = []
+  // Two machines can have one label.
+  const named = (m: Machine) => machineName(m) + (data.machines!.some(x => x !== m && machineName(x) === machineName(m)) ? ' (' + m.name + ')' : '')
+  const rows = all.machines.flatMap(a => {
+    const machine = data.machines!.find(m => m.ref === a.ref)
+    if (!machine || a.problem) {
+      problems.push({ name: machine ? named(machine) : 'A machine', text: a.problem || 'It changed since the last read.' })
+      return []
+    }
+    const seen = new Map<string, number>()
+    return (a.rows ?? []).map(r => {
+      const same = [a.ref, r.dest, r.request, r.result].join(' ')
+      const n = seen.get(same) ?? 0
+      seen.set(same, n + 1)
+      return { ...r, machine, name: named(machine), key: same + (n ? ' #' + n : '') }
+    })
+  }).sort((a, b) => b.last - a.last)
+  if (problems.length === all.machines.length) return view('failed', problems.map(p => p.name + ': ' + p.text).join(' '), [], problems)
+  return view('ok', '', rows, problems)
+}
+
+// The row that a list asks the window of a machine to show.
+// After a review it is the row where that began.
+export interface Seek { dest: string, result: string, request: boolean, action?: SiteAction }
+
+// A hold, a problem or an unknown state of the controls needs attention.
+export const held = (data: Overview) => {
+  const c = data.controls
+  return c ? !!(c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines || c.list?.some(m => m.problem)) : !!data.controlError
+}
+
+// The place in the record when a reviewed rule was in force.
+export interface Mark { unsaved: boolean, action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.
 export interface Rules {
@@ -451,6 +569,10 @@ export interface Comparison {
   next: Edit[] | null
   unclear: boolean
   only_removes: boolean
+  rule?: string // the one read-only site that this review adds
+  live_only?: boolean // Scuro cannot save the rule for the next start
+  wide?: string[] | null // closed rules that allow other sites too
+  replaces_saved?: boolean // the policy for the next start is different now
 }
 
 // The policy of one machine, open for an edit. The rows keep their order.
@@ -524,6 +646,14 @@ export interface Plan extends Rules {
   warnings: string[] | null
 }
 
+// The copy of a machine. It has no memory, vault or disk of the original.
+export interface Clone extends Plan {
+  source: string
+  source_name: string
+  login_keys: number
+  rules_differ: boolean
+}
+
 export interface Outcome {
   status: 'done' | 'partial' | 'rejected' | 'changed' | 'unknown' | 'failed' | 'cancelled'
   message: string
@@ -583,6 +713,9 @@ interface Bridge {
   Targets(): Promise<{ choices: string[], saved: boolean, error: string }>
   SelectTarget(name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
   MachineDetails(ref: string): Promise<Details>
+  NetworkActivity(ref: string): Promise<NetworkActivity>
+  AllNetworkActivity(): Promise<AllActivity>
+  ReviewRule(site: string, action: SiteAction): Promise<Comparison>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>
   PreviewMachine(form: MachineForm): Promise<Plan>
@@ -591,6 +724,7 @@ interface Bridge {
   StartMachine(ref: string): Promise<Outcome>
   StopMachine(ref: string): Promise<Outcome>
   RestartMachine(ref: string): Promise<Outcome>
+  ControlMachines(action: ControlAction): Promise<Outcome>
   PauseMachine(ref: string): Promise<Outcome>
   ResumeMachine(ref: string): Promise<Outcome>
   CheckSSH(ref: string): Promise<{ ready: boolean, ended: boolean, detail: string }>
@@ -613,6 +747,8 @@ interface Bridge {
   ReviewEdit(token: string, edits: PolicyEdits): Promise<Comparison>
   SavePolicy(ref: string): Promise<Saved>
   SetLabel(ref: string, label: string): Promise<Outcome>
+  PreviewClone(ref: string, label: string): Promise<Clone>
+  CloneMachine(token: string): Promise<Outcome>
   PreviewRemove(ref: string): Promise<Removal>
   RemoveMachine(token: string): Promise<Outcome>
   PreviewDelete(ref: string): Promise<Deletion>

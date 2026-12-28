@@ -1,11 +1,16 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import Controls from './Controls.svelte'
+  import Allocation from './Allocation.svelte'
+  import ActivityCard from './ActivityCard.svelte'
   import MachineTable from './MachineTable.svelte'
   import Projects from './Projects.svelte'
   import type { Anchor } from './Menu.svelte'
-  import { byAttention, endName, matchesMachine, memory, listed, routeKey, stateTone, summary, type Route, type Machine, type Overview, type Navigate, type Project } from './desktop'
+  import { byAttention, endName, matchesMachine, listed, routeKey, stateTone, summary, type ActivityRow, type ActivityView, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
 
-  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost }: {
+  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity }: {
+    activity: ActivityView, updating: boolean, loading: boolean, openActivity: (row: ActivityRow) => void,
+    busy: boolean, control: (action: ControlAction) => void,
     limit: number, openRoute: (r: Route) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
     data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void
   } = $props()
@@ -16,13 +21,6 @@
   const groups = $derived(states.map(state => ({
     state, count: machines.filter(m => m.state === state).length
   })).filter(g => g.state !== 'unknown' || g.count))
-  const active = $derived(machines.filter(m => m.state === 'running' || m.state === 'paused'))
-  // A partial sum would understate the configured limits.
-  function total(field: 'vcpus' | 'memory_mib') {
-    if (machines.some(m => m.state === 'unknown') || active.some(m => !m.spec?.[field])) return undefined
-    return active.reduce((sum, m) => sum + m.spec![field], 0)
-  }
-  const allocatedMemory = $derived(total('memory_mib'))
   const routes = $derived(data.inventory?.routes)
   const connections = $derived(byAttention(routes ?? []).slice(0, 3))
 </script>
@@ -39,6 +37,8 @@
   {/if}
   {#if data.version}<button class="primary" title="New Machine (Ctrl+N)" aria-keyshortcuts="Control+N" onclick={create}><Icon name="Add" size={16}/>New Machine</button>{/if}
 </div>
+<!-- Scuro reads the controls by themselves, so they stay when the machine list fails. -->
+<Controls {data} part="banner" {busy} {loading} ask={control} {retry} />
 {#if !data.doctor && data.machineError && data.machineError === data.hostError}
   <div class="notice"><h2>Scuro unavailable</h2><p>{data.machineError}</p>
     <div class="actions">
@@ -49,7 +49,7 @@
 {:else}
   <div class="stack overview">
     {#if data.machineError}
-      <section class="panel empty"><strong>Machine list unavailable</strong><p>{data.machineError}</p></section>
+      <section class="panel"><div class="empty"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div></section>
     {:else}
       <section class="panel fleet">
         <div class="panel-heading">
@@ -62,12 +62,7 @@
         </div>
         {#if machines.length}
           <MachineTable rows={visible} {inspect} {menu} limit={query.trim() ? undefined : limit} overview/>
-          <div class="allocation">
-            <Icon name="Chip" size={16}/>
-            <span>Running and paused</span>
-            <strong>{total('vcpus') ?? '—'} vCPUs</strong>
-            <strong>{allocatedMemory === 0 ? '0 MiB' : memory(allocatedMemory)} RAM</strong>
-          </div>
+          <div class="strip"><Allocation {data} /><Controls {data} part="quick" {busy} {loading} ask={control} {retry} /></div>
         {:else}
           <div class="empty"><strong>No machines on this host</strong>
             {#if data.doctor?.ok}
@@ -80,6 +75,8 @@
       </section>
     {/if}
     <Projects {data} open={openProject} create={newProject} />
+    <!-- Side by side only where both fit. -->
+    <div class="both"><div class="pair">
     {#if routes}
       <section class="panel">
         <div class="panel-heading">
@@ -105,5 +102,7 @@
         <div class="empty"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
       </section>
     {/if}
+    <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} />
+    </div></div>
   </div>
 {/if}

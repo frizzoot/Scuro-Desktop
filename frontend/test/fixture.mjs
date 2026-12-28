@@ -80,6 +80,15 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       denied: [{ at: 1700000000, kind: 'connect', dest: 'example.com:443', reason: 'No rule' }],
       copy: 'ssh',
     }
+    window.network = {
+      error: null, missing: '', since: 1700000000, epoch: 'e', seq: 9, dropped: 0, events: [{ text: 'Too many new connections', count: 2 }],
+      rows: [
+        { site: 'files', seq: 9, read: true, full: false, block: false, dest: 'files.example.org:443', result: 'No rule for this destination', note: '', tone: 'warning', request: false, count: 2, last: 1700000100 },
+        { site: 'api-b', seq: 8, read: false, full: false, block: true, dest: '<b>api.example.com</b>:443', result: 'Allowed', note: '', tone: 'ok', request: false, count: 1200, last: 1700000090 },
+        { site: 'api', seq: 7, read: false, full: true, block: false, dest: 'api.example.com:443', result: 'Method not allowed', note: 'Read-only access does not allow this request.', tone: 'warning', request: true, count: 1, last: 1700000080 },
+      ],
+    }
+    window.all = { missing: 'This version of Scuro does not record network activity.', machines: [] }
     window.recipe = {
       error: '', cancelled: false, ref: 'recipe-1', file: '', valid: true, problems: [], name: 'debian', image: 'debian', host_ssh: true,
       images: [{ name: 'debian', needs_vault: true, needs_scratch: true, needs_login: true, needs_sources: ['deb.debian.org', 'snapshot.debian.org'] }, { name: 'web' }], gpus: [],
@@ -92,6 +101,8 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       Overview: () => structuredClone(window.reply),
       About: () => ({ version: 'v0.1.0', revision: '0123456789ab' }),
       MachineDetails: () => window.details,
+      NetworkActivity: () => window.network,
+      AllNetworkActivity: () => window.all,
       CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
       CheckPeer: () => ({ ok: true, message: 'lab answered with the key that this host trusts.' }),
       OpenTerminal: () => ({ error: '', command: '' }),
@@ -106,7 +117,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
     }
     const Desktop = new Proxy({}, {
       get: (_, name) => async (...args) => {
-        if (name !== 'Overview' && name !== 'About') window.calls.push([name, ...args].join(' '))
+        if (!['Overview', 'About', 'AllNetworkActivity'].includes(name)) window.calls.push([name, ...args].join(' '))
         return window.answers[name](...args)
       },
     })

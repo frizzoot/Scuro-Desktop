@@ -64,12 +64,15 @@ type Session struct {
 	forwards map[string]forward // the forwards of the last read, by reference
 	images   []Image            // usable images of the last read
 	gpus     []GPU              // the cards of the last read
+	sites    map[string]site    // the destinations of the last network activity
+	reads    int                // the network activity that was asked for last
 	features []string           // what this Scuro can do, from the last read
 	projects map[string]Project // the projects of the last read, by reference
 	peers    map[string]string  // the names of the paired hosts, by reference
 	picked   string             // the policy path that the user picked last
 	recipe   *Recipe
 	plan     *Plan
+	cloning  *Clone
 	removing *Removal
 	deleting *Deletion
 	draft    *Draft
@@ -110,8 +113,8 @@ func (s *Session) reset() {
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
-	s.images, s.gpus, s.features, s.picked, s.received = nil, nil, nil, "", ""
-	s.recipe, s.plan, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil
+	s.images, s.gpus, s.features, s.sites, s.picked, s.received = nil, nil, nil, nil, "", ""
+	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
 // scope is one consistent view of the session for a request.

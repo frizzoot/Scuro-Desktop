@@ -42,12 +42,17 @@ func readExample(t *testing.T, name string) (example, result) {
 func exampleName(args []string) string {
 	name, last := args[0], args[len(args)-1]
 	switch name {
-	case "vault", "disk", "image", "forward", "peer", "project":
+	case "vault", "disk", "image", "forward", "peer", "project", "net":
 		name += "-" + args[1]
 	case "policy":
 		name += "-" + args[1]
 		if args[1] == "show" {
 			name += map[bool]string{true: "-vm", false: "-gpu"}[strings.HasPrefix(last, "@")]
+		}
+	case "control":
+		name += "-" + args[1]
+		if args[1] != "status" {
+			name += "-" + args[2]
 		}
 	case "upgrade":
 		name += "-check"
@@ -55,6 +60,9 @@ func exampleName(args []string) string {
 		if slices.Contains(args, "-start") && !slices.Contains(args, "-dry-run") {
 			name += "-start"
 		}
+	}
+	if slices.Contains(args, "-allow-read") {
+		name = "policy-allow-read"
 	}
 	if slices.Contains(args, "-dry-run") {
 		name += "-dry-run"
@@ -100,7 +108,7 @@ type request struct {
 
 // withValue lists the options that take a value. Those with true say which
 // machine or review the request is for, so the value counts too.
-var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
+var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
 
 // optional are the options that Desktop leaves out for some machines.
 var optional = map[string][]string{"start": {"-definition"}, "create": {"-from", "-image", "-hostname"}}
@@ -247,6 +255,9 @@ func TestReadScuro(t *testing.T) {
 	if t.Failed() {
 		return
 	}
+	if l := view.Inventory.Limits; l == nil || *l != (Limits{VCPULimit: 12, MemoryMiBLimit: 16384, VCPUsAllocated: 6, MemoryMiBAllocated: 6144}) {
+		t.Errorf("limits: %+v", l)
+	}
 	if view.Version != "v0.1.0-alpha.1" || len(view.Machines) != 4 || len(view.Doctor.Findings) != 3 || len(view.Projects.List[0].Members) != 3 || len(view.Inventory.Peers) != 2 {
 		t.Errorf("%+v", view)
 	}
@@ -254,6 +265,9 @@ func TestReadScuro(t *testing.T) {
 	allSet(t, view.Inventory)
 	allSet(t, view.Doctor)
 	allSet(t, view.Upgrades)
+	if c := view.Controls; c == nil || c.Blocked || c.Fixed || len(c.List) != 3 {
+		t.Errorf("%+v %s", c, view.ControlError)
+	}
 
 	web := machineRef(t, view, "web")
 	d := s.Details(web)
@@ -261,6 +275,16 @@ func TestReadScuro(t *testing.T) {
 		t.Fatal(d.Error)
 	}
 	allSet(t, d, "Details.Error")
+	a := s.NetworkActivity(web)
+	if a.Error != nil || a.Missing != "" || len(a.Rows) != 3 || len(a.Events) != 3 {
+		t.Fatalf("%+v", a)
+	}
+	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request", "NetworkActivityRow.Full", "NetworkActivityRow.Block")
+	h.instead["net-activity"] = "net-activity-old-service"
+	if a := s.NetworkActivity(web); a.Error != nil || a.Missing == "" {
+		t.Errorf("%+v", a)
+	}
+	delete(h.instead, "net-activity")
 	if port := s.CheckPort(web, 8080); !port.OK {
 		t.Error(port)
 	}
@@ -352,6 +376,18 @@ func TestChangeScuro(t *testing.T) {
 	is("pause", done, s.Change(web, Pause))
 	is("resume", done, s.Change(disk, Resume))
 	is("label", done, s.SetLabel(web, "Front end"))
+	for action := range controlActions {
+		is(action, done, s.Control(action))
+	}
+	h.instead["control-vms-resume"] = "control-vms-resume-partial"
+	is("resume all", partial, s.Control("resume"))
+	delete(h.instead, "control-vms-resume")
+
+	copied := s.PreviewClone(db, "Database copy")
+	if copied.Error != "" || copied.Name != "database-copy" || copied.Keys != 1 || !copied.RulesDiffer {
+		t.Errorf("%+v", copied)
+	}
+	is("clone", done, s.Clone(copied.Token))
 
 	r := s.PreviewRemove(db)
 	if r.Error != "" || r.Vault == 0 || r.Disk == 0 || len(r.Rules) == 0 {
@@ -364,6 +400,11 @@ func TestChangeScuro(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	is("apply", done, s.ApplyPolicy(c.Token))
+	c = s.ReviewRule(s.NetworkActivity(web).Rows[0].Site, "read")
+	if c.Error != "" || c.Rule != "files.example.org:443" || !c.LiveOnly || c.Unclear || len(c.Now) != 1 || len(c.Next) != 0 {
+		t.Errorf("%+v", c)
+	}
+	is("allow read", done, s.ApplyPolicy(c.Token))
 	if runtime.GOOS != "windows" { // the paths are those of a Linux host
 		files := s.PickSources([]string{write(t, filepath.Join(t.TempDir(), "notes.txt"), "notes")})
 		is("copy", done, s.Copy(CopyRequest{Ref: web, Pick: files.Ref, Path: "/tmp/"}))

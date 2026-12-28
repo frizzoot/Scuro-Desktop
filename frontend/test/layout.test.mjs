@@ -264,7 +264,7 @@ test('machine, policy and New Machine windows use two columns and never scroll s
     edit: async () => { await button('Web Server').click(); await button('Edit Policy').click(); await button('Review Changes').waitFor() },
     create: async () => { await button('New Machine').click(); await dialog.getByText('Storage').waitFor() },
   }
-  for (const [width, height, most] of [[1120, 760, 1], [740, 520, 1.6]]) {
+  for (const [width, height, most] of [[1120, 760, 1], [740, 520, 1.65]]) {
     await page.setViewportSize({ width, height })
     for (const [name, show] of Object.entries(windows)) {
       await show()

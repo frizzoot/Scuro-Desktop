@@ -51,7 +51,14 @@ func (d *Desktop) Overview() scuro.Overview                 { return d.session.O
 func (d *Desktop) Targets() scuro.Targets                   { return d.session.Targets() }
 func (d *Desktop) SelectTarget(name string) scuro.Selection { return d.session.Select(name) }
 func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.Details(ref) }
-func (d *Desktop) ReadRecipe(ref string) scuro.Recipe       { return d.session.ReadRecipe(ref) }
+func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
+	return d.session.NetworkActivity(ref)
+}
+func (d *Desktop) AllNetworkActivity() scuro.AllActivity { return d.session.AllNetworkActivity() }
+func (d *Desktop) ReviewRule(site, action string) scuro.Comparison {
+	return d.session.ReviewRule(site, action)
+}
+func (d *Desktop) ReadRecipe(ref string) scuro.Recipe { return d.session.ReadRecipe(ref) }
 func (d *Desktop) PreviewMachine(n scuro.NewMachine) scuro.Plan {
 	return d.session.PreviewNew(n)
 }
@@ -71,8 +78,9 @@ func (d *Desktop) AddForward(ref string, port, local int) scuro.Outcome {
 	return d.session.AddForward(ref, port, local)
 }
 
-func (d *Desktop) StartMachine(ref string) scuro.Outcome { return d.session.Change(ref, scuro.Start) }
-func (d *Desktop) StopMachine(ref string) scuro.Outcome  { return d.session.Change(ref, scuro.Stop) }
+func (d *Desktop) StartMachine(ref string) scuro.Outcome       { return d.session.Change(ref, scuro.Start) }
+func (d *Desktop) StopMachine(ref string) scuro.Outcome        { return d.session.Change(ref, scuro.Stop) }
+func (d *Desktop) ControlMachines(action string) scuro.Outcome { return d.session.Control(action) }
 func (d *Desktop) RestartMachine(ref string) scuro.Outcome {
 	return d.session.Change(ref, scuro.Restart)
 }
@@ -92,6 +100,11 @@ func (d *Desktop) ReviewEdit(token string, e scuro.PolicyEdits) scuro.Comparison
 func (d *Desktop) PreviewRemove(ref string) scuro.Removal   { return d.session.PreviewRemove(ref) }
 func (d *Desktop) RemoveMachine(token string) scuro.Outcome { return d.session.Remove(token) }
 func (d *Desktop) SetLabel(ref, label string) scuro.Outcome { return d.session.SetLabel(ref, label) }
+
+func (d *Desktop) PreviewClone(ref, label string) scuro.Clone {
+	return d.session.PreviewClone(ref, label)
+}
+func (d *Desktop) CloneMachine(token string) scuro.Outcome { return d.session.Clone(token) }
 
 func (d *Desktop) PreviewDelete(ref string) scuro.Deletion  { return d.session.PreviewDelete(ref) }
 func (d *Desktop) DeleteStorage(token string) scuro.Outcome { return d.session.Delete(token) }

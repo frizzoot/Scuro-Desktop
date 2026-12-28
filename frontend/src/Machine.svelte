@@ -6,14 +6,17 @@
   import RemoveReview from './RemoveReview.svelte'
   import EditPolicy from './EditPolicy.svelte'
   import EditLabel from './EditLabel.svelte'
+  import CloneMachine from './CloneMachine.svelte'
   import CopyFiles from './CopyFiles.svelte'
   import CheckLine from './CheckLine.svelte'
   import CopyText from './CopyText.svelte'
+  import NetworkActivity from './NetworkActivity.svelte'
+  import ReviewRule from './ReviewRule.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
   // Everything here belongs to one reference. Another boot gets a new component.
-  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, refresh, machines, peers, upgrades, suggestion, form, children }: {
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, seek, made, openCopied, children }: {
     m: Machine, op?: Operation, busy: boolean, connect: boolean,
     replaced: boolean, // outside Desktop, while this window was open
     transfer?: Operation, // the latest copy, which can be with another machine
@@ -21,12 +24,15 @@
     change: (m: Machine, action: Action) => void,
     remove: (m: Machine, token: string) => Promise<Outcome | undefined>,
     apply: (m: Machine, token: string) => Promise<Outcome | undefined>,
-    setLabel: (m: Machine, label: string) => Promise<Outcome | undefined>, refresh: () => void,
+    setLabel: (m: Machine, label: string) => Promise<Outcome | undefined>,
+    clone: (m: Machine, review: Clone) => Promise<Outcome | undefined>, refresh: () => void,
     machines: Machine[], // to find a label that is in use
     peers: Peer[],
     upgrades: Upgrade[], // the components of the host
     suggestion: string, // opens the policy for an edit with this advice
     form: string, // the action that a list asked for
+    seek?: Seek, // the row of the network activity that a list asked for
+    made: string, openCopied: () => void, // the hostname of the copy that the last clone saved
     children: Snippet, // the related items
   } = $props()
   const name = $derived(m.label || m.name)
@@ -39,7 +45,47 @@
   let advice = $state(untrack(() => suggestion))
   const wanted = untrack(() => form)
   let editing = $state(untrack(() => !!suggestion || wanted === 'edit'))
+  let ruling = $state.raw<{ row: NetworkActivityRow, action: SiteAction }>() // the site whose access is under review
+  const names = ['Details', 'Network Activity']
+  let chosen = $state(wanted === 'network' ? 1 : 0)
+  let filter = $state('')
+  let find = $state.raw(untrack(() => seek))
+  let network = $state.raw<Network>()
+  let mark = $state.raw<Mark>()
+  let facts = $state<HTMLElement>()
+  // Only a live machine has a record of the network.
+  const live = $derived(!!m.ref && (m.state === 'running' || m.state === 'paused') && (!details || !!details.error || details.live))
+  const tab = $derived(live ? chosen : 0)
+  // Each tab keeps its place. The window scrolls the details, and the list of
+  // the network scrolls by itself.
+  let places = [0, 0]
+  const scroller = (at: number) => (at ? facts?.querySelector('.list') : facts?.closest('dialog')) ?? undefined
+  const leave = () => { places[tab] = scroller(tab)?.scrollTop ?? 0 }
+  async function select(to: number) {
+    if (to !== tab) {
+      leave()
+      chosen = to
+      await settle()
+    }
+    facts?.querySelectorAll<HTMLElement>('[role=tab]')[to]?.focus({ preventScroll: true })
+  }
+  async function settle() {
+    await tick()
+    const now = scroller(tab)
+    if (now) now.scrollTop = places[tab]
+  }
+  // The arrow keys only move the focus. A tab opens when the user selects it.
+  function move(event: KeyboardEvent) {
+    const tabs = [...facts!.querySelectorAll<HTMLElement>('[role=tab]')]
+    const at = tabs.indexOf(event.target as HTMLElement)
+    const to = { ArrowRight: (at + 1) % 2, ArrowLeft: (at + 1) % 2, Home: 0, End: 1 }[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    tabs[to].focus()
+  }
   let labelling = $state(wanted === 'label')
+  let cloning = $state(wanted === 'clone')
+  let wideClone = $state(false) // the review is on screen
   let copying = $state(false) // the form is open
   let refused = $state(false)
   const noCopy = $derived(!details ? 'Reading the policy…' : details.error ? 'The policy is unavailable.' : details.copy ? ''
@@ -88,6 +134,14 @@
     if (!alive) return
     details = next ?? { error: { kind: 'retry', message: 'Desktop could not read the policy.' } } as Details
     if (details.error?.kind === 'gone') refresh()
+  }
+
+  // A failed read keeps what is on screen.
+  async function readAgain() {
+    const next = await desktop().MachineDetails(m.ref).catch(() => undefined)
+    if (!alive || !next || next.error) return false
+    details = next
+    return true
   }
 
   // The first start installs the system, which can take minutes. A machine that
@@ -166,10 +220,11 @@
     if (c === 'copy') return openCopy()
     if (c === 'save') return void save()
     if (c === 'remove') return void review()
-    if (c === 'edit' || c === 'label') {
+    if (c === 'edit' || c === 'label' || c === 'clone') {
       confirming = removal = undefined
       if (c === 'edit') editing = true
-      else labelling = true
+      else if (c === 'label') labelling = true
+      else cloning = true
       return
     }
     // A second click on the same button must not answer the question.
@@ -198,13 +253,42 @@
     editing = false
     if (applied) {
       advice = ''
+      // The list and the reviewed rule are older than this policy. The list is
+      // read again when it is open.
+      network = undefined
+      mark = undefined
       void load()
     }
-    void tick().then(() => buttons.edit?.focus({ preventScroll: true }))
+    void settle().then(() => buttons.edit?.focus({ preventScroll: true }))
+  }
+  function reviewRule(row: NetworkActivityRow, action: SiteAction) {
+    leave()
+    confirming = removal = undefined
+    ruling = { row, action }
+  }
+  // Read the place in the record before the user tries again. A lost reply gets
+  // no mark, because the rule can be missing.
+  async function closeRule(outcome?: Outcome, review?: Comparison) {
+    const { row, action } = ruling!
+    if (outcome) {
+      const [next, current] = await Promise.all([desktop().NetworkActivity(m.ref).catch(() => undefined), readAgain()])
+      if (!alive) return
+      network = next ?? { error: { kind: 'retry', message: 'Desktop could not read the network activity.' } } as Network
+      mark = (outcome.status === 'done' || outcome.status === 'partial') && review?.now?.length
+        ? { unsaved: outcome.status === 'partial', action, site: row.site, epoch: next?.epoch ?? '', seq: next?.seq ?? 0, dropped: next?.dropped ?? 0, read: network } : undefined
+      if (!current) void load() // says why
+    }
+    ruling = undefined
+    await settle()
+    find = { dest: row.dest, result: row.result, request: row.request, action }
   }
   function closeCopy() {
     copying = false
     void tick().then(() => buttons.copy?.focus({ preventScroll: true }))
+  }
+  function closeClone() {
+    cloning = false
+    void tick().then(() => buttons.clone?.focus({ preventScroll: true }))
   }
   function closeLabel() {
     labelling = false
@@ -212,7 +296,9 @@
   }
 
   onMount(() => {
-    if (m.ref) void load().then(() => { if (alive && wanted === 'copy') openCopy() })
+    if (m.ref) void load().then(() => { if (!alive) return
+      if (wanted === 'copy') openCopy()
+    })
     if (wanted === 'remove') void review()
     if (connect && m.actions.includes('terminal')) void check(true)
     return () => { alive = false }
@@ -224,15 +310,20 @@
   {#if replaced}<div class="notice warning" role="alert">This machine restarted or was replaced outside Desktop. These are its current details.</div>{/if}
   {#if transfer?.name === m.name}<Notice op={transfer} cancel={endCopy} />{/if}
   {#if result}<Notice op={result} />{/if}
+  {#if result && made}<button class="text-button made" onclick={openCopied}>Open {made}</button>{/if}
 {/snippet}
 {#if editing}
   <div data-form><EditPolicy {m} {peers} {busy} {apply} suggestion={advice} close={closeEdit} news={progress} /></div>
+{:else if ruling}
+  <div data-form="short"><ReviewRule {m} row={ruling.row} action={ruling.action} {busy} {apply} close={closeRule} news={progress} /></div>
 {:else if labelling}
   <div data-form="short"><EditLabel {m} {busy} {machines} {setLabel} close={closeLabel} news={progress} /></div>
+{:else if cloning}
+  <div data-form={wideClone ? '' : 'short'}><CloneMachine {m} {busy} {machines} {clone} bind:wide={wideClone} close={closeClone} news={progress} /></div>
 {:else if copying}
   <div data-form><CopyFiles {m} way={details?.copy ?? ''} {transfer} {copy} close={closeCopy} news={progress} /></div>
 {:else}
-<div class={['whole-window', { controlled: groups.length }]}>
+<div class={['whole-window', { controlled: groups.length, bounded: tab === 1 }]}>
 {#if groups.length}
   <div class="side commands" role="group" aria-label="Actions" aria-busy={reviewing}>
     {#each groups as group, i}
@@ -246,7 +337,15 @@
     {/each}
   </div>
 {/if}
-<div class="facts">
+<div class="facts" bind:this={facts}>
+{#if live}
+  <div class="tabs" role="tablist" aria-label={name} tabindex="-1" onkeydown={move}>
+    {#each names as text, i (text)}
+      <button role="tab" id={'tab-' + i} aria-controls={'view-' + i} aria-selected={tab === i} tabindex={tab === i ? 0 : -1} onclick={() => select(i)}>{text}</button>
+    {/each}
+  </div>
+{/if}
+<div class="view" id="view-0" role={live ? 'tabpanel' : undefined} aria-labelledby={live ? 'tab-0' : undefined} hidden={tab !== 0}>
 {#if checkable}
   <div class="probes" style:--across={checkable < 4 ? checkable : checkable === 4 ? 2 : 3}>
     {#if m.actions.includes('terminal')}
@@ -329,6 +428,7 @@
   <div class="empty"><strong>Policy unavailable</strong><p>{details.error.message}</p>
     <button class="text-button" onclick={load}>Retry Details</button></div>
 {:else}
+  {#if live}<button class="text-button" onclick={() => select(1)}>Inspect Network Activity <Icon name="Arrow" size={14}/></button>{/if}
   <p class="empty">{details.live ? 'Rules of the running machine. A rule does not confirm that a service responds.' : 'Rules saved for the next start.'}</p>
   <Rules rules={{ egress: details.egress, full_internet: details.full_internet, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
   {#if details.budget?.length}
@@ -358,19 +458,19 @@
       </div>
     </details>
   {/if}
-  {#if details.denied?.length}
-    <details>
-      <summary>Recent Refusals ({details.denied.length})</summary>
-      <dl>
-        {#each details.denied as d}
-          <dt>{new Date(d.at * 1000).toLocaleTimeString()}</dt><dd>{d.dest}<small>{[d.kind, d.reason].filter(Boolean).join(' · ')}</small></dd>
-        {/each}
-      </dl>
-    </details>
-  {/if}
 {/if}
 </div>
 </div>
+</div>
+{#if live}
+<div class="view" id="view-1" role="tabpanel" aria-labelledby="tab-1" hidden={tab !== 1}>
+  {#if !details}<p class="empty" role="status" aria-busy="true">Reading the machine…</p>
+  {:else if details.error}
+    <div class="empty"><strong>Network activity unavailable</strong><p>{details.error.message}</p>
+      <button class="text-button" onclick={load}>Retry Details</button></div>
+  {:else}<NetworkActivity ref={m.ref} denied={details.denied} busy={busy || !!confirming || !!removal} {mark} visible={tab === 1} bind:read={network} bind:filter bind:seek={find} again={readAgain} review={reviewRule} />{/if}
+</div>
+{/if}
 <div class="news">
   {@render progress()}
   {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}

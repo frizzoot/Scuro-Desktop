@@ -6,15 +6,15 @@ export type Command = 'open' | Exclude<Machine['actions'][number], 'boot'>
 export const commands: Record<Command, string> = {
   open: 'Open Details', terminal: 'Open Terminal', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Resume',
-  edit: 'Edit Policy', save: 'Save Policy', label: 'Edit Label', remove: 'Remove Machine',
+  edit: 'Edit Policy', save: 'Save Policy', label: 'Edit Label', clone: 'Clone Machine', remove: 'Remove Machine',
 }
 // The icon of each, in the details of a machine and in the menu of its row.
 export const icons = {
   open: 'Machines', terminal: 'Terminal', console: 'Console', copy: 'Transfer', logs: 'Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Start',
-  edit: 'Edit', save: 'Save', label: 'Label', remove: 'Remove',
+  edit: 'Edit', save: 'Save', label: 'Label', clone: 'Clone', remove: 'Remove',
 } as const satisfies Record<Command, string>
-const groups: Command[][] = [['open', 'terminal', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause'], ['edit', 'save', 'label'], ['remove']]
+const groups: Command[][] = [['open', 'terminal', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause'], ['edit', 'save', 'label', 'clone'], ['remove']]
 export const menuOf = (m: Machine) => groups
   .map(group => group.filter(c => c === 'open' || (m.actions as string[]).includes(c)))
   .filter(group => group.length)
@@ -26,7 +26,7 @@ export function slots(m: Machine): Command[][] {
   return [
     ['terminal', ...has('console') ? ['console' as const] : [], 'copy', 'logs'],
     [has('stop') ? 'stop' : 'start', 'restart', has('resume') ? 'resume' : 'pause'],
-    ['edit', 'save', 'label'], ['remove'],
+    ['edit', 'save', 'label', ...has('clone') ? ['clone' as const] : []], ['remove'],
   ]
 }
 // These wait while another change runs. The others change nothing by themselves.
@@ -57,6 +57,7 @@ export interface Entry {
 const places: { label: string, page: Page, section: string }[] = [
   ...pages.map(page => ({ label: page, page, section: '' })),
   ...resources.map(r => ({ label: r.label, page: r.page, section: r.name })),
+  { label: 'Network Activity', page: 'Network', section: 'Network Activity' },
   { label: 'Machine Rules', page: 'Access', section: 'Machine Rules' },
   { label: 'Host Checks', page: 'Host', section: 'Host Checks' },
   { label: 'Upgrades', page: 'Host', section: 'Upgrades' },

@@ -18,14 +18,8 @@ func (s *Session) SetLabel(ref, label string) Outcome {
 		return refuse(&Problem{kindRetry, "This action is not available for " + id.label + "."})
 	}
 	label = strings.TrimSpace(label)
-	switch {
-	case label == "":
-		return refuse(&Problem{kindRetry, "Enter a label."})
-	case label != line(label):
-		return refuse(&Problem{kindRetry, "Use a label without control or formatting characters."})
-	case c.target.Distribution != "" && strings.ContainsAny(label, `"\`):
-		// WSL can change these characters on their way to Scuro.
-		return refuse(&Problem{kindRetry, "Use a label without quotation marks or backslashes."})
+	if text := c.badLabel(label); text != "" {
+		return refuse(&Problem{kindRetry, text})
 	}
 	if busy := c.begin(id.label); busy != nil {
 		return refuse(busy)
@@ -40,6 +34,20 @@ func (s *Session) SetLabel(ref, label string) Outcome {
 	}
 	// Everything after -- is an operand, so a label can start with a hyphen.
 	return c.labelled(id, label, c.write("rename", "-json", "-definition", id.definition, "--", "@"+id.name, label))
+}
+
+// badLabel says why a label cannot be sent, or "".
+func (c scope) badLabel(label string) string {
+	switch {
+	case label == "":
+		return "Enter a label."
+	case label != line(label):
+		return "Use a label without control or formatting characters."
+	case c.target.Distribution != "" && strings.ContainsAny(label, `"\`):
+		// WSL can change these characters on their way to Scuro.
+		return "Use a label without quotation marks or backslashes."
+	}
+	return ""
 }
 
 // labelled interprets the reply. Without a clear one, it reads the label.

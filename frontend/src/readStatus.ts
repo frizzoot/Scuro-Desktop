@@ -49,5 +49,7 @@ export function classify(data: Overview | undefined, failure: string): ReadStatu
   }
   if (!data.doctor) add(data.hostError, 'Host Checks', 'Host')
   if (!data.upgrades) add(data.upgradeError, 'Upgrades', 'Host', 'Upgrades')
+  if (data.controlError) add(data.controlError, 'Block and Pause', 'Home')
+  if (data.controls?.problem) add(data.controls.problem, 'Block and Pause', 'Home')
   return { state: gaps.length ? 'partial' : 'complete', cause: '', gaps }
 }

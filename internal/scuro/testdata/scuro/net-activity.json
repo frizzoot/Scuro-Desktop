@@ -1,0 +1,62 @@
+{
+  "command": [
+    "scuro",
+    "net",
+    "activity",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "dropped": 1,
+    "entries": [
+      {
+        "host": "files.example.org",
+        "port": 443,
+        "kind": "refused",
+        "code": "no_rule",
+        "count": 2,
+        "first_seen": "2026-01-01T00:01:00Z",
+        "last_seen": "2026-01-01T00:01:01Z",
+        "last_seq": 42,
+        "can_allow_read": true
+      },
+      {
+        "host": "api.example.com",
+        "port": 443,
+        "kind": "opened",
+        "code": "opened",
+        "count": 30,
+        "first_seen": "2026-01-01T00:00:10Z",
+        "last_seen": "2026-01-01T00:00:50Z",
+        "last_seq": 40,
+        "can_allow_read": false
+      },
+      {
+        "host": "",
+        "port": 443,
+        "kind": "refused",
+        "code": "name_not_allowed",
+        "count": 1,
+        "first_seen": "2026-01-01T00:00:05Z",
+        "last_seen": "2026-01-01T00:00:05Z",
+        "last_seq": 3,
+        "can_allow_read": false
+      }
+    ],
+    "epoch": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "name": "web",
+    "seq": 42,
+    "since": "2026-01-01T00:00:00Z",
+    "supported": true,
+    "vm_events": {
+      "too_many_streams": 3,
+      "rate_limited": 2,
+      "malformed": 1
+    }
+  }
+}

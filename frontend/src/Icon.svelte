@@ -48,6 +48,7 @@
     Edit: 'M4 20l1-5L16 4l4 4L9 19z M13 7l4 4',
     Save: 'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
     Label: 'M3 3h9l9 9-9 9-9-9z M7.5 7v1',
+    Clone: 'M8 8h12v12H8z M16 8V4H4v12h4',
     Remove: 'M4 6h16 M9 6V3h6v3 M6 6v15h12V6 M10 10v7 M14 10v7',
   }
 </script>

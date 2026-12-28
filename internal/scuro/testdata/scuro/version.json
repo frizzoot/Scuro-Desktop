@@ -16,8 +16,14 @@
     "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
     "capabilities": [
       "attest.json",
+      "clone.review",
+      "control.json",
+      "host.limits",
       "internet.full",
-      "logs.follow"
+      "logs.follow",
+      "net.activity",
+      "policy.allow.read",
+      "vault.backup.json"
     ]
   }
 }

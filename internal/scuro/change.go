@@ -185,7 +185,7 @@ func (c scope) preview(label, name string, from origin) Plan {
 	}
 	// The label passed through WSL. It must arrive as it was typed.
 	if reply.Label != label {
-		return Plan{Error: "Scuro read a different label from the one you entered. Use a label without quotation marks or backslashes."}
+		return Plan{Error: otherLabel}
 	}
 	p := Plan{Label: label, Name: reply.Name, Image: line(reply.Image), Project: from.project.Name, Kernel: reply.Plan.Kernel, Rules: rules, from: from}
 	if reply.Plan.Vault > 0 {
@@ -198,6 +198,8 @@ func (c scope) preview(label, name string, from origin) Plan {
 	p.Warnings = append(p.Warnings, unmet(c.image(p.Image), reply.Policy)...)
 	return p
 }
+
+const otherLabel = "Scuro read a different label from the one you entered. Use a label without quotation marks or backslashes."
 
 // warnings are the remarks of a command that otherwise worked.
 func warnings(stderr string) []string {
@@ -255,7 +257,7 @@ func (s *Session) Create(token string, start bool) Outcome {
 	if start {
 		flags = append(flags, "-start")
 	}
-	return c.created(p, start, c.writeThen(remove, createArgs(p.Label, p.Name, flags...)...))
+	return c.created("create", p, start, c.writeThen(remove, createArgs(p.Label, p.Name, flags...)...))
 }
 
 type changeReply struct {
@@ -273,8 +275,8 @@ type changeReply struct {
 }
 
 // created interprets the reply. Without a clear one, it looks for the VM.
-// The hostname was free just before the request.
-func (c scope) created(p Plan, start bool, r result) Outcome {
+// The hostname was free just before the request. action is create or clone.
+func (c scope) created(action string, p Plan, start bool, r result) Outcome {
 	if r.unstarted {
 		return Outcome{Status: rejected, Message: r.problem}
 	}
@@ -283,7 +285,7 @@ func (c scope) created(p Plan, start bool, r result) Outcome {
 		project = " It is in the project " + string(p.Project) + "."
 	}
 	var reply changeReply
-	matches := r.problem == "" && json.Unmarshal(r.stdout, &reply) == nil && reply.Schema == 1 && reply.Action == "create" && reply.Name == p.Name
+	matches := r.problem == "" && json.Unmarshal(r.stdout, &reply) == nil && reply.Schema == 1 && reply.Action == action && reply.Name == p.Name
 	if matches && r.exit == 0 && reply.Outcome == "" {
 		if !start {
 			return Outcome{Status: done, Message: label + " was saved. It is stopped." + project, Name: p.Name}
@@ -302,7 +304,10 @@ func (c scope) created(p Plan, start bool, r result) Outcome {
 	if saved && reply.FailedStep == "join" {
 		return Outcome{Status: partial, Message: label + " was saved and is stopped, but it did not join the project " + string(p.Project) + "." + reason, Name: p.Name}
 	}
-	now, _, unread := c.find(p.Name)
+	now, machine, unread := c.find(p.Name)
+	refused := r.problem == "" && r.exit == 1 && len(r.stdout) == 0
+	// Another machine can have taken the hostname after the review.
+	other := now != nil && (now.label != label || string(machine.Image) != string(p.Image))
 	switch {
 	case lost && (unread != "" || now != nil && now.state == "stopped"):
 		return Outcome{Status: unknown, Message: label + " was saved. Its start is not confirmed." + reason, Name: p.Name}
@@ -311,10 +316,13 @@ func (c scope) created(p Plan, start bool, r result) Outcome {
 			return Outcome{Status: partial, Message: label + " was saved, but it did not start." + reason, Name: p.Name}
 		}
 		return Outcome{Status: unknown, Message: "The result is not confirmed. Refresh and look for " + label + " before you create it again." + reason}
-	case now == nil && r.problem == "" && r.exit == 1 && len(r.stdout) == 0:
+	case refused && (now == nil || other):
 		return Outcome{Status: rejected, Message: "Nothing was created." + reason}
 	case now == nil:
 		return Outcome{Status: unknown, Message: label + " is not listed yet. Refresh before you create it again." + reason}
+	case action == "clone":
+		// The hostname alone does not show which request saved this machine.
+		return Outcome{Status: unknown, Message: "A machine with the hostname " + p.Name + " is listed, but Scuro did not confirm that it is this copy. Check that machine before you start it or clone again." + reason, Name: p.Name}
 	case now.state == "stopped" && start:
 		if saved || r.problem == "" {
 			return Outcome{Status: partial, Message: label + " was saved, but it did not start." + reason, Name: p.Name}

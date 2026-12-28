@@ -2,7 +2,8 @@ import type { Outcome, Page } from './desktop'
 
 export type ActivityAction =
   | 'create-start' | 'save-stopped' | 'start' | 'stop' | 'restart' | 'pause' | 'resume'
-  | 'apply-policy' | 'edit-label' | 'remove-machine' | 'delete-vault' | 'delete-disk' | 'delete-image'
+  | 'block' | 'restore' | 'pause-all' | 'resume-all'
+  | 'apply-policy' | 'edit-label' | 'clone' | 'remove-machine' | 'delete-vault' | 'delete-disk' | 'delete-image'
   | 'create-project' | 'rename-project' | 'delete-project' | 'join-project' | 'leave-project'
   | 'connect-project' | 'disconnect-project' | 'accept-project' | 'add-forward' | 'stop-forward' | 'copy-to' | 'copy-from'
 
@@ -31,8 +32,14 @@ export const titles: Record<ActivityAction, string> = {
   restart: 'Restart',
   pause: 'Pause',
   resume: 'Resume',
+  // These are for all machines, so they have no subject.
+  block: 'Block Networking',
+  restore: 'Restore Networking',
+  'pause-all': 'Pause All Machines',
+  'resume-all': 'Resume All Machines',
   'apply-policy': 'Apply Policy',
   'edit-label': 'Edit Label',
+  clone: 'Clone Machine',
   'remove-machine': 'Remove Machine',
   'delete-vault': 'Delete Vault',
   'delete-disk': 'Delete Disk',
@@ -108,6 +115,7 @@ export function guidance({ action, status }: Pick<ActivityEntry, 'action' | 'sta
 export interface Destination { page: Page, section: string, label: string, anchor?: string }
 
 export function destination(action: ActivityAction): Destination {
+  if (['block', 'restore', 'pause-all', 'resume-all'].includes(action)) return { page: 'Home', section: '', label: 'View Block and Pause', anchor: 'controls-title' }
   if (action === 'delete-vault') return { page: 'Assets', section: 'Vaults', label: 'View Vaults' }
   if (action === 'delete-disk') return { page: 'Assets', section: 'Disks', label: 'View Disks' }
   if (action === 'delete-image') return { page: 'Assets', section: 'Images', label: 'View Images' }

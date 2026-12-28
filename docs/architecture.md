@@ -9,7 +9,7 @@ direct connections to its daemon or changes to its storage.
 1. The Svelte interface calls `window.go.main.Desktop.Overview()`. Calls that
    arrive during a read share its result.
 2. The Go adapter verifies the host, then checks the installed CLI. It reads the
-   inventory, the paired hosts, the projects, the host checks and the upgrades at the same time. Each command has its own
+   inventory, the paired hosts, the projects, the host checks, the upgrades and the controls at the same time. Each command has its own
    deadline. An error in one of them does not hide the others.
 3. The adapter returns the fields the interface needs. The frontend replaces
    its snapshot. It searches and filters the snapshot locally. The time in
@@ -28,6 +28,7 @@ direct connections to its daemon or changes to its storage.
 | `scuro doctor -json` | Schema 1 with findings. Exit 0 accompanies `ok: true` and exit 1 accompanies `ok: false`. | Show failed checks with their hints. Treat inconsistent status or malformed JSON as unavailable. |
 | `scuro project ls -json` | Schema 1 with `projects` and `issues`. Exit 0 accompanies no issues and exit 1 accompanies at least one. | Show the projects as unavailable. With issues, show the list as incomplete. |
 | `scuro upgrade -check -json -offline` | Schema 1 with `items` and a matching `outdated` count. Exit 0 accompanies `up_to_date: true` and exit 3 accompanies `up_to_date: false`. | Show the upgrades as unavailable. Exit 2 is a Scuro without this command, so ask for an update. |
+| `scuro control status -json`, only with the feature `control.json` | Exit 0, schema 1 and the scope of this account. | Show no controls and name the gap in the read details. |
 | `scuro peer ls -json` | Exit 0, schema 1 and an array named `peers`, each with a valid name and a full fingerprint. | Show the paired hosts as unavailable. |
 
 The report supplies the machines and related resources in one read. Each
@@ -129,6 +130,9 @@ question opens. These rules keep the controls where they are.
   and reason. It stays at the bottom, above the details that scroll.
 - `slots` in `finder.ts` gives each action of a machine one place. An action that
   is not possible is disabled, not left out.
+- A live machine has the tabs **Details** and **Network Activity**. The window scrolls the
+  details. The network has the height of the window, and only its list scrolls. `.news` is
+  below both. Each tab keeps its place, also behind a review.
 - An answer of a check has a line of its own. Columns and buttons with a value
   that changes have a minimum width.
 
@@ -269,6 +273,9 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckPeer` | `scuro peer ping NAME` | Exit 0. Scuro connected to the paired host and its key is the trusted one. Nothing changes. |
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
+| `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
+| `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
+| `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read`. For full access and for **Block**, `scuro policy show -json @NAME` and then the dry run of an edited policy, as in `ReviewEdit` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
@@ -281,9 +288,11 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenApply` | `scuro policy apply @NAME FILE` in a terminal | The terminal opened. A new comparison shows the result. |
 | `EditPolicy` | `scuro policy show -json @NAME` | The reply names the same machine and says if it runs. Nothing changes. |
 | `ReviewEdit` | `scuro policy show -json @NAME`, `scuro policy check -json FILE`, then `scuro policy apply -dry-run -json @NAME FILE` | The policy is still the one that was opened. Nothing changes. |
-| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE` | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
+| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE`. After `ReviewRule`, both have `-instance ID -allow-read HOST:PORT` in place of the file | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
 | `SavePolicy` | `scuro ps -a -json`, then `scuro policy save -json @NAME FILE` | Exit 0 and the reply names the same machine and file. The user chooses the file in the system dialog, and it must not exist. |
 | `SetLabel` | `scuro rename -json -definition ID -- @NAME LABEL` | Exit 0 for that hostname with the same label. Another label in the reply is a partial result. |
+| `PreviewClone` | `scuro clone -dry-run -json -definition ID -- @NAME LABEL`, only with the feature `clone.review` | Exit 0 and the reply names the same definition and label, with a `base`. Nothing changes. |
+| `CloneMachine` | `scuro clone -json -definition ID -base BASE -hostname HOSTNAME -- @NAME LABEL` | Exit 0 for that hostname. A machine with that hostname in the list is no proof, because another request can have made it. The result is then unknown. |
 | `CreateProject` | `scuro project create -json NAME` | Exit 0 and the reply names the project. |
 | `RenameProject` | `scuro project rename -json FILE NAME` | Exit 0 and the reply has the new name. |
 | `PreviewProject` | `scuro project ACTION -json -dry-run FILE [@NAME...] [PORT]` | Exit 0 and the reply names the same action, file and member, with a `base`. Nothing changes. |
@@ -297,6 +306,33 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 `MachineDetails` reads `scuro info -json @NAME` and then the machine list, to
 confirm that the reply belongs to the same boot. `Targets` and `SelectTarget`
 list and select WSL distributions.
+
+A guest chooses the names in its network activity. They stay in the open window:
+never put them in a message, the history, a setting or a log. The page reads
+them when the user first opens the tab, selects **Refresh** or comes back to the
+window while the list is open. There is no timer. A result that Desktop does not
+know shows as its kind, without a note.
+
+`AllNetworkActivity` reads the same record for each running machine of the
+account, at most four at a time. The page calls it after a read of the host,
+only on Home and Network, and nothing waits for it. `App.svelte` alone owns this read, and it
+keeps only the answer to the latest read of the host. Until that is there, the old rows are
+marked and open nothing. A row carries the reference of its machine, which is checked again
+when it is selected. It has no references for `ReviewRule`, so a rule always starts from the
+list of one machine. Find knows the screen and never a site.
+
+The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
+sites of the latest list, with the actions that each row offers. Only Scuro decides if
+read-only access is possible. For full access and for **Block**, Desktop compares the row
+with the policy in force, in the same way as the router of Scuro, and Scuro checks the
+edited policy. No access changes with one click: each action opens a review, and the
+review of full access warns that programs can send any data. A rule that is closed for
+one site and allows others is named in the review.
+When a rule is in force, the page reads the list once and keeps `epoch` and `seq`. A
+row for this site with the kind `opened` and a higher `last_seq` in the same epoch is a
+new connection. Another epoch, or a list that lost rows without such a row, is an unknown
+result. A later policy edit ends this check, and an open list is read again.
+A connection is not proof that a program got what it needs.
 
 `attest`, `logs`, `console` and `forward` take a hostname and no ID of a boot.
 The desktop reads the machine list again and refuses the action, or drops the
