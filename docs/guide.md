@@ -210,7 +210,8 @@ select **Review**. The review shows the hostname, the resources and the access o
 how many public SSH keys it accepts too. The copy gets the saved policy, also when
 the machine runs with other rules, and new, empty storage. Memory, vault and disk are not
 copied. **Save Stopped Copy** saves it. It joins no project and does not start. If the
-machine or its policy changed since the review, nothing is saved.
+machine or its policy changed since the review, or another machine took the hostname, nothing
+is saved. If Desktop asks you to check a machine with that hostname, look at it before you start it.
 
 To remove a stopped machine, open its details and select **Remove Machine**.
 The review shows the projects that it leaves and the vault, disk and rules

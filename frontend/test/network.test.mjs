@@ -93,9 +93,10 @@ test('a refused site gets a reviewed rule, and the record shows a new connection
     await box.locator('.since').getByText(text).waitFor()
   }
   await says(() => { window.network = { ...window.network } }, 'No new connection since the review')
-  await says(() => { window.network = { ...window.network, dropped: 1 } }, 'Result unknown')
   // Another site does not count, and neither does another result.
   await says(() => { window.network = { ...window.network, seq: 11, rows: [{ ...window.network.rows[1], seq: 11 }, { ...window.network.rows[0], result: 'Name not found', tone: 'error', seq: 10 }] } }, 'The machine tried again')
+  // The row of a connection can be among the removed ones, also when a later failure is there.
+  await says(() => { window.network = { ...window.network, dropped: 1 } }, 'Result unknown')
   await says(() => { window.network = { ...window.network, seq: 12, rows: [{ ...window.network.rows[1], site: 'files', result: 'Opened', tone: 'ok', seq: 12 }] } }, 'New connection observed')
   await says(() => { window.network = { ...window.network, epoch: 'f' } }, 'Result unknown')
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify({ ...localStorage })), /example/)
@@ -124,5 +125,53 @@ test('a rule without a confirmed result has no evidence, and full access is an e
   await dialog.getByText('Full access to api.example.com:443 in place of read-only access').waitFor()
   await button('Review Changes').waitFor()
   assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewEdit')).length), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a later policy edit ends the evidence for a rule', async t => {
+  const { page, errors, dialog, box, reads } = await open(t)
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  await page.evaluate(() => {
+    const change = { error: '', problems: null, token: 'r-1', live: true, now: [{ kind: 'added', text: 'egress' }], next: [], unclear: false, only_removes: false, rule: 'files.example.org:443', live_only: false }
+    window.answers.ReviewRule = () => change
+    window.answers.ReviewEdit = () => ({ ...change, token: 'e-1', rule: '', only_removes: true, now: [{ kind: 'removed', text: 'egress' }] })
+    window.answers.ApplyPolicy = () => window.outcome
+    window.answers.EditPolicy = () => ({ ...window.recipe, token: 'd', label: 'Development', name: 'dev', read_only: '', live: true, saved_differs: false })
+    window.outcome = { status: 'done', message: 'The new network rules are in force and saved.', name: 'dev', comparison: null }
+  })
+  const grant = async () => {
+    await button('Review Rule for files.example.org:443').click()
+    await button('Apply Now').click()
+    await box.getByText('Rule in force').waitFor()
+  }
+  const edit = async () => {
+    await button('Edit Policy').click()
+    await dialog.getByRole('button', { name: /^Remove deb/ }).click()
+    await button('Review Changes').click()
+    await button('Apply Now').click()
+  }
+  await box.locator('summary').click()
+  await grant()
+
+  // A cancelled or refused edit changes nothing.
+  await page.evaluate(() => { window.outcome = { ...window.outcome, status: 'rejected', message: 'Nothing was applied.' } })
+  await edit()
+  await dialog.getByText('Nothing was applied.').first().waitFor()
+  await button('Cancel').click()
+  await box.getByText('Rule in force').waitFor()
+
+  for (const status of ['done', 'unknown']) {
+    const before = await reads()
+    await page.evaluate(status => { window.outcome = { ...window.outcome, status, message: 'The edit is ' + status + '.' } }, status)
+    await edit()
+    await dialog.getByText('The edit is ' + status + '.').first().waitFor()
+    await box.getByText('No rule for this destination').waitFor()
+    assert.equal(await box.locator('.since').count(), 0)
+    assert.equal(await reads(), before + 1) // still open, so the list is new
+    if (status === 'done') {
+      await page.evaluate(() => { window.outcome = { ...window.outcome, message: 'Again.' } })
+      await grant()
+    }
+  }
   assert.deepEqual(errors, [])
 })

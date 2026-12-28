@@ -89,3 +89,36 @@ test('an older Scuro has no controls, and a result that is not confirmed is not 
   assert.deepEqual(await calls(), ['ControlMachines block'])
   assert.deepEqual(errors, [])
 })
+
+test('the controls stay when other lists fail', async t => {
+  const { page, errors, box, button, dialog, show } = await open(t, { ...free, network: true, blocked: true })
+  const lost = all => page.evaluate(all => {
+    Object.assign(window.reply, { machines: null, inventory: null, machineError: 'The machines did not answer.', inventoryError: 'The machines did not answer.' })
+    if (all) Object.assign(window.reply, { doctor: null, hostError: 'The machines did not answer.' })
+  }, all)
+  for (const all of [false, true]) {
+    await lost(all)
+    await show({ ...free, network: true, blocked: true })
+    await page.getByText(all ? 'Scuro unavailable' : 'Machine list unavailable').waitFor()
+    await box.getByText('You blocked it.').waitFor()
+    await button('Restore Networking').click()
+    await dialog.getByRole('button', { name: 'Restore Networking' }).waitFor()
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await page.locator('dialog').waitFor({ state: 'detached' })
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('machines that Scuro could not list are not counted as none', async t => {
+  const { page, errors, box, button, dialog, show } = await open(t, { ...free, list: [], problem: 'Cannot inspect live VMs: timeout' })
+  await box.getByText('Cannot inspect live VMs').waitFor()
+  await button('Pause All').click()
+  await dialog.getByText('Scuro could not list them now.').waitFor()
+  assert.equal(await dialog.getByText('0 machines').count(), 0)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.locator('footer').getByText('Partial Read').waitFor()
+  await show({ ...free, list: [] })
+  await box.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})

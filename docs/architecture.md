@@ -289,7 +289,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `SavePolicy` | `scuro ps -a -json`, then `scuro policy save -json @NAME FILE` | Exit 0 and the reply names the same machine and file. The user chooses the file in the system dialog, and it must not exist. |
 | `SetLabel` | `scuro rename -json -definition ID -- @NAME LABEL` | Exit 0 for that hostname with the same label. Another label in the reply is a partial result. |
 | `PreviewClone` | `scuro clone -dry-run -json -definition ID -- @NAME LABEL`, only with the feature `clone.review` | Exit 0 and the reply names the same definition and label, with a `base`. Nothing changes. |
-| `CloneMachine` | `scuro clone -json -definition ID -base BASE -hostname HOSTNAME -- @NAME LABEL` | Exit 0 for that hostname. Without a clear reply, the machine list shows if the copy exists. |
+| `CloneMachine` | `scuro clone -json -definition ID -base BASE -hostname HOSTNAME -- @NAME LABEL` | Exit 0 for that hostname. A machine with that hostname in the list is no proof, because another request can have made it. The result is then unknown. |
 | `CreateProject` | `scuro project create -json NAME` | Exit 0 and the reply names the project. |
 | `RenameProject` | `scuro project rename -json FILE NAME` | Exit 0 and the reply has the new name. |
 | `PreviewProject` | `scuro project ACTION -json -dry-run FILE [@NAME...] [PORT]` | Exit 0 and the reply names the same action, file and member, with a `base`. Nothing changes. |
@@ -314,7 +314,8 @@ sites of the latest list, and only those that Scuro offers. Do not decide in Des
 if a rule is possible. Full access is never one click: the row opens **Edit Policy**.
 When a rule is in force, the page reads the list once and keeps `epoch` and `seq`. A
 row for this site with the kind `opened` and a higher `last_seq` in the same epoch is a
-new connection. Another epoch, or a list that lost rows, is an unknown result.
+new connection. Another epoch, or a list that lost rows without such a row, is an unknown
+result. A later policy edit ends this check, and an open list is read again.
 A connection is not proof that a program got what it needs.
 
 `attest`, `logs`, `console` and `forward` take a hostname and no ID of a boot.

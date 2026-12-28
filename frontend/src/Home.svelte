@@ -31,9 +31,19 @@
     const size = (mib?: number) => mib === 0 ? '0 MiB' : memory(mib)
     return limits?.memory_mib_limit ? `${size(limits.memory_mib_allocated)} of ${size(limits.memory_mib_limit)}` : size(total('memory_mib'))
   })
+  // Nothing to show for a host without machines and holds, if Scuro could look.
+  const held = $derived.by(() => {
+    const c = data.controls
+    return c && (c.list?.length || c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines) ? c : undefined
+  })
   const routes = $derived(data.inventory?.routes)
   const connections = $derived(byAttention(routes ?? []).slice(0, 3))
 </script>
+
+<!-- Scuro reads the controls by themselves, so they stay when the machine list fails. -->
+{#snippet holds()}
+  {#if held}<Controls controls={held} {busy} ask={control} />{/if}
+{/snippet}
 
 <div class="title">
   <h1>Overview</h1>
@@ -54,10 +64,11 @@
       {#if data.selectable && chooseHost}<button onclick={chooseHost}>Change Host</button>{/if}
     </div>
   </div>
+  {#if held}<section class="panel">{@render holds()}</section>{/if}
 {:else}
   <div class="stack overview">
     {#if data.machineError}
-      <section class="panel empty"><strong>Machine list unavailable</strong><p>{data.machineError}</p></section>
+      <section class="panel"><div class="empty"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div>{@render holds()}</section>
     {:else}
       <section class="panel fleet">
         <div class="panel-heading">
@@ -86,7 +97,7 @@
             {/if}
           </div>
         {/if}
-        {#if data.controls && (data.controls.list?.length || data.controls.blocked || data.controls.machines || data.controls.host_machines)}<Controls controls={data.controls} {busy} ask={control} />{/if}
+        {@render holds()}
       </section>
     {/if}
     <Projects {data} open={openProject} create={newProject} />

@@ -9,7 +9,7 @@
   } = $props()
   const questions: Record<ControlAction, { title: string, label: string, text: string[] }> = {
     block: { title: 'Block the networking of all your machines?', label: 'Block Networking', text: [
-      'All their connections close, also to other machines and through forwards. New ones are refused until you restore networking.',
+      'All their connections close, also SSH, forwards and the ones to other machines. New ones are refused until you restore networking.',
       'The machines keep running, and management from this host stays available.'] },
     restore: { title: 'Restore the networking of all your machines?', label: 'Restore Networking', text: [
       'Their policies still decide which connections are allowed. Every other hold stays.'] },
@@ -39,7 +39,8 @@
     <div id="control-text">
       {#each q.text as text}<p>{text}</p>{/each}
       {#if action === 'pause' && controls.list?.some(m => m.state === 'running' && m.gpu)}<p>Work that a graphics card already has can continue.</p>{/if}
-      <p>This is for {live === 1 ? 'the 1 machine' : `the ${live} machines`} of this account that {live === 1 ? 'runs or is' : 'run or are'} paused, and for each one that starts later.</p>
+      <p>{#if controls.problem && !live}This is for all machines of this account that run or are paused, and for each one that starts later. Scuro could not list them now.
+      {:else}This is for {live === 1 ? 'the 1 machine' : `the ${live} machines`} of this account that {live === 1 ? 'runs or is' : 'run or are'} paused, and for each one that starts later.{/if}</p>
     </div>
     <div class="actions">
       <button class="primary" disabled={busy} onclick={() => { dialog.close(); confirm() }}>{q.label}</button>

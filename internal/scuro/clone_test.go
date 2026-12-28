@@ -79,8 +79,31 @@ func TestCloneLostReply(t *testing.T) {
 		h.scuro(args) // it was saved
 		return &result{problem: "Scuro is still working on this request."}
 	}
-	if o := s.Clone(p.Token); o.Status != partial || !strings.Contains(o.Message, "did not confirm") || len(h.vms) != 2 {
+	if o := s.Clone(p.Token); o.Status != unknown || !strings.Contains(o.Message, "did not confirm that it is this copy") || len(h.vms) != 2 {
 		t.Fatalf("%+v", o)
+	}
+}
+
+// Another machine takes the hostname between the review and the request.
+func TestCloneHostnameTaken(t *testing.T) {
+	web := fakeVM{Name: "web-copy", Label: "Web Copy", State: "stopped", Definition: "x", Image: "debian"}
+	for name, c := range map[string]struct {
+		change func(*fakeVM)
+		status string
+		says   string
+	}{
+		"another label":   {func(v *fakeVM) { v.Label = "Mail" }, rejected, "Nothing was created. The hostname is in use"},
+		"another image":   {func(v *fakeVM) { v.Image = "mail" }, rejected, "Nothing was created. The hostname is in use"},
+		"looks like this": {func(*fakeVM) {}, unknown, "did not confirm that it is this copy"},
+	} {
+		s, h := cloneSession(t, stopped("web"))
+		p := s.PreviewClone(ref(t, s, "web"), "Web Copy")
+		taken := web
+		c.change(&taken)
+		h.set(func() { h.vms = append(h.vms, taken) })
+		if o := s.Clone(p.Token); o.Status != c.status || !strings.Contains(o.Message, c.says) || strings.Contains(o.Message, "was saved") || h.count("clone") != 1 {
+			t.Errorf("%s: %+v", name, o)
+		}
 	}
 }
 

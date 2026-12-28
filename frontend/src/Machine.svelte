@@ -209,6 +209,10 @@
     editing = false
     if (applied) {
       advice = ''
+      // The list and the reviewed rule are older than this policy. The list is
+      // read again when it is open.
+      network = undefined
+      mark = undefined
       void load()
     }
     void tick().then(() => buttons.edit?.focus({ preventScroll: true }))

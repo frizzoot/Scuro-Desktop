@@ -35,8 +35,9 @@
     if (!mark.epoch || read.epoch !== mark.epoch) return unknown
     const newer = read.rows?.filter(r => r.site === mark.site && r.seq > mark.seq) ?? []
     if (newer.some(r => r.tone === 'ok')) return { tone: 'ok', text: 'New connection observed', more: 'Check your program to see if it has what it needs.' }
-    if (newer.length) return { tone: 'warning', text: 'No new connection since the review', more: 'The machine tried again. The list has the result.' }
+    // An opened row can be among the removed ones, so a later failure proves nothing.
     if (read.dropped > mark.dropped) return unknown
+    if (newer.length) return { tone: 'warning', text: 'No new connection since the review', more: 'The machine tried again. The list has the result.' }
     return { tone: 'warning', text: 'No new connection since the review', more: 'Try again in the machine, then select Refresh.' }
   })
   const lists = $derived([

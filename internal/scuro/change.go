@@ -304,7 +304,10 @@ func (c scope) created(action string, p Plan, start bool, r result) Outcome {
 	if saved && reply.FailedStep == "join" {
 		return Outcome{Status: partial, Message: label + " was saved and is stopped, but it did not join the project " + string(p.Project) + "." + reason, Name: p.Name}
 	}
-	now, _, unread := c.find(p.Name)
+	now, machine, unread := c.find(p.Name)
+	refused := r.problem == "" && r.exit == 1 && len(r.stdout) == 0
+	// Another machine can have taken the hostname after the review.
+	other := now != nil && (now.label != label || string(machine.Image) != string(p.Image))
 	switch {
 	case lost && (unread != "" || now != nil && now.state == "stopped"):
 		return Outcome{Status: unknown, Message: label + " was saved. Its start is not confirmed." + reason, Name: p.Name}
@@ -313,10 +316,13 @@ func (c scope) created(action string, p Plan, start bool, r result) Outcome {
 			return Outcome{Status: partial, Message: label + " was saved, but it did not start." + reason, Name: p.Name}
 		}
 		return Outcome{Status: unknown, Message: "The result is not confirmed. Refresh and look for " + label + " before you create it again." + reason}
-	case now == nil && r.problem == "" && r.exit == 1 && len(r.stdout) == 0:
+	case refused && (now == nil || other):
 		return Outcome{Status: rejected, Message: "Nothing was created." + reason}
 	case now == nil:
 		return Outcome{Status: unknown, Message: label + " is not listed yet. Refresh before you create it again." + reason}
+	case action == "clone":
+		// The hostname alone does not show which request saved this machine.
+		return Outcome{Status: unknown, Message: "A machine with the hostname " + p.Name + " is listed, but Scuro did not confirm that it is this copy. Check that machine before you start it or clone again." + reason, Name: p.Name}
 	case now.state == "stopped" && start:
 		if saved || r.problem == "" {
 			return Outcome{Status: partial, Message: label + " was saved, but it did not start." + reason, Name: p.Name}
