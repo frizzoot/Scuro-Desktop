@@ -256,7 +256,9 @@ func TestAllNetworkActivity(t *testing.T) {
 }
 
 func TestAllowAndBlockSites(t *testing.T) {
-	s, h := local(t, dev("boot"))
+	s, w := windowsSession(t) // a review hands an edited policy to Scuro
+	h := w.hosts["Ubuntu"]
+	h.vms = []fakeVM{dev("boot")}
 	h.features = []string{netActivity, allowRead}
 	doc, _ := decode([]byte(devPolicy))
 	doc["network"].(map[string]any)["egress"] = []object{
