@@ -51,6 +51,7 @@ type fakeHost struct {
 	disks    []object
 	images   []object
 	gpus     []object
+	hide     string   // a field that is missing in the preview of a clone
 	features []string // of scuro version -json
 	groups   []object // projects
 	peers    []object // paired hosts
@@ -109,7 +110,7 @@ func (h *fakeHost) scuro(args []string) result {
 	}
 	last := args[len(args)-1]
 	label := ""
-	if args[0] == "rename" {
+	if args[0] == "rename" || args[0] == "clone" {
 		label, last = last, args[len(args)-2]
 	}
 	index := slices.IndexFunc(h.vms, func(v fakeVM) bool { return "@"+v.Name == last })
@@ -310,6 +311,29 @@ func (h *fakeHost) scuro(args []string) result {
 			return fail("The saved VM was replaced")
 		}
 		out["old_label"], out["label"], v.Label = v.Label, label, label
+	case "clone":
+		if i := slices.Index(args, "-definition"); i < 0 || args[i+1] != v.Definition {
+			return fail("The saved VM was replaced")
+		}
+		name := strings.ReplaceAll(strings.ToLower(strings.TrimLeft(label, "-")), " ", "-")
+		if i := slices.Index(args, "-hostname"); i >= 0 {
+			name = args[i+1]
+		}
+		if slices.ContainsFunc(h.vms, func(v fakeVM) bool { return v.Name == name }) {
+			return fail("The hostname is in use")
+		}
+		base := "base-" + v.Definition
+		out["name"], out["label"], out["source"] = name, label, v.Name
+		if dry {
+			out["dry_run"], out["policy"], out["image"], out["base"], out["source_definition"] = true, json.RawMessage(debianPolicy), "debian", base, v.Definition
+			out["login_keys"], out["rules_differ"], out["plan"] = 1, true, object{"name": name, "capacity": object{"problems": problems}}
+			delete(out, h.hide)
+			return reply(out)
+		}
+		if i := slices.Index(args, "-base"); i < 0 || args[i+1] != base {
+			return fail("The VM changed after the preview")
+		}
+		h.vms = append(h.vms, fakeVM{Name: name, Label: label, State: "stopped", Definition: "def-" + name})
 	case "ssh", "attest":
 		return result{}
 	case "stop":

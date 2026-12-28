@@ -288,6 +288,8 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE`. After `ReviewRule`, both have `-instance ID -allow-read HOST:PORT` in place of the file | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
 | `SavePolicy` | `scuro ps -a -json`, then `scuro policy save -json @NAME FILE` | Exit 0 and the reply names the same machine and file. The user chooses the file in the system dialog, and it must not exist. |
 | `SetLabel` | `scuro rename -json -definition ID -- @NAME LABEL` | Exit 0 for that hostname with the same label. Another label in the reply is a partial result. |
+| `PreviewClone` | `scuro clone -dry-run -json -definition ID -- @NAME LABEL`, only with the feature `clone.review` | Exit 0 and the reply names the same definition and label, with a `base`. Nothing changes. |
+| `CloneMachine` | `scuro clone -json -definition ID -base BASE -hostname HOSTNAME -- @NAME LABEL` | Exit 0 for that hostname. Without a clear reply, the machine list shows if the copy exists. |
 | `CreateProject` | `scuro project create -json NAME` | Exit 0 and the reply names the project. |
 | `RenameProject` | `scuro project rename -json FILE NAME` | Exit 0 and the reply has the new name. |
 | `PreviewProject` | `scuro project ACTION -json -dry-run FILE [@NAME...] [PORT]` | Exit 0 and the reply names the same action, file and member, with a `base`. Nothing changes. |

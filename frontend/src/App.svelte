@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
@@ -484,6 +484,13 @@
     return outcome
   }
 
+  async function clone(m: Machine, review: Clone) {
+    const outcome = await submit('clone', m.name, m.name, 'Saving ' + review.label + '…', () => desktop().CloneMachine(review.token))
+    if (!outcome) return
+    await refresh()
+    return outcome
+  }
+
   const steps = { // the action in the log, and the text while it runs
     add: ['join-project', 'Adding a machine to'], remove: ['leave-project', 'Removing a machine from'],
     connect: ['connect-project', 'Connecting machines in'], disconnect: ['disconnect-project', 'Disconnecting machines in'],
@@ -766,7 +773,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {refresh} {suggestion} {form} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} />
       {/if}
     {/key}
   {/if}

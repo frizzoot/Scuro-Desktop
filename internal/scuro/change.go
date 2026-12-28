@@ -185,7 +185,7 @@ func (c scope) preview(label, name string, from origin) Plan {
 	}
 	// The label passed through WSL. It must arrive as it was typed.
 	if reply.Label != label {
-		return Plan{Error: "Scuro read a different label from the one you entered. Use a label without quotation marks or backslashes."}
+		return Plan{Error: otherLabel}
 	}
 	p := Plan{Label: label, Name: reply.Name, Image: line(reply.Image), Project: from.project.Name, Kernel: reply.Plan.Kernel, Rules: rules, from: from}
 	if reply.Plan.Vault > 0 {
@@ -198,6 +198,8 @@ func (c scope) preview(label, name string, from origin) Plan {
 	p.Warnings = append(p.Warnings, unmet(c.image(p.Image), reply.Policy)...)
 	return p
 }
+
+const otherLabel = "Scuro read a different label from the one you entered. Use a label without quotation marks or backslashes."
 
 // warnings are the remarks of a command that otherwise worked.
 func warnings(stderr string) []string {
@@ -255,7 +257,7 @@ func (s *Session) Create(token string, start bool) Outcome {
 	if start {
 		flags = append(flags, "-start")
 	}
-	return c.created(p, start, c.writeThen(remove, createArgs(p.Label, p.Name, flags...)...))
+	return c.created("create", p, start, c.writeThen(remove, createArgs(p.Label, p.Name, flags...)...))
 }
 
 type changeReply struct {
@@ -273,8 +275,8 @@ type changeReply struct {
 }
 
 // created interprets the reply. Without a clear one, it looks for the VM.
-// The hostname was free just before the request.
-func (c scope) created(p Plan, start bool, r result) Outcome {
+// The hostname was free just before the request. action is create or clone.
+func (c scope) created(action string, p Plan, start bool, r result) Outcome {
 	if r.unstarted {
 		return Outcome{Status: rejected, Message: r.problem}
 	}
@@ -283,7 +285,7 @@ func (c scope) created(p Plan, start bool, r result) Outcome {
 		project = " It is in the project " + string(p.Project) + "."
 	}
 	var reply changeReply
-	matches := r.problem == "" && json.Unmarshal(r.stdout, &reply) == nil && reply.Schema == 1 && reply.Action == "create" && reply.Name == p.Name
+	matches := r.problem == "" && json.Unmarshal(r.stdout, &reply) == nil && reply.Schema == 1 && reply.Action == action && reply.Name == p.Name
 	if matches && r.exit == 0 && reply.Outcome == "" {
 		if !start {
 			return Outcome{Status: done, Message: label + " was saved. It is stopped." + project, Name: p.Name}

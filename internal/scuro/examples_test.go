@@ -383,6 +383,12 @@ func TestChangeScuro(t *testing.T) {
 	is("resume all", partial, s.Control("resume"))
 	delete(h.instead, "control-vms-resume")
 
+	copied := s.PreviewClone(db, "Database copy")
+	if copied.Error != "" || copied.Name != "database-copy" || copied.Keys != 1 || !copied.RulesDiffer {
+		t.Errorf("%+v", copied)
+	}
+	is("clone", done, s.Clone(copied.Token))
+
 	r := s.PreviewRemove(db)
 	if r.Error != "" || r.Vault == 0 || r.Disk == 0 || len(r.Rules) == 0 {
 		t.Errorf("%+v", r)

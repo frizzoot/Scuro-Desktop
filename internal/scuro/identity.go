@@ -47,6 +47,8 @@ const (
 	EditPolicy Action = "edit"
 	SavePolicy Action = "save"
 	EditLabel  Action = "label"
+	// CloneMachine depends on the version of Scuro (clonable).
+	CloneMachine Action = "clone"
 )
 
 // hostname is Scuro's rule: a DNS label that starts with a letter.

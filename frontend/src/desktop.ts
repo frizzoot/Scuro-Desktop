@@ -14,7 +14,7 @@ export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume'
 export interface Machine {
   // Names this boot or saved definition for a request. Empty if unavailable.
   ref: string
-  actions: (Action | 'terminal' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'remove')[]
+  actions: (Action | 'terminal' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove')[]
   name: string
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
@@ -573,6 +573,14 @@ export interface Plan extends Rules {
   warnings: string[] | null
 }
 
+// The copy of a machine. It has no memory, vault or disk of the original.
+export interface Clone extends Plan {
+  source: string
+  source_name: string
+  login_keys: number
+  rules_differ: boolean
+}
+
 export interface Outcome {
   status: 'done' | 'partial' | 'rejected' | 'changed' | 'unknown' | 'failed' | 'cancelled'
   message: string
@@ -665,6 +673,8 @@ interface Bridge {
   ReviewEdit(token: string, edits: PolicyEdits): Promise<Comparison>
   SavePolicy(ref: string): Promise<Saved>
   SetLabel(ref: string, label: string): Promise<Outcome>
+  PreviewClone(ref: string, label: string): Promise<Clone>
+  CloneMachine(token: string): Promise<Outcome>
   PreviewRemove(ref: string): Promise<Removal>
   RemoveMachine(token: string): Promise<Outcome>
   PreviewDelete(ref: string): Promise<Deletion>

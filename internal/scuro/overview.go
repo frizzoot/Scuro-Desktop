@@ -113,6 +113,9 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 		view.Machines, ids, view.MachineError = machines(call("ps", "-a", "-json"))
 	}
 	wg.Wait()
+	if slices.Contains(features, cloneReview) {
+		clonable(view.Machines, ids)
+	}
 	if view.Inventory != nil {
 		view.Inventory.addPeers(paired, unpaired)
 	}

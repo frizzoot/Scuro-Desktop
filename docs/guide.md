@@ -205,6 +205,13 @@ To change the name that you see, open the details of a machine and select **Edit
 Label**. The hostname, the policy and the storage stay, and the machine does not
 restart.
 
+To make a copy of a machine, open its details and select **Clone Machine**. Enter a label and
+select **Review**. The review shows the hostname, the resources and the access of the copy, and
+how many public SSH keys it accepts too. The copy gets the saved policy, also when
+the machine runs with other rules, and new, empty storage. Memory, vault and disk are not
+copied. **Save Stopped Copy** saves it. It joins no project and does not start. If the
+machine or its policy changed since the review, nothing is saved.
+
 To remove a stopped machine, open its details and select **Remove Machine**.
 The review shows the projects that it leaves and the vault, disk and rules
 that stay. The saved policy is removed with the machine. If you want to use the

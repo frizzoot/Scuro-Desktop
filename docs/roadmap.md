@@ -14,8 +14,6 @@ preview. The [changelog](../CHANGELOG.md) has what is new in it.
 
 ## Later
 
-- **Clone a machine.** This waits for a preview and a check of the source in
-  `scuro clone`. The [decision](rename-and-clone.md) has the details.
 - **Back up and verify a vault.** Today `scuro vault backup` does this in a
   terminal. In a window it needs a clear way to make and
   keep the private key that opens the backup.

@@ -71,6 +71,7 @@ type Session struct {
 	picked   string             // the policy path that the user picked last
 	recipe   *Recipe
 	plan     *Plan
+	cloning  *Clone
 	removing *Removal
 	deleting *Deletion
 	draft    *Draft
@@ -112,7 +113,7 @@ func (s *Session) reset() {
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.features, s.sites, s.picked, s.received = nil, nil, nil, nil, "", ""
-	s.recipe, s.plan, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil
+	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
 // scope is one consistent view of the session for a request.

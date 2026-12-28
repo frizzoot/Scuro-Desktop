@@ -12,6 +12,9 @@
 - The overview can block the networking of all your machines, or pause them all, and
   undo it. It shows what you asked for, what the administrator of the host holds, and
   why something stays blocked. This also needs Scuro v0.1.0-alpha.3.
+- **Clone Machine** saves a stopped copy of a machine with its saved policy and image, and
+  new storage. A review shows the access of the copy and the SSH keys that it accepts
+  too. This also needs Scuro v0.1.0-alpha.3.
 - When the administrator limits the vCPUs or the memory of all machines together, the
   overview shows how much of each limit is in use.
 

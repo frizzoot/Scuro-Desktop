@@ -98,6 +98,11 @@ func (d *Desktop) PreviewRemove(ref string) scuro.Removal   { return d.session.P
 func (d *Desktop) RemoveMachine(token string) scuro.Outcome { return d.session.Remove(token) }
 func (d *Desktop) SetLabel(ref, label string) scuro.Outcome { return d.session.SetLabel(ref, label) }
 
+func (d *Desktop) PreviewClone(ref, label string) scuro.Clone {
+	return d.session.PreviewClone(ref, label)
+}
+func (d *Desktop) CloneMachine(token string) scuro.Outcome { return d.session.Clone(token) }
+
 func (d *Desktop) PreviewDelete(ref string) scuro.Deletion  { return d.session.PreviewDelete(ref) }
 func (d *Desktop) DeleteStorage(token string) scuro.Outcome { return d.session.Delete(token) }
 

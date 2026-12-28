@@ -6,16 +6,17 @@
   import RemoveReview from './RemoveReview.svelte'
   import EditPolicy from './EditPolicy.svelte'
   import EditLabel from './EditLabel.svelte'
+  import CloneMachine from './CloneMachine.svelte'
   import CopyFiles from './CopyFiles.svelte'
   import CheckLine from './CheckLine.svelte'
   import CopyText from './CopyText.svelte'
   import NetworkActivity from './NetworkActivity.svelte'
   import ReviewRule from './ReviewRule.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
   // Everything here belongs to one reference. Another boot gets a new component.
-  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, refresh, machines, peers, upgrades, suggestion, form, children }: {
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, children }: {
     m: Machine, op?: Operation, busy: boolean, connect: boolean,
     replaced: boolean, // outside Desktop, while this window was open
     transfer?: Operation, // the latest copy, which can be with another machine
@@ -23,7 +24,8 @@
     change: (m: Machine, action: Action) => void,
     remove: (m: Machine, token: string) => Promise<Outcome | undefined>,
     apply: (m: Machine, token: string) => Promise<Outcome | undefined>,
-    setLabel: (m: Machine, label: string) => Promise<Outcome | undefined>, refresh: () => void,
+    setLabel: (m: Machine, label: string) => Promise<Outcome | undefined>,
+    clone: (m: Machine, review: Clone) => Promise<Outcome | undefined>, refresh: () => void,
     machines: Machine[], // to find a label that is in use
     peers: Peer[],
     upgrades: Upgrade[], // the components of the host
@@ -47,6 +49,7 @@
   let mark = $state.raw<Mark>()
   let box = $state<HTMLElement>()
   let labelling = $state(wanted === 'label')
+  let cloning = $state(wanted === 'clone')
   let copying = $state(false) // the form is open
   let refused = $state(false)
   const noCopy = $derived(!details ? 'Reading the policy…' : details.error ? 'The policy is unavailable.' : details.copy ? ''
@@ -173,10 +176,11 @@
     if (c === 'copy') return openCopy()
     if (c === 'save') return void save()
     if (c === 'remove') return void review()
-    if (c === 'edit' || c === 'label') {
+    if (c === 'edit' || c === 'label' || c === 'clone') {
       confirming = removal = undefined
       if (c === 'edit') editing = true
-      else labelling = true
+      else if (c === 'label') labelling = true
+      else cloning = true
       return
     }
     // A second click on the same button must not answer the question.
@@ -239,6 +243,10 @@
     copying = false
     void tick().then(() => buttons.copy?.focus({ preventScroll: true }))
   }
+  function closeClone() {
+    cloning = false
+    void tick().then(() => buttons.clone?.focus({ preventScroll: true }))
+  }
   function closeLabel() {
     labelling = false
     void tick().then(() => buttons.label?.focus({ preventScroll: true }))
@@ -264,6 +272,8 @@
   <div data-form="short"><ReviewRule {m} row={ruling} {busy} {apply} close={closeRule} news={progress} /></div>
 {:else if labelling}
   <div data-form="short"><EditLabel {m} {busy} {machines} {setLabel} close={closeLabel} news={progress} /></div>
+{:else if cloning}
+  <div data-form><CloneMachine {m} {busy} {machines} {clone} close={closeClone} news={progress} /></div>
 {:else if copying}
   <div data-form><CopyFiles {m} way={details?.copy ?? ''} {transfer} {copy} close={closeCopy} news={progress} /></div>
 {:else}

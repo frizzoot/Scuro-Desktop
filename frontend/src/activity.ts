@@ -3,7 +3,7 @@ import type { Outcome, Page } from './desktop'
 export type ActivityAction =
   | 'create-start' | 'save-stopped' | 'start' | 'stop' | 'restart' | 'pause' | 'resume'
   | 'block' | 'restore' | 'pause-all' | 'resume-all'
-  | 'apply-policy' | 'edit-label' | 'remove-machine' | 'delete-vault' | 'delete-disk' | 'delete-image'
+  | 'apply-policy' | 'edit-label' | 'clone' | 'remove-machine' | 'delete-vault' | 'delete-disk' | 'delete-image'
   | 'create-project' | 'rename-project' | 'delete-project' | 'join-project' | 'leave-project'
   | 'connect-project' | 'disconnect-project' | 'accept-project' | 'add-forward' | 'stop-forward' | 'copy-to' | 'copy-from'
 
@@ -39,6 +39,7 @@ export const titles: Record<ActivityAction, string> = {
   'resume-all': 'Resume All Machines',
   'apply-policy': 'Apply Policy',
   'edit-label': 'Edit Label',
+  clone: 'Clone Machine',
   'remove-machine': 'Remove Machine',
   'delete-vault': 'Delete Vault',
   'delete-disk': 'Delete Disk',
