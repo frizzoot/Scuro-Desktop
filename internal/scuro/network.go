@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"net"
 	"regexp"
+	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -105,12 +108,12 @@ func (s *Session) NetworkActivity(ref string) NetworkActivity {
 		return NetworkActivity{Error: problem}
 	}
 	if !c.has(netActivity) {
-		return NetworkActivity{Missing: "This version of Scuro does not record network activity."}
+		return NetworkActivity{Missing: noActivity}
 	}
 	if (id.state != "running" && id.state != "paused") || !machineID.MatchString(id.boot) {
 		return NetworkActivity{Error: &Problem{kindRetry, "Scuro records network activity only while a machine runs."}}
 	}
-	a, sites, failure := c.networkActivity(c.read("net", "activity", "-json", "-instance", id.boot, "@"+id.name), id)
+	a, sites, failure := c.activityOf(id)
 	switch {
 	case !c.current():
 		return NetworkActivity{Error: anotherHost()}
@@ -124,6 +127,81 @@ func (s *Session) NetworkActivity(ref string) NetworkActivity {
 	}
 	s.sites = sites
 	return a
+}
+
+const noActivity = "This version of Scuro does not record network activity. That needs Scuro v0.1.0-alpha.3 on the host."
+
+func (c scope) activityOf(id identity) (NetworkActivity, map[string]site, string) {
+	return c.networkActivity(c.read("net", "activity", "-json", "-instance", id.boot, "@"+id.name), id)
+}
+
+// AllActivity is the network activity of all running machines of this account.
+// It only informs: a rule needs the list of one machine.
+type AllActivity struct {
+	Missing  string            `json:"missing"`
+	Machines []MachineActivity `json:"machines"`
+}
+
+// MachineActivity is the part of one machine. Problem says why it has no rows.
+type MachineActivity struct {
+	Ref     string               `json:"ref"`
+	Problem string               `json:"problem"`
+	Rows    []NetworkActivityRow `json:"rows"`
+}
+
+// AllNetworkActivity reads the record of each machine of the latest read. A
+// machine that fails does not hide the others.
+func (s *Session) AllNetworkActivity() AllActivity {
+	none := AllActivity{Machines: []MachineActivity{}}
+	c, problem := s.scope()
+	if problem != nil {
+		none.Missing = problem.Message
+		return none
+	}
+	if !c.has(netActivity) {
+		none.Missing = noActivity
+		return none
+	}
+	var ids []identity
+	s.mu.Lock()
+	for _, id := range s.ids {
+		// Another user's machine has no actions, and Scuro refuses to read it.
+		if (id.state == "running" || id.state == "paused") && len(id.actions) != 0 && machineID.MatchString(id.boot) {
+			ids = append(ids, id)
+		}
+	}
+	s.mu.Unlock()
+	slices.SortFunc(ids, func(a, b identity) int { return strings.Compare(a.name, b.name) })
+	all := make([]MachineActivity, len(ids))
+	missing := make([]string, len(ids))
+	slots := make(chan struct{}, 4) // each read is a process on the host
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			a, _, failure := c.activityOf(id)
+			all[i], missing[i] = MachineActivity{Ref: id.ref, Problem: failure, Rows: a.Rows}, a.Missing
+			if all[i].Rows == nil {
+				all[i].Rows = []NetworkActivityRow{}
+			}
+			for j := range all[i].Rows { // no rule starts from here
+				all[i].Rows[j].Site, all[i].Rows[j].Read, all[i].Rows[j].Full = "", false, false
+			}
+		})
+	}
+	wg.Wait()
+	if !c.current() {
+		none.Missing = anotherHost().Message
+		return none
+	}
+	for _, text := range missing {
+		if text != "" { // the service is the same for all
+			none.Missing = text
+			return none
+		}
+	}
+	return AllActivity{Machines: all}
 }
 
 // ReviewRule previews read-only access to one refused site: for the rules in

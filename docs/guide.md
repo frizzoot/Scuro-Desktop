@@ -112,22 +112,28 @@ them. A check does not change the machine.
 
 ### See which sites a machine uses
 
-Open **Network Activity** in the details of a running machine. Each row has a
-site, a result, a count and the last time, newest first. The list does not change by
-itself. Select **Refresh** to read it again.
+Open **Network Activity** in the details of a running machine. Sites that were refused
+or failed are first, then the sites that opened. Each row has a site, a count and the last
+time, and the reason if there is one. While the list is open, Desktop reads it again when
+you come back to its window. Select **Refresh** to read it at any other time.
+
+The tab **Network Activity** on the Network screen has the sites of all your running
+machines, newest first. Select a row to open its machine. Home shows the last three
+that were refused or failed. Both are read again with each refresh of the screen (F5).
 
 - **Opened** means that a connection was made. It does not mean that a download or
   a login worked.
 - **No rule for this destination** means that the policy does not have this site.
 - A note under a result says what it means where the words are not enough.
-- Requests that Scuro refused on an open connection have their own list. A site can
-  be in both.
+- **Request refused** means that Scuro refused a request on an open connection. The
+  same site can also be under **Opened**.
 
 The list has names, addresses and ports, and never web addresses or content. Scuro
 keeps it in memory only, and it starts again with the machine. Desktop does not store it.
 Connections to other machines and to this host are not in it.
 
-An older Scuro does not have this list. The same place then shows the recent refusals.
+An older Scuro does not have this list. The details then show the recent refusals,
+and the Network screen says that it has no list.
 
 To allow a refused site, select **Review Rule** next to it. The review shows what
 changes now and at the next start. Nothing changes until you select **Apply Now**.
@@ -361,7 +367,7 @@ window moves to one that is there.
 | --- | --- | --- |
 | 1 | Home | Read the machine counts by state and search by name or image. Select a project to see its checks and to change it. |
 | 2 | Machines | Search by name or image, filter by state and select a column to sort. Select **Group by Project** to see each project with its machines. A machine in two projects appears in both. Select a machine to manage it and to see its resources, access and guest reports. Press Esc to leave the details. |
-| 3 | Network | Review routes, host firewall access and forwards. Add or stop a [forward](#forward-a-port). Show the routes as a diagram. A blocked route shows the change that Scuro suggests. An allowed route does not confirm that the service responds. **Peers** lists the [paired hosts](#paired-hosts). |
+| 3 | Network | Review routes, host firewall access and forwards. Add or stop a [forward](#forward-a-port). Show the routes as a diagram. A blocked route shows the change that Scuro suggests. An allowed route does not confirm that the service responds. **Peers** lists the [paired hosts](#paired-hosts). **Network Activity** lists the [sites that your machines use](#see-which-sites-a-machine-uses). |
 | 4 | Assets | Inspect images, guest kernels, vaults and disks. Select an image, a vault or a disk to see its details or delete it. |
 | 5 | Access | Compare the rule counts under **Machine Rules** and select a machine to see its rules. Select a policy file to review it, compare it with a machine and apply it. |
 | 6 | Host | Inspect host checks and GPUs. Machines cannot use a GPU that is **Unsupported**. Filter checks to show only warnings and errors. Select **Open Dashboard** for the read-only terminal dashboard. **Upgrades** lists the [outdated components](#upgrade-scuro) of Scuro. |

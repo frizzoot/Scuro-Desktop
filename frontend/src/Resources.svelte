@@ -2,9 +2,10 @@
   import Icon from './Icon.svelte'
   import Connections from './Connections.svelte'
   import CopyText from './CopyText.svelte'
-  import { bytes, diskState, endName, forwardState, imageState, listed, peerOf, resources, stateTone, summary, tabs, memory, routeKey, sentence, vaultState, visible, type Overview, type Navigate } from './desktop'
+  import { activityReason, activityState, allRows, bytes, clock, diskState, endName, forwardState, imageState, listed, peerOf, resources, stateTone, summary, tabs, memory, routeKey, sentence, vaultState, visible, type AllActivity, type Overview, type Navigate } from './desktop'
 
-  let { data, page, initial, navigate, turned, open, checkFile, addForward, clean, picking }: {
+  let { data, page, initial, navigate, turned, open, checkFile, addForward, clean, picking, network }: {
+    network?: AllActivity,
     data: Overview, page: 'Assets' | 'Network' | 'Access' | 'Host', initial: string, navigate: Navigate, turned: (tab: string) => void,
     open: (section: string, ref: string) => void, checkFile: () => void, addForward?: () => void, clean?: () => void, picking: boolean,
   } = $props()
@@ -40,6 +41,7 @@
     const keys = new Set(rows?.map(row => row.ref))
     return data.inventory?.routes?.filter(r => keys.has(routeKey(r))) ?? []
   })
+  const unread = $derived(section === 'Network Activity' ? network?.machines?.filter(m => m.problem) ?? [] : [])
   const incomplete = $derived(resources.some(r => r.name === section && !listed(data, r.name)))
 
   // The last column is for details that most rows do not have. Without any, it
@@ -51,7 +53,7 @@
   }
 
   // A column of numbers lines up at the right.
-  const numbers = new Set(['Port', 'Guest Port', 'Connections', 'Release', 'Size', 'Capacity', 'Internet Rules', 'Routes'])
+  const numbers = new Set(['Port', 'Guest Port', 'Connections', 'Release', 'Size', 'Capacity', 'Internet Rules', 'Routes', 'Count'])
   type Table = { columns: string[], rows?: (string | number)[][], status?: number, note?: string, refs?: string[] }
   function rowsFor(name: string, d: Overview): Table {
     const r = d.inventory
@@ -61,6 +63,15 @@
         rows: r?.routes?.map(x => [x.from, x.to, x.port, x.status, x.note]),
         refs: r?.routes?.map(routeKey),
         note: 'Allowed means both policies agree and both machines are running. Scuro has not tested the connection. Select a route to see its details.',
+      }
+      case 'Network Activity': {
+        const seen = allRows(d, network)
+        return {
+          columns: ['Site', 'Machine', 'Result', 'Reason', 'Count', 'Last Seen'], status: 2,
+          rows: network && !network.missing ? seen.map(x => [x.dest, x.machine.label || x.machine.name, activityState(x), x.tone === 'ok' ? '' : activityReason(x), x.count.toLocaleString(), clock(x.last)]) : undefined,
+          refs: seen.map(x => [x.machine.name, x.dest, x.result].join(' ')),
+          note: 'Connections of your running machines to sites outside. Select a row to open its machine, where you can review a rule. The list of a machine starts again when it starts.',
+        }
       }
       case 'Host Access': return {
         columns: ['Machine', 'Type', 'Target', 'Firewall', 'Covered By'], status: 3,
@@ -138,11 +149,16 @@
   {/each}
 </div>
 
-{#if !rows}
-  <div class="notice"><h2>{section} unavailable</h2><p>{scope?.problem || data.inventoryError || data.machineError || 'Scuro did not return this list.'}</p></div>
+{#if !rows && section === 'Network Activity' && !network}
+  <p class="empty" role="status" aria-busy="true">Reading the network activity…</p>
+{:else if !rows}
+  <div class="notice"><h2>{section} unavailable</h2><p>{section === 'Network Activity' && network?.missing || scope?.problem || data.inventoryError || data.machineError || 'Scuro did not return this list.'}</p></div>
 {:else}
   {#if incomplete}
     <div class="notice warning">Incomplete list. {scope?.problem || 'Scuro could not confirm the total.'}</div>
+  {/if}
+  {#if unread.length}
+    <div class="notice warning">Incomplete list. {#each unread as m}{data.machines?.find(x => x.ref === m.ref)?.name}: {m.problem} {/each}</div>
   {/if}
   <div class="filters">
     <div class="search"><Icon name="Search"/><input type="search" placeholder={'Search ' + section.replace(/\b[A-Z][a-z]+/g, word => word.toLowerCase())} aria-label={'Search ' + section} bind:value={query}></div>
@@ -165,7 +181,7 @@
         {#each rows as row}
           <tr>
             {#each row.cells as value, index}
-              <td class={{ number: numbers.has(table.columns[index]), fixed: index === table.status || (index > 0 && String(value).length <= 10) }}>
+              <td class={{ number: numbers.has(table.columns[index]), fixed: index === table.status || (index > 0 && String(value).length <= (section === 'Network Activity' && index !== 3 ? 24 : 10)) }}>
                 {#if index === table.status}
                   <span class={'state ' + stateTone(value)}>{value || 'Unknown'}</span>
                 {:else if section === 'Routes' && index === 0}

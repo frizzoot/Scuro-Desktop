@@ -703,13 +703,22 @@ summary small { font-weight: 400 }
 .network { scroll-margin-top: 38px } /* below the title */
 .network .state { font: inherit; text-transform: none }
 .network .lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space); padding: 0 var(--inset) 9px 0 }
-.network td .text-button { padding: 4px 0 0 }
+.network .lead > button { flex: none; display: inline-flex; align-items: center; gap: 6px }
 .network .since { padding: 0 var(--inset) 9px; font-size: 13px }
-.network table { table-layout: fixed; min-width: 560px }
-.network td { overflow-wrap: anywhere }
-.network th:nth-child(1) { width: 38% }
-.network th:nth-child(3) { width: 72px }
-.network th:nth-child(4) { width: 180px }
+.network h4 { margin: 0; padding: 5px var(--inset); background: var(--field); font: 11.5px var(--mono); color: var(--sub) }
+.network ul { margin: 0; padding: 0; list-style: none }
+.network li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 108px; align-items: center; gap: var(--space); padding: 7px var(--inset); border-bottom: 1px solid var(--edge) }
+.network li strong { font-weight: 600; color: var(--ink); overflow-wrap: anywhere }
+.network li small { display: block }
+.network li > div:first-child > small { padding-left: 14px }
+.network .seen { text-align: right; font-variant-numeric: tabular-nums }
+.network .do button { width: 100% }
+@container (max-width: 560px) {
+  .network li { grid-template-columns: minmax(0, 1fr) auto }
+  .network .do { grid-column: 1 / -1 }
+  .network .do:empty { display: none }
+  .network .do button { width: auto; margin-left: 14px }
+}
 code.row { display: block; margin-top: 4px }
 .host-button { --wails-draggable: no-drag; font: inherit; color: inherit; padding: 4px 6px; margin-left: -5px; min-width: 0; text-decoration: underline; text-decoration-color: #ffffff60; text-underline-offset: 4px }
 .host-button:hover { color: var(--bright); background: #ffffff14 }
@@ -745,3 +754,11 @@ legend { font-weight: 600; padding: 0 10px 0 0 }
 .copy .picked { margin: 8px 0 2px; overflow-wrap: anywhere }
 .copy fieldset small { display: block; margin-top: 4px }
 .check { display: flex; gap: 6px; align-items: center; margin-top: 6px }
+/* What the machines did outside, only for information. */
+.outside ul { margin: 0; padding: 0; list-style: none; font-size: 13px }
+.outside li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.4fr) auto; gap: var(--space); align-items: baseline; padding: 6px var(--inset); border-top: 1px solid var(--edge) }
+.outside li.none { display: block; color: var(--sub) }
+.outside .state { font: inherit; text-transform: none; color: var(--warn); min-width: 0 }
+.outside .state.error { color: var(--bad) }
+.outside li :is(b, span:not(.state), small:nth-child(3)) { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.outside li small:nth-child(3) { color: var(--sub) }

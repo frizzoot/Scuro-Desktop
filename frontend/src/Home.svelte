@@ -4,9 +4,10 @@
   import MachineTable from './MachineTable.svelte'
   import Projects from './Projects.svelte'
   import type { Anchor } from './Menu.svelte'
-  import { byAttention, endName, matchesMachine, memory, listed, routeKey, stateTone, summary, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
+  import { activityReason, allRows, byAttention, clock, endName, matchesMachine, memory, listed, routeKey, stateTone, summary, type AllActivity, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
 
-  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control }: {
+  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, network }: {
+    network?: AllActivity,
     busy: boolean, control: (action: ControlAction) => void,
     limit: number, openRoute: (r: Route) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
     data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void
@@ -37,6 +38,8 @@
     return c && (c.list?.length || c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines) ? c : undefined
   })
   const routes = $derived(data.inventory?.routes)
+  const seen = $derived(allRows(data, network))
+  const refusals = $derived(seen.filter(r => r.tone !== 'ok'))
   const connections = $derived(byAttention(routes ?? []).slice(0, 3))
 </script>
 
@@ -124,6 +127,22 @@
       <section class="panel">
         <div class="panel-heading"><h2>Connections</h2></div>
         <div class="empty"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
+      </section>
+    {/if}
+    {#if network?.machines?.length && !network.missing}
+      <section class="panel outside">
+        <div class="panel-heading">
+          <h2 data-section="activity">Network Activity</h2>
+          <small class="value">{refusals.length} refused or failed, {seen.length - refusals.length} opened</small>
+          <button class="text-button" onclick={() => navigate('Network', 'Network Activity')}>View Network Activity <Icon name="Arrow" size={14}/></button>
+        </div>
+        <ul>
+          {#each refusals.slice(0, 3) as r}
+            <li><span class={['state', r.tone]}><b>{r.dest}</b></span><span>{r.machine.label || r.machine.name}</span><small>{activityReason(r)}</small><small>{clock(r.last)}</small></li>
+          {:else}
+            <li class="none">{network.machines.some(m => m.problem) ? 'Scuro could not read every machine.' : 'Nothing was refused since the machines started.'}</li>
+          {/each}
+        </ul>
       </section>
     {/if}
   </div>

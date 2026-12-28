@@ -218,3 +218,36 @@ func TestReviewRule(t *testing.T) {
 		t.Error("an old list was accepted")
 	}
 }
+
+func TestAllNetworkActivity(t *testing.T) {
+	s, h := local(t, dev("boot"), stopped("web"))
+	at := "2026-01-01T00:00:10Z"
+	answer := reply(object{"schema_version": 1, "name": "dev", "supported": true, "instance": "boot", "since": at, "dropped": 0,
+		"vm_events": object{}, "entries": []object{{"host": "files.example.org", "port": 443, "kind": "refused", "code": "no_rule", "can_allow_read": true, "count": 1, "last_seen": at}}})
+	h.before = func(args []string) *result {
+		if args[0] == "net" {
+			return &answer
+		}
+		return nil
+	}
+	s.Overview()
+	if a := s.AllNetworkActivity(); a.Missing == "" || h.count("net") != 0 {
+		t.Fatalf("%+v", a)
+	}
+	h.set(func() { h.features = []string{netActivity, allowRead} })
+	s.Overview()
+	open := s.NetworkActivity(ref(t, s, "dev"))
+	site := open.Rows[0].Site
+	// Only the running machine is read, and the rules of the open list stay.
+	a := s.AllNetworkActivity()
+	if a.Missing != "" || len(a.Machines) != 1 || a.Machines[0].Ref != ref(t, s, "dev") || len(a.Machines[0].Rows) != 1 || a.Machines[0].Rows[0].Read || h.count("net") != 2 {
+		t.Fatalf("%+v", a)
+	}
+	if _, ok := s.sites[site]; !ok {
+		t.Error("the list of the open machine is gone")
+	}
+	answer = reply(object{"schema_version": 1, "name": "dev", "supported": true, "instance": "another"})
+	if a := s.AllNetworkActivity(); len(a.Machines) != 1 || a.Machines[0].Problem == "" || a.Machines[0].Rows == nil {
+		t.Errorf("%+v", a)
+	}
+}

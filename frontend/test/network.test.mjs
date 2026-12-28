@@ -22,8 +22,8 @@ test('network activity is read only when the user asks', async t => {
   assert.equal(await reads(), 1)
   await box.getByText('<b>api.example.com</b>:443').waitFor() // text from the guest stays text
   await box.getByText('too many new connections (2)').waitFor()
-  assert.equal(await box.locator('table').count(), 2)
-  assert.match(await box.locator('table').nth(1).innerText(), /Refused Requests on Open Connections[^]*Method not allowed/i)
+  assert.equal(await box.locator('h4').first().innerText(), 'Refused or Failed') // what needs attention is first
+  await box.getByText('Request refused: Method not allowed').waitFor()
   assert.equal(await box.getByText('old row').count(), 0)
   await box.locator('summary').click()
   await box.locator('summary').click()
@@ -45,7 +45,9 @@ test('an older Scuro shows its refusals, and an error shows its reason', async t
   await box.locator('summary').click()
   await box.getByText('does not record').waitFor()
   await box.getByText('example.com:443').waitFor()
-  assert.equal(await refresh.count(), 0)
+  await page.evaluate(() => { window.details = { ...window.details, denied: [{ ...window.details.denied[0], dest: 'later.example.com:443' }] } })
+  await refresh.click()
+  await box.getByText('later.example.com:443').waitFor()
 
   await page.keyboard.press('Escape')
   await page.evaluate(() => { window.network = { error: { kind: 'retry', message: 'The machine belongs to another user.' }, missing: '', rows: null, events: null } })
@@ -173,5 +175,59 @@ test('a later policy edit ends the evidence for a rule', async t => {
       await grant()
     }
   }
+  assert.deepEqual(errors, [])
+})
+
+test('the open list is read again when the user comes back', async t => {
+  const { page, errors, box, reads } = await open(t)
+  const focus = () => page.evaluate(() => { window.dispatchEvent(new Event('focus')) })
+  await focus()
+  assert.equal(await reads(), 0) // closed
+  await box.locator('summary').click()
+  await box.getByText('No rule for this destination').waitFor()
+  await page.evaluate(() => { window.network = { ...window.network, rows: [{ ...window.network.rows[0], dest: 'later.example.com:443' }] } })
+  await focus()
+  await box.getByText('later.example.com:443').waitFor()
+  assert.equal(await reads(), 2)
+  assert.deepEqual(errors, [])
+})
+
+const seen = page => page.evaluate(() => {
+  const row = window.network.rows[0]
+  window.all = { missing: '', machines: [
+    { ref: 'dev-1', problem: '', rows: [
+      { ...row, site: '', dest: 'old.example.com:443', result: 'Name not found', tone: 'error', last: 100 },
+      { ...row, site: '', dest: '<b>new.example.com</b>:443', result: 'No rule for this destination', tone: 'warning', last: 200 },
+      { ...row, site: '', dest: 'good.example.com:443', result: 'Opened', tone: 'ok', last: 300 },
+    ] },
+  ] }
+})
+
+test('Home and Network show the activity of all machines', async t => {
+  const { page, errors } = await desktop(t)
+  const home = page.locator('.outside')
+  assert.equal(await home.count(), 0) // an older Scuro
+  await seen(page)
+  await page.keyboard.press('F5')
+  await home.getByText('2 refused or failed, 1 opened').waitFor()
+  assert.match(await home.locator('li').first().innerText(), /<b>new\.example\.com<\/b>:443/) // the newest first, and text stays text
+  await home.getByRole('button', { name: 'View Network Activity' }).click()
+  const rows = page.locator('article tbody tr')
+  await rows.nth(2).waitFor()
+  assert.match(await rows.first().innerText(), /good\.example\.com:443[^]*Development[^]*Opened/i)
+
+  await rows.filter({ hasText: 'old.example.com' }).getByRole('button').first().click()
+  await page.getByRole('dialog').locator('details.network[open]').getByText('No rule for this destination').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+
+  await page.evaluate(() => { window.all = { missing: '', machines: [{ ...window.all.machines[0], rows: [], problem: 'Daemon busy' }] } })
+  await page.keyboard.press('F5')
+  await page.getByText('Incomplete list.').waitFor()
+  await page.getByText('Daemon busy').waitFor()
+  await page.evaluate(() => { window.all = { missing: 'This version of Scuro does not record network activity.', machines: [] } })
+  await page.keyboard.press('F5')
+  await page.getByText('does not record network activity').waitFor()
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify({ ...localStorage })), /example/)
   assert.deepEqual(errors, [])
 })

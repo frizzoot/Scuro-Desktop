@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type AllActivity, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
@@ -254,6 +254,13 @@
 
   function open(list: string, ref: string) {
     if (list === 'Policies') policy = { file: ref }
+    else if (list === 'Network Activity') {
+      const found = data?.machines?.find(m => m.name === ref.split(' ')[0])
+      if (found) {
+        inspect(found)
+        form = 'network'
+      }
+    }
     else if (list === 'Machine Rules') {
       const found = data?.machines?.find(m => m.name === ref)
       if (found) inspect(found)
@@ -334,6 +341,17 @@
     }
   }
 
+  // What the machines did on the network, for the two screens that show it. It
+  // follows each read of the host, and nothing waits for it.
+  let network = $state.raw<AllActivity>()
+  let watched: Overview | undefined
+  $effect(() => {
+    const now = data
+    if (!now?.version || now === watched || page !== 'Home' && page !== 'Network') return
+    watched = now
+    void desktop().AllNetworkActivity().catch(() => ({ missing: 'Desktop could not read the network activity.', machines: null })).then(next => { if (watched === now) network = next })
+  })
+
   // An option reads the host again when the user returns to the window. It does
   // not repeat a read of the last seconds, and it waits for an open dialog.
   let readAt = 0
@@ -353,6 +371,7 @@
     cleaning = undefined
     creating = naming = forwarding = choosing = false
     trail = []
+    network = watched = undefined
     own = title = undefined
     touched = undefined
     ours = ''
@@ -686,7 +705,7 @@
           </div>
         </div>
       {:else if page === 'Home'}
-        <Home {data} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
+        <Home {data} {network} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
       {:else if page === 'Machines'}
         <Machines {data} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}
@@ -695,7 +714,7 @@
         {#key visit}<Checks {data} {navigate} initial={section} />{/key}
       {:else}
         {#key page + section + visit}
-          <Resources {page} {data} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} {picking} />
+          <Resources {page} {data} {network} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} {picking} />
         {/key}
       {/if}
     </article>

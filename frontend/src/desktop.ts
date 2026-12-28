@@ -58,9 +58,9 @@ export const diskState = (d: Disk) => d.unreadable ? 'Unreadable' : d.in_use ? '
 export const imageState = (x: Image) => x.error ? 'Error' : 'Usable'
 
 export function stateTone(value: string | number) {
-  if (['Allowed','Open','Valid','Usable','Attached','Active'].includes(String(value))) return 'ok'
-  if (['Error','Unreadable','Invalid','Blocked'].includes(String(value))) return 'error'
-  if (['Unavailable','Waiting','Busy'].includes(String(value))) return 'warning'
+  if (['Allowed','Open','Opened','Valid','Usable','Attached','Active'].includes(String(value))) return 'ok'
+  if (['Error','Unreadable','Invalid','Blocked','Failed'].includes(String(value))) return 'error'
+  if (['Unavailable','Waiting','Busy','Refused'].includes(String(value))) return 'warning'
   return ''
 }
 
@@ -345,7 +345,7 @@ export const resources = [
 ] as const
 const lists = (page: string) => resources.filter(r => r.page === page).map(r => r.name)
 export const tabs = {
-  Network: lists('Network'),
+  Network: [...lists('Network'), 'Network Activity'],
   Assets: lists('Assets'),
   Access: ['Machine Rules', ...lists('Access')],
   Host: ['Host Checks', 'Upgrades', ...lists('Host')],
@@ -413,6 +413,29 @@ export interface NetworkActivityRow {
   seq: number
   read: boolean // ReviewRule can review a read-only rule
   full: boolean // it needs full access
+}
+
+// All running machines of this account, only for information.
+export interface AllActivity {
+  missing: string
+  machines: { ref: string, problem: string, rows: NetworkActivityRow[] | null }[] | null
+}
+
+export const activityState = (r: NetworkActivityRow) => ({ ok: 'Opened', warning: 'Refused', error: 'Failed' })[r.tone]
+export const activityReason = (r: NetworkActivityRow) => (r.request && r.result !== 'Request refused' ? 'Request refused: ' : '') + r.result
+
+// A time of today needs no date.
+export function clock(seconds: number) {
+  const at = new Date(seconds * 1000)
+  return at.toLocaleString(undefined, { dateStyle: at.toDateString() === new Date().toDateString() ? undefined : 'short', timeStyle: 'medium' })
+}
+
+// The rows of all machines, newest first.
+export function allRows(data: Overview, all: AllActivity | undefined) {
+  return (all?.machines ?? []).flatMap(a => {
+    const m = data.machines?.find(m => m.ref === a.ref)
+    return m ? (a.rows ?? []).map(r => ({ ...r, machine: m })) : []
+  }).sort((a, b) => b.last - a.last)
 }
 
 // The place in the record when a reviewed rule was in force.
@@ -641,6 +664,7 @@ interface Bridge {
   SelectTarget(name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
   MachineDetails(ref: string): Promise<Details>
   NetworkActivity(ref: string): Promise<NetworkActivity>
+  AllNetworkActivity(): Promise<AllActivity>
   ReviewRule(site: string): Promise<Comparison>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>

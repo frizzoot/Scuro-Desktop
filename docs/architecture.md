@@ -306,8 +306,14 @@ list and select WSL distributions.
 
 A guest chooses the names in its network activity. They stay in the open window:
 never put them in a message, the history, a setting or a log. The page reads
-them only when the user opens the list or selects **Refresh**. A result that
-Desktop does not know shows as its kind, without a note.
+them when the user opens the list, selects **Refresh** or comes back to the
+window while the list is open. There is no timer. A result that Desktop does not
+know shows as its kind, without a note.
+
+`AllNetworkActivity` reads the same record for each running machine of the
+account, at most four at a time. The page calls it after a read of the host,
+only on Home and Network, and nothing waits for it. It has no references for
+`ReviewRule`, so a rule always starts from the list of one machine.
 
 The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
 sites of the latest list, and only those that Scuro offers. Do not decide in Desktop

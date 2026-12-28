@@ -44,7 +44,7 @@
   const wanted = untrack(() => form)
   let editing = $state(untrack(() => !!suggestion || wanted === 'edit'))
   let ruling = $state.raw<NetworkActivityRow>() // the refusal whose rule is under review
-  let watching = $state(false) // Network Activity is open
+  let watching = $state(wanted === 'network') // Network Activity is open
   let network = $state.raw<Network>()
   let mark = $state.raw<Mark>()
   let box = $state<HTMLElement>()
@@ -98,6 +98,12 @@
     if (!alive) return
     details = next ?? { error: { kind: 'retry', message: 'Desktop could not read the policy.' } } as Details
     if (details.error?.kind === 'gone') refresh()
+  }
+
+  // A failed read keeps what is on screen.
+  async function readAgain() {
+    const next = await desktop().MachineDetails(m.ref).catch(() => undefined)
+    if (alive && next && !next.error) details = next
   }
 
   // The first start installs the system, which can take minutes. A machine that
@@ -257,7 +263,10 @@
   }
 
   onMount(() => {
-    if (m.ref) void load().then(() => { if (alive && wanted === 'copy') openCopy() })
+    if (m.ref) void load().then(() => { if (!alive) return
+      if (wanted === 'copy') openCopy()
+      if (wanted === 'network') void tick().then(() => box?.firstElementChild?.scrollIntoView())
+    })
     if (wanted === 'remove') void review()
     if (connect && m.actions.includes('terminal')) void check(true)
     return () => { alive = false }
@@ -410,7 +419,7 @@
 {/if}
 </div>
 </div>
-{#if details?.live && !details.error}<div bind:this={box}><NetworkActivity ref={m.ref} denied={details.denied} {busy} {mark} bind:open={watching} bind:read={network} review={reviewRule} edit={m.actions.includes('edit') ? editFor : undefined} /></div>{/if}
+{#if details?.live && !details.error}<div bind:this={box}><NetworkActivity ref={m.ref} denied={details.denied} {busy} {mark} bind:open={watching} bind:read={network} again={readAgain} review={reviewRule} edit={m.actions.includes('edit') ? editFor : undefined} /></div>{/if}
 <div class="news">
   {@render progress()}
   {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}
