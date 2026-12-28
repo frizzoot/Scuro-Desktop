@@ -622,7 +622,7 @@ dialog.wide { width: min(940px, 94%) }
 dialog.inspector:has([data-form=short]) { width: min(500px, 94%) }
 /* A window is wide, so its details use two columns before they scroll. */
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-.columns:not(:last-child, :has(+ :is(.sticky, .news))) { border-bottom: 1px solid var(--edge) }
+.columns:not(:last-child, :has(+ :is(.sticky, .news, .dock))) { border-bottom: 1px solid var(--edge) }
 [data-form] .columns { border-top: 1px solid var(--edge); margin-top: 8px }
 .columns.reading { min-height: 440px } /* The window keeps its size when the form appears. */
 .project .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) }
@@ -700,7 +700,6 @@ summary small { font-weight: 400 }
 .related td:not(:first-child) { width: 1%; white-space: nowrap }
 .related p.empty:last-child { padding-bottom: 9px }
 /* The results are sentences. A guest can choose a long name. */
-.network { scroll-margin-top: 38px } /* below the title */
 .network .state { font: inherit; text-transform: none }
 .network .lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space); padding: 0 var(--inset) 9px 0 }
 .network .lead > button { flex: none; display: inline-flex; align-items: center; gap: 6px }
@@ -712,7 +711,27 @@ summary small { font-weight: 400 }
 .network li small { display: block }
 .network li > div:first-child > small { padding-left: 14px }
 .network .seen { text-align: right; font-variant-numeric: tabular-nums }
-.network .do button { width: 100% }
+.network .do button { width: 100%; justify-content: center }
+.network .do .allow { color: var(--accent) }
+.network .do .block:enabled:hover { color: var(--bad) }
+/* The list has its own area at the bottom of the window. Messages are above it,
+   over the details, so neither the list nor its title moves. */
+.dock { display: contents }
+.dock.listed { display: flex; flex-direction: column; position: sticky; bottom: 0; z-index: 1; margin-top: auto; background: var(--panel); border-top: 1px solid var(--edge); box-shadow: 0 2px var(--panel) }
+.dock.listed .box { flex: none }
+.dock.listed.shown .box { height: min(330px, 46vh) }
+.dock.listed .news { position: relative; order: -1; border-top: 0; border-bottom: 1px solid var(--edge); box-shadow: none }
+.dock.listed.shown .news { max-height: 34vh }
+.dock .network { position: relative; border-bottom: 0 }
+.dock .network[open] { height: 100% }
+.dock .network > div { position: absolute; inset: 37px 0 0; display: flex; flex-direction: column }
+.network .lead, .network .since { flex: none }
+.network .list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--edge) }
+.network .list h4 { position: sticky; top: 0 }
+.columns:has(+ .dock.listed) { border-bottom: 0 }
+dialog:has(.dock.listed) { scroll-padding-bottom: 0 }
+.facts:has(.dock.listed) > .columns :is(a, button, summary) { scroll-margin-bottom: 90px }
+.facts:has(.dock.shown) > .columns :is(a, button, summary) { scroll-margin-bottom: calc(min(330px, 46vh) + 10px) }
 @container (max-width: 560px) {
   .network li { grid-template-columns: minmax(0, 1fr) auto }
   .network .do { grid-column: 1 / -1 }

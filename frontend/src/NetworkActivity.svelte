@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
-  import { activityReason, clock, desktop, type Details, type Mark, type NetworkActivity, type NetworkActivityRow } from './desktop'
+  import { activityReason, clock, desktop, type Details, type Mark, type NetworkActivity, type NetworkActivityRow, type SiteAction } from './desktop'
 
   // What this boot of the machine did on the network. It is read when the user
   // opens it and on Refresh, never by itself.
   // The window keeps what was read, also while a form is in its place.
-  let { ref, denied, busy, mark, open = $bindable(), read = $bindable(), again: reload, review, edit }: {
+  let { ref, denied, busy, mark, open = $bindable(), read = $bindable(), again: reload, review }: {
     ref: string, denied: Details['denied'], busy: boolean, open: boolean, read?: NetworkActivity,
     mark?: Mark, // a rule was reviewed and applied here
     again: () => Promise<void>, // reads the refusals of an older Scuro
-    review: (row: NetworkActivityRow) => void, edit?: (row: NetworkActivityRow) => void,
+    review: (row: NetworkActivityRow, action: SiteAction) => void,
   } = $props()
   let alive = true
   let reading = $state(false)
@@ -35,6 +35,7 @@
   // download worked, and a gap in the record is not an answer.
   const evidence = $derived.by(() => {
     if (!mark || !read || read.error || read.missing) return
+    if (mark.action === 'block') return read === mark.read ? { tone: 'ok', text: 'Site blocked', more: 'Scuro refuses new connections to it.' } : undefined
     const unknown = { tone: 'warning', text: 'Result unknown', more: 'The record does not cover the time since the review. Check your program.' }
     if (read === mark.read) return { tone: 'ok', text: 'Rule in force', more: 'Try again in the machine. The list is read again when you come back.' }
     if (!mark.epoch || read.epoch !== mark.epoch) return unknown
@@ -50,7 +51,7 @@
     const rows = new Map<string, NetworkActivityRow>()
     for (const d of denied ?? []) {
       const key = d.dest + ' ' + d.reason
-      const row = rows.get(key) ?? { site: '', dest: d.dest, result: d.reason || 'Refused', note: '', tone: 'warning', request: false, count: 0, last: 0, seq: 0, read: false, full: false }
+      const row = rows.get(key) ?? { site: '', dest: d.dest, result: d.reason || 'Refused', note: '', tone: 'warning', request: false, count: 0, last: 0, seq: 0, read: false, full: false, block: false }
       rows.set(key, { ...row, count: row.count + 1, last: Math.max(row.last, d.at) })
     }
     return [...rows.values()].sort((a, b) => b.last - a.last)
@@ -77,17 +78,18 @@
       <button aria-label="Refresh Network Activity" aria-disabled={reading} onclick={refresh}><Icon name="Refresh" size={14}/>{reading ? 'Reading…' : 'Refresh'}</button>
     </div>
     {#if evidence}<p class="since" role="status"><span class={['state', evidence.tone]}>{evidence.text}</span> {evidence.more}</p>{/if}
+    <div class="list">
     {#each groups as g (g.name)}
       <h4>{g.name}</h4>
       <ul>
         {#each g.rows as r}
           <li>
             <div><span class={['state', r.tone]}><strong>{r.dest}</strong></span>
-              {#if r.tone !== 'ok'}<small>{activityReason(r)}{#if r.note}. {r.note}{/if}</small>{/if}</div>
+              {#if r.tone !== 'ok'}<small>{activityReason(r)}{#if r.note}. {r.note}{/if}</small>{:else if r.note}<small>{r.note}</small>{/if}</div>
             <div class="seen"><span>{r.count.toLocaleString()} {r.count === 1 ? 'time' : 'times'}</span><small>{r.count === 1 ? '' : 'Last '}{clock(r.last)}</small></div>
             <div class="do">
-              {#if r.read}<button disabled={busy} aria-label={'Review Rule for ' + r.dest} onclick={() => review(r)}>Review Rule</button>
-              {:else if r.full && edit}<button disabled={busy} aria-label={'Edit Policy for ' + r.dest} onclick={() => edit(r)}>Edit Policy</button>{/if}
+              {#if r.read || r.full}<button class="allow" disabled={busy} aria-label={'Allow ' + r.dest} onclick={() => review(r, r.read ? 'read' : 'full')}>Allow</button>
+              {:else if r.block}<button class="block" disabled={busy} aria-label={'Block ' + r.dest} onclick={() => review(r, 'block')}>Block</button>{/if}
             </div>
           </li>
         {/each}
@@ -100,6 +102,7 @@
       {/if}
       {#if read.dropped}<p class="empty">The list was full, so Scuro removed {read.dropped === 1 ? '1 old row' : read.dropped.toLocaleString() + ' old rows'}.</p>{/if}
     {/if}
+    </div>
   {/if}
   </div>
 </details>

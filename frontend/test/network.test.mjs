@@ -68,9 +68,9 @@ test('a refused site gets a reviewed rule, and the record shows a new connection
     window.outcome = { status: 'rejected', message: 'Nothing was applied. Another action runs.', name: 'dev', comparison: null }
   })
   await box.locator('summary').click()
-  const review = button('Review Rule for files.example.org:443')
+  const review = button('Allow files.example.org:443')
   await review.waitFor()
-  assert.equal(await dialog.getByRole('button', { name: /^Review Rule for/ }).count(), 1)
+  assert.equal(await dialog.getByRole('button', { name: /^Allow / }).count(), 2)
   await review.click()
   await dialog.getByText('Scuro has not looked up this name').waitFor()
   await dialog.getByText('None. The next start already allows this.').waitFor()
@@ -114,7 +114,7 @@ test('a rule without a confirmed result has no evidence, and full access is an e
     window.answers.EditPolicy = () => ({ ...window.recipe, token: 'd', label: 'Development', name: 'dev', read_only: '', live: true, saved_differs: false })
   })
   await box.locator('summary').click()
-  await button('Review Rule for files.example.org:443').click()
+  await button('Allow files.example.org:443').click()
   await dialog.getByText('Scuro cannot save this rule for the next start').waitFor()
   await dialog.getByText('ends when the machine stops').waitFor()
   await button('Apply Now').click()
@@ -123,10 +123,63 @@ test('a rule without a confirmed result has no evidence, and full access is an e
   assert.equal(await box.locator('.since').count(), 0)
   assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ApplyPolicy')).length), 1)
 
-  await button('Edit Policy for api.example.com:443').click()
-  await dialog.getByText('Full access to api.example.com:443 in place of read-only access').waitFor()
-  await button('Review Changes').waitFor()
-  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewEdit')).length), 0)
+  await button('Allow api.example.com:443').click()
+  await dialog.getByText('can then send any data to this site').waitFor()
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewRule')).at(-1)), 'ReviewRule api full')
+  assert.deepEqual(errors, [])
+})
+
+test('an opened site can be blocked after a review', async t => {
+  const { page, errors, dialog, box, refresh } = await open(t)
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  await page.evaluate(() => {
+    window.answers.ReviewRule = () => ({ error: '', problems: null, token: 'r-1', live: true, now: [{ kind: 'removed', text: 'egress to *.example.com:443' }], next: [], unclear: false, only_removes: true, rule: '', live_only: false, wide: ['*.example.com'], replaces_saved: true })
+    window.answers.ApplyPolicy = () => ({ status: 'done', message: 'The new network rules are in force and saved.', name: 'dev', comparison: null })
+  })
+  await box.locator('summary').click()
+  await button('Block <b>api.example.com</b>:443').click()
+  await dialog.getByRole('heading', { name: 'Block Site' }).waitFor()
+  await dialog.getByText('more than this site: *.example.com').waitFor()
+  await dialog.getByText('replaces the saved policy').waitFor()
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ReviewRule')).at(-1)), 'ReviewRule api-b block')
+  assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('ApplyPolicy')).length), 0)
+  await button('Apply Now').click()
+  await box.getByText('Site blocked').waitFor()
+  await page.evaluate(() => { window.network = { ...window.network, rows: window.network.rows.map(r => ({ ...r, block: false })) } })
+  await refresh.click()
+  await button('Block <b>api.example.com</b>:443').waitFor({ state: 'detached' })
+  assert.equal(await box.getByText('Site blocked').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('the list scrolls in its own area, and the window does not', async t => {
+  const { page, errors, dialog, box } = await open(t)
+  const list = box.locator('.list')
+  for (const [width, height] of [[1200, 800], [800, 600]]) {
+    await page.setViewportSize({ width, height })
+    const inView = async at => {
+      const [a, b] = [await at.boundingBox(), await dialog.boundingBox()]
+      assert.ok(a.y >= b.y && a.y + a.height <= b.y + b.height + 1, JSON.stringify([width, a, b]))
+      return a
+    }
+    if (width === 1200) {
+      await inView(box) // closed, without scrolling
+      await page.evaluate(() => { window.network = { ...window.network, rows: Array.from({ length: 40 }, (_, i) => ({ ...window.network.rows[0], site: 's' + i, dest: 'site-' + i + '.example.com:443' })) } })
+      await box.locator('summary').click()
+      await list.waitFor()
+    }
+    const before = await inView(box)
+    await list.evaluate(e => { e.scrollTop = 0 })
+    await list.hover()
+    await page.mouse.wheel(0, 10000)
+    await list.getByText('site-39.example.com').scrollIntoViewIfNeeded()
+    assert.ok(await list.evaluate(e => e.scrollTop > 0 && e.scrollHeight > e.clientHeight))
+    assert.equal(await dialog.evaluate(e => e.scrollTop), 0)
+    // The details scroll behind it.
+    await dialog.evaluate(e => { e.scrollTop = e.scrollHeight })
+    assert.ok(Math.abs((await inView(box)).y - before.y) <= 1)
+    await dialog.evaluate(e => { e.scrollTop = 0 })
+  }
   assert.deepEqual(errors, [])
 })
 
@@ -142,7 +195,7 @@ test('a later policy edit ends the evidence for a rule', async t => {
     window.outcome = { status: 'done', message: 'The new network rules are in force and saved.', name: 'dev', comparison: null }
   })
   const grant = async () => {
-    await button('Review Rule for files.example.org:443').click()
+    await button('Allow files.example.org:443').click()
     await button('Apply Now').click()
     await box.getByText('Rule in force').waitFor()
   }

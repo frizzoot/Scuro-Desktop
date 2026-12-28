@@ -8,9 +8,9 @@
   needs Scuro v0.1.0-alpha.3. With an older one, the recent refusals are there.
 - The Network screen lists the same for all your running machines, and Home shows the
   last sites that were refused or failed.
-- **Review Rule** in that list adds read-only access to one refused site. The review
-  shows what changes now and at the next start, and other changes that wait for the
-  next start stay. After it, the list says if a new connection was seen.
+- **Allow** in the list of a machine gives access to one refused site, read-only where that
+  is enough. **Block** ends the access to an opened one. A review shows what changes now
+  and at the next start. After **Allow**, the list says if a new connection was seen.
 - The overview can block the networking of all your machines, or pause them all, and
   undo it. It shows what you asked for, what the administrator of the host holds, and
   why something stays blocked. This also needs Scuro v0.1.0-alpha.3.

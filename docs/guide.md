@@ -114,7 +114,8 @@ them. A check does not change the machine.
 
 Open **Network Activity** in the details of a running machine. Sites that were refused
 or failed are first, then the sites that opened. Each row has a site, a count and the last
-time, and the reason if there is one. While the list is open, Desktop reads it again when
+time, and the reason if there is one. The list scrolls in its own area at the bottom of
+the window, so the other details stay in view. While the list is open, Desktop reads it again when
 you come back to its window. Select **Refresh** to read it at any other time.
 
 The tab **Network Activity** on the Network screen has the sites of all your running
@@ -135,13 +136,17 @@ Connections to other machines and to this host are not in it.
 An older Scuro does not have this list. The details then show the recent refusals,
 and the Network screen says that it has no list.
 
-To allow a refused site, select **Review Rule** next to it. The review shows what
-changes now and at the next start. Nothing changes until you select **Apply Now**.
+A refused site has **Allow**, and an opened site has **Block**. Both show what changes
+now and at the next start. Nothing changes until you select **Apply Now**.
 
-- The rule is only for this name and port, and only for reading. Programs can still
-  send data in web addresses and headers.
+**Allow** adds a rule for this name and port only.
+
+- It gives read-only access where that is enough. Programs can still send data in web
+  addresses and headers.
+- Git over SSH, requests that read-only access refused, connections to a port other
+  than 443, and public addresses need full access. The review then says so.
 - Scuro does not look up the name. Check that it is the site that you want.
-- Other changes that wait for the next start stay as they are.
+- With read-only access, other changes that wait for the next start stay as they are.
 - If Scuro cannot save the rule for the next start, the review says so. The rule then
   ends when the machine stops.
 
@@ -149,9 +154,16 @@ Then try again in the machine and select **Refresh**. **New connection observed*
 means that Scuro saw one after the review. **Result unknown** means that the list
 does not cover that time, so check the program itself.
 
-A `git clone`, Git over SSH and most APIs need full access. The list then has
-**Edit Policy** in place of **Review Rule**, and you choose the access there. Not every
-refused site has a button, for example when a stored secret is for that site.
+**Block** takes the site out of the policy and closes its open connections. If a rule
+allows more sites, such as `*.example.com`, the review names it. The change then closes
+the same port for all of them, because a policy has no exceptions.
+
+**Block** and full access start from the rules in force. If the policy for the next start
+is different, the review says that the change replaces it.
+
+Some sites have no button. A site that failed is allowed already, and a refused one can
+need more than one rule, for example when a stored secret is for it. Use **Edit Policy**
+for those.
 
 ### Logs and the console
 

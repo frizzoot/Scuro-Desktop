@@ -13,7 +13,7 @@
   import NetworkActivity from './NetworkActivity.svelte'
   import ReviewRule from './ReviewRule.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
   // Everything here belongs to one reference. Another boot gets a new component.
   let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, children }: {
@@ -43,7 +43,7 @@
   let advice = $state(untrack(() => suggestion))
   const wanted = untrack(() => form)
   let editing = $state(untrack(() => !!suggestion || wanted === 'edit'))
-  let ruling = $state.raw<NetworkActivityRow>() // the refusal whose rule is under review
+  let ruling = $state.raw<{ row: NetworkActivityRow, action: SiteAction }>() // the site whose access is under review
   let watching = $state(wanted === 'network') // Network Activity is open
   let network = $state.raw<Network>()
   let mark = $state.raw<Mark>()
@@ -223,31 +223,26 @@
     }
     void tick().then(() => buttons.edit?.focus({ preventScroll: true }))
   }
-  function reviewRule(row: NetworkActivityRow) {
+  function reviewRule(row: NetworkActivityRow, action: SiteAction) {
     confirming = removal = undefined
-    ruling = row
-  }
-  function editFor(row: NetworkActivityRow) {
-    advice = 'Full access to ' + row.dest + (row.request ? ' in place of read-only access' : '')
-    run('edit')
+    ruling = { row, action }
   }
   // Read the place in the record before the user tries again. A lost reply gets
   // no mark, because the rule can be missing.
   async function closeRule(outcome?: Outcome, review?: Comparison) {
-    const row = ruling!
+    const { row, action } = ruling!
     if (outcome) {
       const next = await desktop().NetworkActivity(m.ref).catch(() => undefined)
       if (!alive) return
       network = next ?? { error: { kind: 'retry', message: 'Desktop could not read the network activity.' } } as Network
       mark = (outcome.status === 'done' || outcome.status === 'partial') && review?.now?.length
-        ? { site: row.site, epoch: next?.epoch ?? '', seq: next?.seq ?? 0, dropped: next?.dropped ?? 0, read: network } : undefined
+        ? { action, site: row.site, epoch: next?.epoch ?? '', seq: next?.seq ?? 0, dropped: next?.dropped ?? 0, read: network } : undefined
       ruling = undefined
       await load()
     }
     ruling = undefined
     await tick()
     box?.querySelector('summary')?.focus({ preventScroll: true })
-    box?.firstElementChild?.scrollIntoView()
   }
   function closeCopy() {
     copying = false
@@ -265,7 +260,6 @@
   onMount(() => {
     if (m.ref) void load().then(() => { if (!alive) return
       if (wanted === 'copy') openCopy()
-      if (wanted === 'network') void tick().then(() => box?.firstElementChild?.scrollIntoView())
     })
     if (wanted === 'remove') void review()
     if (connect && m.actions.includes('terminal')) void check(true)
@@ -282,7 +276,7 @@
 {#if editing}
   <div data-form><EditPolicy {m} {peers} {busy} {apply} suggestion={advice} close={closeEdit} news={progress} /></div>
 {:else if ruling}
-  <div data-form="short"><ReviewRule {m} row={ruling} {busy} {apply} close={closeRule} news={progress} /></div>
+  <div data-form="short"><ReviewRule {m} row={ruling.row} action={ruling.action} {busy} {apply} close={closeRule} news={progress} /></div>
 {:else if labelling}
   <div data-form="short"><EditLabel {m} {busy} {machines} {setLabel} close={closeLabel} news={progress} /></div>
 {:else if cloning}
@@ -419,7 +413,9 @@
 {/if}
 </div>
 </div>
-{#if details?.live && !details.error}<div bind:this={box}><NetworkActivity ref={m.ref} denied={details.denied} {busy} {mark} bind:open={watching} bind:read={network} again={readAgain} review={reviewRule} edit={m.actions.includes('edit') ? editFor : undefined} /></div>{/if}
+<!-- Always in view: the details scroll behind it, and its list scrolls by itself. -->
+<div class={['dock', { listed: details?.live && !details.error, shown: watching }]}>
+{#if details?.live && !details.error}<div class="box" bind:this={box}><NetworkActivity ref={m.ref} denied={details.denied} {busy} {mark} bind:open={watching} bind:read={network} again={readAgain} review={reviewRule} /></div>{/if}
 <div class="news">
   {@render progress()}
   {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}
@@ -446,6 +442,7 @@
   {#if removal && !removal.error}
     <RemoveReview review={removal} save={m.actions.includes('save') ? save : undefined} {busy} confirm={confirmRemoval} cancel={() => decline('remove')} />
   {/if}
+</div>
 </div>
 </div>
 </div>

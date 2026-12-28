@@ -1,6 +1,7 @@
 package scuro
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -48,8 +49,10 @@ func TestNetworkActivity(t *testing.T) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
 	}
-	if last := h.calls[len(h.calls)-1]; !slices.Equal(last, []string{"net", "activity", "-json", "-instance", "boot", "@dev"}) {
-		t.Errorf("%q", last)
+	if !slices.ContainsFunc(h.calls, func(args []string) bool {
+		return slices.Equal(args, []string{"net", "activity", "-json", "-instance", "boot", "@dev"})
+	}) {
+		t.Errorf("%q", h.calls)
 	}
 	if a := s.NetworkActivity(ref(t, s, "web")); a.Error == nil {
 		t.Errorf("a stopped machine: %+v", a)
@@ -115,7 +118,7 @@ func TestNetworkActivity(t *testing.T) {
 
 func TestReviewRule(t *testing.T) {
 	s, h := local(t, dev("boot"))
-	h.features = []string{netActivity, allowRead}
+	h.features, h.policy = []string{netActivity, allowRead}, devPolicy
 	at := "2026-01-01T00:00:10Z"
 	entry := func(host string, port int, code string, can bool) object {
 		return object{"host": host, "port": port, "kind": "refused", "code": code, "count": 1, "last_seen": at, "last_seq": 7, "can_allow_read": can}
@@ -151,19 +154,19 @@ func TestReviewRule(t *testing.T) {
 	if a.Error != nil || a.Epoch != "e" || a.Seq != 9 || len(a.Rows) != 5 {
 		t.Fatalf("%+v", a)
 	}
-	for i, want := range []struct{ read, full bool }{{true, false}, {}, {false, true}, {false, true}, {}} {
+	for i, want := range []struct{ read, full bool }{{true, false}, {}, {false, true}, {false, true}, {false, true}} {
 		if r := a.Rows[i]; r.Read != want.read || r.Full != want.full || r.Seq != 7 || r.Site == "" {
 			t.Errorf("%+v", r)
 		}
 	}
 	// Only a row that Scuro offers can start a review.
 	for _, site := range []string{"", "files.example.org:443", a.Rows[1].Site, a.Rows[2].Site, a.Rows[4].Site} {
-		if c := s.ReviewRule(site); c.Error == "" || c.Token != "" {
+		if c := s.ReviewRule(site, "read"); c.Error == "" || c.Token != "" {
 			t.Errorf("%q: %+v", site, c)
 		}
 	}
 	site := a.Rows[0].Site
-	c := s.ReviewRule(site)
+	c := s.ReviewRule(site, "read")
 	if c.Error != "" || c.Token == "" || c.Rule != "files.example.org:443" || c.Unclear || c.LiveOnly || len(c.Now) != 1 || len(c.Next) != 0 {
 		t.Fatalf("%+v", c)
 	}
@@ -198,7 +201,7 @@ func TestReviewRule(t *testing.T) {
 		"it restarted": {nil, result{exit: 1, stderr: "Error: dev has stopped, restarted or was replaced\n"}, rejected, "Nothing was applied"},
 	} {
 		dry, answer, applied = x.dry, x.answer, nil
-		c := s.ReviewRule(site)
+		c := s.ReviewRule(site, "read")
 		out := s.ApplyPolicy(c.Token)
 		if out.Status != x.status || !strings.Contains(out.Message, x.message) || len(applied) != 1 || strings.Contains(out.Message, "example.org") {
 			t.Errorf("%s: %+v %d", name, out, len(applied))
@@ -214,7 +217,7 @@ func TestReviewRule(t *testing.T) {
 	if a := s.NetworkActivity(ref(t, s, "dev")); a.Rows[0].Read {
 		t.Error("offered without the feature")
 	}
-	if c := s.ReviewRule(site); c.Error == "" {
+	if c := s.ReviewRule(site, "read"); c.Error == "" {
 		t.Error("an old list was accepted")
 	}
 }
@@ -249,5 +252,92 @@ func TestAllNetworkActivity(t *testing.T) {
 	answer = reply(object{"schema_version": 1, "name": "dev", "supported": true, "instance": "another"})
 	if a := s.AllNetworkActivity(); len(a.Machines) != 1 || a.Machines[0].Problem == "" || a.Machines[0].Rows == nil {
 		t.Errorf("%+v", a)
+	}
+}
+
+func TestAllowAndBlockSites(t *testing.T) {
+	s, h := local(t, dev("boot"))
+	h.features = []string{netActivity, allowRead}
+	doc, _ := decode([]byte(devPolicy))
+	doc["network"].(map[string]any)["egress"] = []object{
+		{"host": "api.example.com", "ports": []int{80, 443}, "access": "read_only"},
+		{"host": "files.example.com", "ports": []int{443}, "access": "full"},
+		{"host": "*.debian.org", "ports": []int{443}, "access": "read_only"},
+		{"cidr": "203.0.113.0/24", "ports": []int{443}, "access": "full"},
+	}
+	text, _ := json.Marshal(doc)
+	h.policy = string(text)
+	entry := func(host string, port int, kind, code string) object {
+		return object{"host": host, "port": port, "kind": kind, "code": code, "count": 1, "last_seen": "2026-01-01T00:00:10Z"}
+	}
+	h.before = func(args []string) *result {
+		if args[0] != "net" {
+			return nil
+		}
+		r := reply(object{"schema_version": 1, "name": "dev", "supported": true, "instance": "boot", "since": "2026-01-01T00:00:10Z", "vm_events": object{}, "entries": []object{
+			entry("api.example.com", 443, "opened", "opened"), entry("api.example.com", 443, "request_refused", "method_not_allowed"),
+			entry("files.example.com", 443, "opened", "opened"), entry("files.example.com", 443, "request_refused", "method_not_allowed"),
+			entry("deb.debian.org", 443, "opened", "opened"), entry("debian.org", 443, "opened", "opened"),
+			entry("203.0.113.9", 443, "opened", "opened"), entry("198.51.100.7", 443, "refused", "address_not_allowed"),
+			entry("10.0.0.7", 443, "refused", "address_not_allowed"), entry("github.com", 22, "refused", "no_rule"), entry("other.example.com", 443, "failed", "name_not_found"),
+		}})
+		return &r
+	}
+	s.Overview()
+	a := s.NetworkActivity(ref(t, s, "dev"))
+	if a.Error != nil || len(a.Rows) != 11 {
+		t.Fatalf("%+v", a)
+	}
+	for i, want := range []struct{ full, block bool }{{false, true}, {true, false}, {false, true}, {}, {false, true}, {}, {false, true}, {true, false}, {}, {true, false}, {}} {
+		if r := a.Rows[i]; r.Read || r.Full != want.full || r.Block != want.block {
+			t.Errorf("%+v", r)
+		}
+	}
+	if !strings.Contains(string(a.Rows[5].Note), "any more") {
+		t.Errorf("%+v", a.Rows[5])
+	}
+	for _, x := range []struct {
+		row    int
+		action string
+	}{{0, "read"}, {0, ""}, {3, "full"}, {5, "block"}, {8, "full"}, {10, "full"}} {
+		if c := s.ReviewRule(a.Rows[x.row].Site, x.action); c.Error == "" || c.Token != "" {
+			t.Errorf("%+v: %+v", x, c)
+		}
+	}
+	rules := func() string {
+		doc, _ := decode([]byte(h.policy))
+		text, _ := json.Marshal(doc["network"].(map[string]any)["egress"])
+		return string(text)
+	}
+	before := h.policy
+	const api, files, deb, addr = `{"access":"read_only","host":"api.example.com","ports":[80,443]}`, `{"access":"full","host":"files.example.com","ports":[443]}`,
+		`{"access":"read_only","host":"*.debian.org","ports":[443]}`, `{"access":"full","cidr":"203.0.113.0/24","ports":[443]}`
+	const api80 = `{"access":"read_only","host":"api.example.com","ports":[80]}`
+	for _, x := range []struct {
+		row          int
+		action, wide string
+		want         []string
+	}{
+		{0, "block", "", []string{api80, files, deb, addr}},
+		{2, "block", "", []string{api, deb, addr}},
+		{4, "block", "*.debian.org", []string{api, files, addr}},
+		{6, "block", "203.0.113.0/24", []string{api, files, deb}},
+		{1, "full", "", []string{api80, files, deb, addr, `{"access":"full","host":"api.example.com","ports":[443]}`}},
+		{7, "full", "", []string{api, files, deb, addr, `{"access":"full","cidr":"198.51.100.7/32","ports":[443]}`}},
+	} {
+		h.policy = before
+		c := s.ReviewRule(a.Rows[x.row].Site, x.action)
+		if c.Error != "" || c.Token == "" || c.Rule != "" || (x.wide == "") != (len(c.Wide) == 0) || x.wide != "" && string(c.Wide[0]) != x.wide {
+			t.Fatalf("%+v: %+v", x, c)
+		}
+		if h.policy != before {
+			t.Fatal("a review changed the policy")
+		}
+		if out := s.ApplyPolicy(c.Token); out.Status != done || strings.Contains(out.Message, "example") {
+			t.Fatalf("%+v: %+v", x, out)
+		}
+		if want := "[" + strings.Join(x.want, ",") + "]"; rules() != want {
+			t.Errorf("%+v\n%s\n%s", x, rules(), want)
+		}
 	}
 }

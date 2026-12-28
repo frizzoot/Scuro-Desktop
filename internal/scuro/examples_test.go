@@ -279,7 +279,7 @@ func TestReadScuro(t *testing.T) {
 	if a.Error != nil || a.Missing != "" || len(a.Rows) != 3 || len(a.Events) != 3 {
 		t.Fatalf("%+v", a)
 	}
-	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request", "NetworkActivityRow.Full")
+	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request", "NetworkActivityRow.Full", "NetworkActivityRow.Block")
 	h.instead["net-activity"] = "net-activity-old-service"
 	if a := s.NetworkActivity(web); a.Error != nil || a.Missing == "" {
 		t.Errorf("%+v", a)
@@ -400,7 +400,7 @@ func TestChangeScuro(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	is("apply", done, s.ApplyPolicy(c.Token))
-	c = s.ReviewRule(s.NetworkActivity(web).Rows[0].Site)
+	c = s.ReviewRule(s.NetworkActivity(web).Rows[0].Site, "read")
 	if c.Error != "" || c.Rule != "files.example.org:443" || !c.LiveOnly || c.Unclear || len(c.Now) != 1 || len(c.Next) != 0 {
 		t.Errorf("%+v", c)
 	}

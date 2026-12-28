@@ -130,6 +130,8 @@ question opens. These rules keep the controls where they are.
   and reason. It stays at the bottom, above the details that scroll.
 - `slots` in `finder.ts` gives each action of a machine one place. An action that
   is not possible is disabled, not left out.
+- `.dock` keeps the network activity of a machine at the bottom, with a fixed height
+  when it is open. Its list scrolls by itself. `.news` is then above it.
 - An answer of a check has a line of its own. Columns and buttons with a value
   that changes have a minimum width.
 
@@ -272,7 +274,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
 | `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
-| `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read` | Exit 0 for that hostname. Nothing changes. |
+| `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read`. For full access and for **Block**, `scuro policy show -json @NAME` and then the dry run of an edited policy, as in `ReviewEdit` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
@@ -316,8 +318,12 @@ only on Home and Network, and nothing waits for it. It has no references for
 `ReviewRule`, so a rule always starts from the list of one machine.
 
 The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
-sites of the latest list, and only those that Scuro offers. Do not decide in Desktop
-if a rule is possible. Full access is never one click: the row opens **Edit Policy**.
+sites of the latest list, with the actions that each row offers. Only Scuro decides if
+read-only access is possible. For full access and for **Block**, Desktop compares the row
+with the policy in force, in the same way as the router of Scuro, and Scuro checks the
+edited policy. No access changes with one click: each action opens a review, and the
+review of full access warns that programs can send any data. A rule that is closed for
+one site and allows others is named in the review.
 When a rule is in force, the page reads the list once and keeps `epoch` and `seq`. A
 row for this site with the kind `opened` and a higher `last_seq` in the same epoch is a
 new connection. Another epoch, or a list that lost rows without such a row, is an unknown

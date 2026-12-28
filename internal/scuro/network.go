@@ -3,6 +3,7 @@ package scuro
 import (
 	"encoding/json"
 	"net"
+	"net/netip"
 	"regexp"
 	"slices"
 	"strconv"
@@ -53,15 +54,19 @@ type NetworkActivityRow struct {
 	Seq     int64 `json:"seq"`
 	// Read: ReviewRule can review a read-only rule for it.
 	Read bool `json:"read"`
-	// Full: it needs full access, which only an edit of the policy gives.
+	// Full: ReviewRule can review full access, because less is not enough.
 	Full bool `json:"full"`
+	// Block: a rule allows it now, and ReviewRule can review its end.
+	Block bool `json:"block"`
 }
 
-// site is a destination that ReviewRule can add. Its host stays as Scuro
-// reported it.
+// site is a destination that ReviewRule can allow or block. Its host stays as
+// Scuro reported it. Each flag is an action that a row offers.
 type site struct {
-	id   identity
-	dest string
+	id                identity
+	host              string
+	port              int
+	read, full, block bool
 }
 
 // siteName is the form of a host in a rule. Scuro checks it in full.
@@ -120,6 +125,7 @@ func (s *Session) NetworkActivity(ref string) NetworkActivity {
 	case failure != "":
 		return NetworkActivity{Error: &Problem{kindRetry, failure}}
 	}
+	c.offer(id, a.Rows, sites)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.gen != c.gen {
@@ -186,7 +192,8 @@ func (s *Session) AllNetworkActivity() AllActivity {
 				all[i].Rows = []NetworkActivityRow{}
 			}
 			for j := range all[i].Rows { // no rule starts from here
-				all[i].Rows[j].Site, all[i].Rows[j].Read, all[i].Rows[j].Full = "", false, false
+				r := &all[i].Rows[j]
+				r.Site, r.Read, r.Full, r.Block = "", false, false, false
 			}
 		})
 	}
@@ -204,20 +211,145 @@ func (s *Session) AllNetworkActivity() AllActivity {
 	return AllActivity{Machines: all}
 }
 
-// ReviewRule previews read-only access to one refused site: for the rules in
-// force, and for the next start. The page sends the reference of a row.
-func (s *Session) ReviewRule(ref string) Comparison {
+// offer compares the rows with the rules in force. It keeps full access only
+// where it is missing, and finds the sites that a rule allows. Without a
+// policy that Desktop can edit, there is neither.
+func (c scope) offer(id identity, rows []NetworkActivityRow, sites map[string]site) {
+	var egress []any
+	known := false
+	if slices.Contains(id.actions, EditPolicy) && slices.ContainsFunc(rows, func(r NetworkActivityRow) bool { return r.Full || r.Block }) {
+		if d := c.draft(id); d.Error == "" && d.ReadOnly == "" && d.Live {
+			doc, _ := d.open()
+			egress, _ = doc["network"].(map[string]any)["egress"].([]any)
+			known = true
+		}
+	}
+	for i := range rows {
+		r := &rows[i]
+		at := sites[r.Site]
+		allowed, full := false, false
+		for _, e := range egress {
+			if covers, _ := matches(e, at.host, at.port); covers {
+				allowed = true
+				full = full || e.(map[string]any)["access"] != "read_only"
+			}
+		}
+		if r.Block && known && !allowed {
+			r.Note = "The policy does not allow this any more."
+		}
+		r.Full = r.Full && known && !full
+		r.Block = r.Block && allowed
+		at.read, at.full, at.block = at.read || r.Read, at.full || r.Full, at.block || r.Block
+		if at.host != "" {
+			sites[r.Site] = at
+		}
+	}
+}
+
+// matches reports if a rule of a policy covers a destination, and if it covers
+// no other name or address. It follows the router of Scuro: a name matches
+// only names, and an address only ranges.
+func matches(rule any, host string, port int) (covers, exact bool) {
+	e, _ := rule.(map[string]any)
+	ports, _ := e["ports"].([]any)
+	if host == "" || !slices.Contains(ports, any(json.Number(strconv.Itoa(port)))) {
+		return false, false
+	}
+	if addr, err := netip.ParseAddr(host); err == nil {
+		text, _ := e["cidr"].(string)
+		prefix, err := netip.ParsePrefix(text)
+		return err == nil && prefix.Contains(addr.Unmap()), err == nil && prefix.IsSingleIP()
+	}
+	name, _ := e["host"].(string)
+	name = strings.ToLower(name)
+	if name == host {
+		return true, true
+	}
+	suffix, ok := strings.CutPrefix(name, "*")
+	return ok && (suffix == "" || strings.HasPrefix(suffix, ".") && strings.HasSuffix(host, suffix)), false
+}
+
+// close takes the port out of the rules that cover a destination. A rule
+// without a port goes. wide are the closed rules that allow other sites too.
+// With exact, those stay.
+func (at site) close(network map[string]any, exact bool) (wide []displayText, changed bool) {
+	list, _ := network["egress"].([]any)
+	kept := []any{}
+	for _, rule := range list {
+		covers, only := matches(rule, at.host, at.port)
+		if !covers || exact && !only {
+			kept = append(kept, rule)
+			continue
+		}
+		changed = true
+		e := rule.(map[string]any)
+		if !only {
+			name, _ := e["host"].(string)
+			cidr, _ := e["cidr"].(string)
+			wide = append(wide, displayText(line(name+cidr)))
+		}
+		ports := slices.DeleteFunc(slices.Clone(e["ports"].([]any)), func(p any) bool { return p == any(json.Number(strconv.Itoa(at.port))) })
+		if len(ports) != 0 {
+			e["ports"] = ports
+			kept = append(kept, e)
+		}
+	}
+	put(network, "egress", kept)
+	return wide, changed
+}
+
+// reviewSite previews full access to one site, or its end, as an edit of the
+// policy in force.
+func (c scope) reviewSite(at site, block bool) Comparison {
+	d := c.draft(at.id)
+	if d.Error != "" || d.ReadOnly != "" {
+		return Comparison{Error: d.Error + d.ReadOnly}
+	}
+	doc, ok := d.open()
+	if !ok || !d.Live {
+		return Comparison{Error: incompatible}
+	}
+	network := doc["network"].(map[string]any)
+	wide, changed := at.close(network, !block)
+	if block && !changed {
+		return Comparison{Error: "The policy does not allow this site any more. Refresh the network activity."}
+	}
+	if !block {
+		entry, problem := NewInternet{Host: at.host, Ports: strconv.Itoa(at.port)}.rule(d.CanFull)
+		if problem != "" {
+			return Comparison{Error: problem}
+		}
+		list, _ := network["egress"].([]any)
+		put(network, "egress", append(list, entry))
+	}
+	text, err := json.Marshal(doc)
+	if err != nil {
+		return Comparison{Error: incompatible}
+	}
+	r := c.compare(at.id, source{text: append(text, '\n')})
+	r.Wide, r.ReplacesSaved = wide, d.SavedDiffers
+	return r
+}
+
+// ReviewRule previews one change for a site in the list, for the rules in force
+// and for the next start: read-only access ("read"), full access ("full") or
+// none ("block"). The page sends the reference of a row.
+func (s *Session) ReviewRule(ref, action string) Comparison {
 	s.mu.Lock()
 	want, ok := s.sites[ref]
 	s.mu.Unlock()
-	if !ok {
+	if !ok || !map[string]bool{"read": want.read, "full": want.full, "block": want.block}[action] {
 		return Comparison{Error: "This list is no longer current. Refresh the network activity."}
 	}
 	c, id, problem := s.lookup(want.id.ref)
 	if problem != nil {
 		return Comparison{Error: problem.Message}
 	}
-	return s.keepReview(c, c.compare(id, source{read: want.dest}))
+	want.id = id
+	if action != "read" {
+		return s.keepReview(c, c.reviewSite(want, action == "block"))
+	}
+	return s.keepReview(c, c.compare(id, source{read: net.JoinHostPort(want.host, strconv.Itoa(want.port))}))
 }
 
 // netEntry is one row of scuro net activity.
@@ -264,10 +396,19 @@ func (c scope) networkActivity(r result, id identity) (NetworkActivity, map[stri
 		row := e.row()
 		if e.Host != "" {
 			row.Site = digest(id.ref, e.Host, e.Port)
+			addr, err := netip.ParseAddr(e.Host)
+			if err == nil && e.Code == "address_not_allowed" {
+				row.Full = addr.IsGlobalUnicast() && !private(netip.PrefixFrom(addr.Unmap(), addr.Unmap().BitLen()))
+			}
+			if err == nil || siteName.MatchString(e.Host) {
+				sites[row.Site] = site{id: id, host: e.Host, port: e.Port}
+				row.Block = e.Kind == "opened"
+			} else {
+				row.Full = false
+			}
 		}
 		if e.Read && c.has(allowRead) && siteName.MatchString(e.Host) {
 			row.Read = true
-			sites[row.Site] = site{id, net.JoinHostPort(e.Host, strconv.Itoa(e.Port))}
 		}
 		out.Rows = append(out.Rows, row)
 	}
@@ -296,7 +437,8 @@ func (e netEntry) row() NetworkActivityRow {
 		Request: e.Kind == "request_refused", Count: e.Count, Last: e.Last.Unix(), Seq: e.Seq}
 	if e.Code == "no_rule" && e.Port == 22 {
 		row.Full, row.Note = true, "Git over SSH and other SSH connections need full access."
-	} else if e.Code == "method_not_allowed" {
+	} else if e.Code == "method_not_allowed" || e.Code == "no_rule" && e.Port != 443 {
+		// Read-only access works only with TLS on port 443.
 		row.Full = true
 	}
 	if e.Host != "" {

@@ -49,6 +49,17 @@ for (const [width, height] of [[1024, 680], [740, 520]]) {
   })
 }
 
+test('messages and questions do not move the open network activity', async t => {
+  const { page, errors, dialog, button, answer, still } = await open(t, 740, 520)
+  await page.getByRole('button', { name: 'Development', exact: true }).first().click()
+  await dialog.locator('.network summary').click()
+  await button('Allow files.example.org:443').waitFor()
+  await answer('OpenTerminal', { error: 'The terminal did not open.', command: 'scuro ssh @dev' })
+  await still(() => button('Open Terminal').click(), dialog.getByText('The terminal did not open.'))
+  await still(() => button('Stop').click(), dialog.getByRole('alertdialog').getByText('Stop Development?'))
+  assert.deepEqual(errors, [])
+})
+
 test('each action of a machine keeps its place when the state changes', async t => {
   const { page, errors, dialog } = await open(t)
   const side = () => dialog.locator('.side button').evaluateAll(all => all.map(el => [el.innerText.trim(), Math.round(el.getBoundingClientRect().top)]))

@@ -412,8 +412,10 @@ export interface NetworkActivityRow {
   last: number
   seq: number
   read: boolean // ReviewRule can review a read-only rule
-  full: boolean // it needs full access
+  full: boolean // ReviewRule can review full access
+  block: boolean // a rule allows it now, and ReviewRule can review its end
 }
+export type SiteAction = 'read' | 'full' | 'block'
 
 // All running machines of this account, only for information.
 export interface AllActivity {
@@ -439,7 +441,7 @@ export function allRows(data: Overview, all: AllActivity | undefined) {
 }
 
 // The place in the record when a reviewed rule was in force.
-export interface Mark { site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
+export interface Mark { action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.
 export interface Rules {
@@ -523,6 +525,8 @@ export interface Comparison {
   only_removes: boolean
   rule?: string // the one read-only site that this review adds
   live_only?: boolean // Scuro cannot save the rule for the next start
+  wide?: string[] | null // closed rules that allow other sites too
+  replaces_saved?: boolean // the policy for the next start is different now
 }
 
 // The policy of one machine, open for an edit. The rows keep their order.
@@ -665,7 +669,7 @@ interface Bridge {
   MachineDetails(ref: string): Promise<Details>
   NetworkActivity(ref: string): Promise<NetworkActivity>
   AllNetworkActivity(): Promise<AllActivity>
-  ReviewRule(site: string): Promise<Comparison>
+  ReviewRule(site: string, action: SiteAction): Promise<Comparison>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>
   PreviewMachine(form: MachineForm): Promise<Plan>

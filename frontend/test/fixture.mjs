@@ -83,9 +83,9 @@ export async function desktop(t, platform = 'linux', extra = {}) {
     window.network = {
       error: null, missing: '', since: 1700000000, epoch: 'e', seq: 9, dropped: 0, events: [{ text: 'Too many new connections', count: 2 }],
       rows: [
-        { site: 'files', seq: 9, read: true, full: false, dest: 'files.example.org:443', result: 'No rule for this destination', note: '', tone: 'warning', request: false, count: 2, last: 1700000100 },
-        { site: 'api-b', seq: 8, read: false, full: false, dest: '<b>api.example.com</b>:443', result: 'Opened', note: '', tone: 'ok', request: false, count: 1200, last: 1700000090 },
-        { site: 'api', seq: 7, read: false, full: true, dest: 'api.example.com:443', result: 'Method not allowed', note: 'Read-only access does not allow this request.', tone: 'warning', request: true, count: 1, last: 1700000080 },
+        { site: 'files', seq: 9, read: true, full: false, block: false, dest: 'files.example.org:443', result: 'No rule for this destination', note: '', tone: 'warning', request: false, count: 2, last: 1700000100 },
+        { site: 'api-b', seq: 8, read: false, full: false, block: true, dest: '<b>api.example.com</b>:443', result: 'Opened', note: '', tone: 'ok', request: false, count: 1200, last: 1700000090 },
+        { site: 'api', seq: 7, read: false, full: true, block: false, dest: 'api.example.com:443', result: 'Method not allowed', note: 'Read-only access does not allow this request.', tone: 'warning', request: true, count: 1, last: 1700000080 },
       ],
     }
     window.all = { missing: 'This version of Scuro does not record network activity.', machines: [] }

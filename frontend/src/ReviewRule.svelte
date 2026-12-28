@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import PolicyReview from './PolicyReview.svelte'
-  import { desktop, type Comparison, type Machine, type NetworkActivityRow, type Outcome } from './desktop'
+  import { desktop, type Comparison, type Machine, type NetworkActivityRow, type Outcome, type SiteAction } from './desktop'
 
-  // One read-only rule for a site that Scuro refused. Nothing changes until the
+  // Access to one site of the list, or its end. Nothing changes until the
   // user applies the review.
-  let { m, row, busy, apply, close, news }: {
-    m: Machine, row: NetworkActivityRow, busy: boolean, apply: (m: Machine, token: string) => Promise<Outcome | undefined>,
+  let { m, row, action, busy, apply, close, news }: {
+    m: Machine, row: NetworkActivityRow, action: SiteAction, busy: boolean, apply: (m: Machine, token: string) => Promise<Outcome | undefined>,
     close: (outcome?: Outcome, review?: Comparison) => void, news: Snippet,
   } = $props()
   let alive = true
@@ -14,7 +14,7 @@
 
   async function open() {
     review = undefined
-    const next = await desktop().ReviewRule(row.site).catch(() => ({ error: 'Desktop could not read the review. Try again.' }) as Comparison)
+    const next = await desktop().ReviewRule(row.site, action).catch(() => ({ error: 'Desktop could not read the review. Try again.' }) as Comparison)
     if (alive) review = next
   }
   onMount(() => {
@@ -31,15 +31,23 @@
   }
 </script>
 
-<h3 tabindex="-1" {@attach title => title.focus()}>Review Rule</h3>
+<h3 tabindex="-1" {@attach title => title.focus()}>{action === 'block' ? 'Block Site' : 'Allow Site'}</h3>
 <dl>
   <dt>Site</dt><dd>{row.dest}</dd>
-  <dt>Access</dt><dd>Read-only</dd>
+  <dt>Access</dt><dd>{{ read: 'Read-only', full: 'Full', block: 'None' }[action]}</dd>
 </dl>
 <div class="dialog-body">
+  {#if action === 'block'}
+  <p>Programs in the machine can then not connect to this site any more. Open connections to it are closed.</p>
+  {#if review?.wide?.length}<div class="notice warning">{review.wide.length === 1 ? 'A rule allows' : 'Rules allow'} more than this site: {review.wide.join(', ')}.
+    To block it, this change closes the same port for all of them.</div>{/if}
+  {:else}
   <p>Scuro has not looked up this name. Check that it is the site that you want.</p>
-  <p>Programs in the machine can then read from this site. They can still send data to it in web addresses and headers.
-    A git clone over HTTPS and most APIs need full access, which only Edit Policy can give.</p>
+  {#if action === 'full'}<p>Programs in the machine can then send any data to this site. Read-only access is not enough for this connection.</p>
+  {:else}<p>Programs in the machine can then read from this site. They can still send data to it in web addresses and headers.
+    A git clone over HTTPS and most APIs need full access, which <b>Edit Policy</b> can give.</p>{/if}
+  {/if}
+  {#if review?.replaces_saved}<div class="notice warning">The policy saved for the next start is different. This change starts from the rules in force and replaces the saved policy.</div>{/if}
 </div>
 {#if !review}
   <p class="empty" role="status" aria-busy="true">Reading the review…</p>

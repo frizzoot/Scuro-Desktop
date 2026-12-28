@@ -32,6 +32,12 @@ type Comparison struct {
 	Rule displayText `json:"rule"`
 	// LiveOnly: Scuro cannot save the change for the next start.
 	LiveOnly bool `json:"live_only"`
+	// Wide are the rules that this review closes for one site, and that allow
+	// other sites too.
+	Wide []displayText `json:"wide"`
+	// ReplacesSaved: the policy saved for the next start is different, and this
+	// change replaces it.
+	ReplacesSaved bool `json:"replaces_saved"`
 
 	gen  int
 	id   identity
