@@ -22,7 +22,8 @@
       "internet.full",
       "logs.follow",
       "net.activity",
-      "policy.allow.read"
+      "policy.allow.read",
+      "vault.backup.json"
     ]
   }
 }
