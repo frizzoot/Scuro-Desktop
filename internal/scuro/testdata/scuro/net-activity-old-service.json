@@ -1,0 +1,18 @@
+{
+  "command": [
+    "scuro",
+    "net",
+    "activity",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "name": "web",
+    "supported": false
+  },
+  "errors": "Error: The running Scuro service is older than this command and does not record network activity\n    Hint: Stop the VMs, then restart the services: sudo systemctl restart scuro-helper.service scuro.service\n    Hint: Recent refusals: scuro info web\n"
+}

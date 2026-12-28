@@ -16,8 +16,6 @@ test('inventory, host checks and refresh', async t => {
   // Text from Scuro stays text. A policy setting is not an observation.
   await dialog.getByText('<b>deb.debian.org</b> 443 [read-only]').waitFor()
   await dialog.getByText('+ egress to example.com:443').waitFor()
-  await dialog.getByText('Recent Refusals (1)').click()
-  await dialog.getByText('No rule').waitFor()
   await page.keyboard.press('Escape')
   await page.getByText('Overview', { exact: true }).waitFor()
   assert.ok(await button('Development').evaluate(el => document.activeElement === el))

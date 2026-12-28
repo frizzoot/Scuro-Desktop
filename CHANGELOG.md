@@ -2,6 +2,11 @@
 
 ## v0.1.0-alpha.3 (in development)
 
+- The details of a running machine have **Network Activity**: the sites that its
+  programs tried to reach, with the exact result, a count and the last time. The
+  list is read when you open it or select **Refresh**. This needs Scuro
+  v0.1.0-alpha.3. With an older one, the recent refusals are there.
+
 ## v0.1.0-alpha.2
 
 - The check of the measured boot lists its parts: the record of the virtual TPM, the

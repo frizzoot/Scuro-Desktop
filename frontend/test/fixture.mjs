@@ -80,6 +80,14 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       denied: [{ at: 1700000000, kind: 'connect', dest: 'example.com:443', reason: 'No rule' }],
       copy: 'ssh',
     }
+    window.network = {
+      error: null, missing: '', since: 1700000000, dropped: 0, events: [{ text: 'Too many new connections', count: 2 }],
+      rows: [
+        { dest: 'files.example.org:443', result: 'No rule for this destination', note: '', tone: 'warning', request: false, count: 2, last: 1700000100 },
+        { dest: '<b>api.example.com</b>:443', result: 'Opened', note: '', tone: 'ok', request: false, count: 1200, last: 1700000090 },
+        { dest: 'api.example.com:443', result: 'Method not allowed', note: 'Read-only access does not allow this request.', tone: 'warning', request: true, count: 1, last: 1700000080 },
+      ],
+    }
     window.recipe = {
       error: '', cancelled: false, ref: 'recipe-1', file: '', valid: true, problems: [], name: 'debian', image: 'debian', host_ssh: true,
       images: [{ name: 'debian', needs_vault: true, needs_scratch: true, needs_login: true, needs_sources: ['deb.debian.org', 'snapshot.debian.org'] }, { name: 'web' }], gpus: [],
@@ -92,6 +100,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       Overview: () => structuredClone(window.reply),
       About: () => ({ version: 'v0.1.0', revision: '0123456789ab' }),
       MachineDetails: () => window.details,
+      NetworkActivity: () => window.network,
       CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
       CheckPeer: () => ({ ok: true, message: 'lab answered with the key that this host trusts.' }),
       OpenTerminal: () => ({ error: '', command: '' }),

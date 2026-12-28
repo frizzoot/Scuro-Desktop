@@ -51,7 +51,10 @@ func (d *Desktop) Overview() scuro.Overview                 { return d.session.O
 func (d *Desktop) Targets() scuro.Targets                   { return d.session.Targets() }
 func (d *Desktop) SelectTarget(name string) scuro.Selection { return d.session.Select(name) }
 func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.Details(ref) }
-func (d *Desktop) ReadRecipe(ref string) scuro.Recipe       { return d.session.ReadRecipe(ref) }
+func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
+	return d.session.NetworkActivity(ref)
+}
+func (d *Desktop) ReadRecipe(ref string) scuro.Recipe { return d.session.ReadRecipe(ref) }
 func (d *Desktop) PreviewMachine(n scuro.NewMachine) scuro.Plan {
 	return d.session.PreviewNew(n)
 }

@@ -9,6 +9,7 @@
   import CopyFiles from './CopyFiles.svelte'
   import CheckLine from './CheckLine.svelte'
   import CopyText from './CopyText.svelte'
+  import NetworkActivity from './NetworkActivity.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
   import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type CopyRequest, type Details, type Launch, type Machine, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
 
@@ -358,19 +359,10 @@
       </div>
     </details>
   {/if}
-  {#if details.denied?.length}
-    <details>
-      <summary>Recent Refusals ({details.denied.length})</summary>
-      <dl>
-        {#each details.denied as d}
-          <dt>{new Date(d.at * 1000).toLocaleTimeString()}</dt><dd>{d.dest}<small>{[d.kind, d.reason].filter(Boolean).join(' · ')}</small></dd>
-        {/each}
-      </dl>
-    </details>
-  {/if}
 {/if}
 </div>
 </div>
+{#if details?.live && !details.error}<NetworkActivity ref={m.ref} denied={details.denied} />{/if}
 <div class="news">
   {@render progress()}
   {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}

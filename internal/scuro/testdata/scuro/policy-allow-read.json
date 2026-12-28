@@ -1,0 +1,32 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "apply",
+    "-y",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "-base",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "-allow-read",
+    "files.example.org:443",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "changes": [
+      "+ egress to files.example.org:443 (read-only)"
+    ],
+    "closed": 0,
+    "dry_run": false,
+    "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "live": true,
+    "name": "web",
+    "save_failed": false,
+    "saved_changes": [],
+    "saved_differs": true
+  },
+  "errors": "Changes to the running VM web:\n    Read-only site  files.example.org:443\n    Added           egress to files.example.org:443 (read-only)\nWarning: This change cannot be saved for the next start. No saved definition of this VM belongs to its owner\n"
+}

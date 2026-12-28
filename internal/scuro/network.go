@@ -1,0 +1,169 @@
+package scuro
+
+import (
+	"encoding/json"
+	"net"
+	"strconv"
+	"time"
+)
+
+// netActivity is the feature of a Scuro that records network activity.
+const netActivity = "net.activity"
+
+// NetworkActivity is what one boot of a machine did on the network. The guest
+// chose the names in it, so they never go into a log, a message or a setting.
+type NetworkActivity struct {
+	Error *Problem `json:"error"`
+	// Missing says why there is no record: this Scuro, or its running service,
+	// is older. Details.Denied has the recent refusals then. It stays empty for
+	// every other error.
+	Missing string `json:"missing"`
+	Since   int64  `json:"since"`
+	// Dropped counts the rows that Scuro removed to make space.
+	Dropped int                  `json:"dropped"`
+	Rows    []NetworkActivityRow `json:"rows"`
+	// Events are refusals without a destination.
+	Events []NetworkEvent `json:"events"`
+}
+
+// NetworkActivityRow is one destination with one result.
+type NetworkActivityRow struct {
+	Dest   displayText `json:"dest"`
+	Result string      `json:"result"`
+	Note   string      `json:"note"`
+	Tone   string      `json:"tone"` // ok, warning or error
+	// Request: the row counts HTTP requests on open connections.
+	Request bool  `json:"request"`
+	Count   int   `json:"count"`
+	Last    int64 `json:"last"`
+}
+
+// NetworkEvent is one kind of refusal with its count.
+type NetworkEvent struct {
+	Text  string `json:"text"`
+	Count int    `json:"count"`
+}
+
+// netResults are the words for the results of Scuro, with a note where the
+// words alone do not say what to do.
+var netResults = map[string][2]string{
+	"opened": {"Opened"},
+
+	"address_not_allowed":         {"Address not allowed", "The program used an IP address that no rule has."},
+	"budget_unknown":              {"Data budget unknown", "The service restarted during a budget period."},
+	"budget_used":                 {"Data budget used up"},
+	"inspection_off":              {"Inspection is off", "Read-only rules do not work on this host now."},
+	"name_not_allowed":            {"Name not allowed", "The text is not a valid name, so Scuro did not keep it."},
+	"networking_blocked":          {"Networking blocked by host controls"},
+	"no_rule":                     {"No rule for this destination"},
+	"port_blocked":                {"Port always blocked", "The machine cannot use another DNS server. No rule can open this port."},
+	"port_not_in_rule":            {"Port not in the rule", "A rule has this name with other ports."},
+	"resolves_to_blocked_address": {"Name leads to a blocked address", "A public name with a private address."},
+
+	"connect_failed":   {"Could not connect", "The policy allows it, but the site did not answer."},
+	"guest_tls_failed": {"TLS failed in the machine", "The program does not accept the certificate of Scuro, which read-only access needs."},
+	"name_not_found":   {"Name not found", "DNS has no address for this name."},
+	"site_tls_failed":  {"TLS failed at the site", "The certificate of the site is not valid, or its TLS is too old."},
+
+	"credential_refused":  {"Credential not sent", "A stored secret needs TLS and its own header."},
+	"method_not_allowed":  {"Method not allowed", "Read-only access does not allow this request. A git clone over HTTPS and most APIs need full access."},
+	"policy_changed":      {"Policy changed", "The rule was removed while the connection was open."},
+	"request_limit":       {"Too many requests"},
+	"request_not_allowed": {"Request not allowed"},
+}
+
+// NetworkActivity reads the record of the boot on screen. Nothing changes.
+func (s *Session) NetworkActivity(ref string) NetworkActivity {
+	c, id, problem := s.lookup(ref)
+	if problem != nil {
+		return NetworkActivity{Error: problem}
+	}
+	if !c.has(netActivity) {
+		return NetworkActivity{Missing: "This version of Scuro does not record network activity."}
+	}
+	if (id.state != "running" && id.state != "paused") || !machineID.MatchString(id.boot) {
+		return NetworkActivity{Error: &Problem{kindRetry, "Scuro records network activity only while a machine runs."}}
+	}
+	a, failure := networkActivity(c.read("net", "activity", "-json", "-instance", id.boot, "@"+id.name), id)
+	switch {
+	case !c.current():
+		return NetworkActivity{Error: anotherHost()}
+	case failure != "":
+		return NetworkActivity{Error: &Problem{kindRetry, failure}}
+	}
+	return a
+}
+
+// netEntry is one row of scuro net activity.
+type netEntry struct {
+	Host  string    `json:"host"`
+	Port  int       `json:"port"`
+	Kind  string    `json:"kind"`
+	Code  string    `json:"code"`
+	Count int       `json:"count"`
+	Last  time.Time `json:"last_seen"`
+	Seq   uint64    `json:"last_seq"`
+}
+
+func networkActivity(r result, id identity) (NetworkActivity, string) {
+	var reply struct {
+		Schema    int       `json:"schema_version"`
+		Name      string    `json:"name"`
+		Supported *bool     `json:"supported"`
+		Instance  string    `json:"instance"`
+		Since     time.Time `json:"since"`
+		Dropped   int       `json:"dropped"`
+		Events    struct {
+			Streams   int `json:"too_many_streams"`
+			Rate      int `json:"rate_limited"`
+			Malformed int `json:"malformed"`
+		} `json:"vm_events"`
+		Entries []netEntry `json:"entries"`
+	}
+	if r.problem != "" || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name || reply.Supported == nil {
+		return NetworkActivity{}, r.failure()
+	}
+	if r.exit == 1 && !*reply.Supported {
+		return NetworkActivity{Missing: "The running Scuro service is older than the installed Scuro. It records network activity after its next restart."}, ""
+	}
+	if r.exit != 0 || !*reply.Supported || reply.Instance != id.boot || reply.Entries == nil {
+		return NetworkActivity{}, r.failure()
+	}
+	out := NetworkActivity{Since: reply.Since.Unix(), Dropped: reply.Dropped, Rows: []NetworkActivityRow{}, Events: []NetworkEvent{}}
+	for _, e := range reply.Entries {
+		out.Rows = append(out.Rows, e.row())
+	}
+	for _, e := range []NetworkEvent{
+		{"Too many open connections", reply.Events.Streams},
+		{"Too many new connections", reply.Events.Rate},
+		{"Malformed requests", reply.Events.Malformed},
+	} {
+		if e.Count != 0 {
+			out.Events = append(out.Events, e)
+		}
+	}
+	return out, ""
+}
+
+func (e netEntry) row() NetworkActivityRow {
+	words, ok := netResults[e.Code]
+	if !ok {
+		// A newer Scuro has more results.
+		words[0] = map[string]string{"opened": "Opened", "refused": "Refused", "failed": "Failed", "request_refused": "Request refused"}[e.Kind]
+		if words[0] == "" {
+			words[0] = "Unknown result"
+		}
+	}
+	row := NetworkActivityRow{Dest: "Invalid name", Result: words[0], Note: words[1], Tone: "warning",
+		Request: e.Kind == "request_refused", Count: e.Count, Last: e.Last.Unix()}
+	if e.Host != "" {
+		row.Dest = displayText(line(net.JoinHostPort(e.Host, strconv.Itoa(e.Port))))
+	}
+	switch e.Kind {
+	case "opened":
+		row.Tone = "ok"
+	case "failed":
+		row.Tone = "error"
+	}
+	return row
+}

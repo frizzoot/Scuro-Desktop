@@ -269,6 +269,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckPeer` | `scuro peer ping NAME` | Exit 0. Scuro connected to the paired host and its key is the trusted one. Nothing changes. |
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
+| `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
 | `OpenConsole` | `scuro console @NAME` in a terminal, only if the list says that the machine has a console | The terminal opened. |
@@ -297,6 +298,11 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 `MachineDetails` reads `scuro info -json @NAME` and then the machine list, to
 confirm that the reply belongs to the same boot. `Targets` and `SelectTarget`
 list and select WSL distributions.
+
+A guest chooses the names in its network activity. They stay in the open window:
+never put them in a message, the history, a setting or a log. The page reads
+them only when the user opens the list or selects **Refresh**. A result that
+Desktop does not know shows as its kind, without a note.
 
 `attest`, `logs`, `console` and `forward` take a hostname and no ID of a boot.
 The desktop reads the machine list again and refuses the action, or drops the

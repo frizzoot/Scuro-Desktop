@@ -695,6 +695,14 @@ summary small { font-weight: 400 }
 .related td:first-child { width: auto }
 .related td:not(:first-child) { width: 1%; white-space: nowrap }
 .related p.empty:last-child { padding-bottom: 9px }
+/* The results are sentences. A guest can choose a long name. */
+.network .state { font: inherit; text-transform: none }
+.network .lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space); padding: 0 var(--inset) 9px 0 }
+.network table { table-layout: fixed; min-width: 560px }
+.network td { overflow-wrap: anywhere }
+.network th:nth-child(1) { width: 38% }
+.network th:nth-child(3) { width: 72px }
+.network th:nth-child(4) { width: 180px }
 code.row { display: block; margin-top: 4px }
 .host-button { --wails-draggable: no-drag; font: inherit; color: inherit; padding: 4px 6px; margin-left: -5px; min-width: 0; text-decoration: underline; text-decoration-color: #ffffff60; text-underline-offset: 4px }
 .host-button:hover { color: var(--bright); background: #ffffff14 }

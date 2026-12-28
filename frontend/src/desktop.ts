@@ -371,6 +371,26 @@ export interface Details {
   copy: '' | 'ssh' | 'agent' // how Scuro can copy files now
 }
 
+// What one boot of a machine did on the network.
+export interface NetworkActivity {
+  error: Problem | null
+  missing: string // why this Scuro has no record
+  since: number
+  dropped: number
+  rows: NetworkActivityRow[] | null
+  events: { text: string, count: number }[] | null
+}
+
+export interface NetworkActivityRow {
+  dest: string
+  result: string
+  note: string
+  tone: 'ok' | 'warning' | 'error'
+  request: boolean // HTTP requests on open connections
+  count: number
+  last: number
+}
+
 // What a policy document grants and requires.
 export interface Rules {
   vcpus: number
@@ -583,6 +603,7 @@ interface Bridge {
   Targets(): Promise<{ choices: string[], saved: boolean, error: string }>
   SelectTarget(name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
   MachineDetails(ref: string): Promise<Details>
+  NetworkActivity(ref: string): Promise<NetworkActivity>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>
   PreviewMachine(form: MachineForm): Promise<Plan>

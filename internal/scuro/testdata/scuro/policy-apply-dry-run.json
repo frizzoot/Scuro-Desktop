@@ -20,6 +20,7 @@
     "dry_run": true,
     "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
     "live": true,
+    "live_only": false,
     "name": "web",
     "only_removes": false,
     "save_failed": false,

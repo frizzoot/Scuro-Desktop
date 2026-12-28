@@ -42,7 +42,7 @@ func readExample(t *testing.T, name string) (example, result) {
 func exampleName(args []string) string {
 	name, last := args[0], args[len(args)-1]
 	switch name {
-	case "vault", "disk", "image", "forward", "peer", "project":
+	case "vault", "disk", "image", "forward", "peer", "project", "net":
 		name += "-" + args[1]
 	case "policy":
 		name += "-" + args[1]
@@ -261,6 +261,16 @@ func TestReadScuro(t *testing.T) {
 		t.Fatal(d.Error)
 	}
 	allSet(t, d, "Details.Error")
+	a := s.NetworkActivity(web)
+	if a.Error != nil || a.Missing != "" || len(a.Rows) != 3 || len(a.Events) != 3 {
+		t.Fatalf("%+v", a)
+	}
+	allSet(t, a, "NetworkActivity.Error", "NetworkActivity.Missing", "NetworkActivityRow.Request")
+	h.instead["net-activity"] = "net-activity-old-service"
+	if a := s.NetworkActivity(web); a.Error != nil || a.Missing == "" {
+		t.Errorf("%+v", a)
+	}
+	delete(h.instead, "net-activity")
 	if port := s.CheckPort(web, 8080); !port.OK {
 		t.Error(port)
 	}

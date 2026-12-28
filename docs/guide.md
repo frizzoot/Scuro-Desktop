@@ -110,6 +110,27 @@ them. A check does not change the machine.
   image. A list then shows the result of each part. If one of them fails, do not
   trust the machine. Stop it and read the reason.
 
+### See which sites a machine uses
+
+Open **Network Activity** in the details of a running machine. Each row has a
+site, a result, a count and the last time, newest first. The list does not change by
+itself. Select **Refresh** to read it again.
+
+- **Opened** means that a connection was made. It does not mean that a download or
+  a login worked.
+- **No rule for this destination** means that the policy does not have this site.
+- A note under a result says what it means where the words are not enough.
+- Requests that Scuro refused on an open connection have their own list. A site can
+  be in both.
+
+The list has names, addresses and ports, and never web addresses or content. Scuro
+keeps it in memory only, and it starts again with the machine. Desktop does not store it.
+Connections to other machines and to this host are not in it.
+
+An older Scuro does not have this list. The same place then shows the recent refusals.
+
+### Logs and the console
+
 Two actions open a terminal.
 
 - **Open Logs** shows the last 200 lines of the console in a terminal, and then

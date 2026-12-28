@@ -1,0 +1,33 @@
+{
+  "command": [
+    "scuro",
+    "policy",
+    "apply",
+    "-dry-run",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "-allow-read",
+    "files.example.org:443",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "base": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "changes": [
+      "+ egress to files.example.org:443 (read-only)"
+    ],
+    "closed": 0,
+    "dry_run": true,
+    "hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "live": true,
+    "live_only": true,
+    "name": "web",
+    "only_removes": false,
+    "save_failed": false,
+    "saved_changes": [],
+    "saved_differs": true,
+    "saved_only_removes": false
+  }
+}
