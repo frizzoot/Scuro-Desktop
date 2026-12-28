@@ -122,8 +122,8 @@ window. Select **Refresh** to read it at any other time.
 The tab **Network Activity** on the Network screen has the sites of all your running
 machines, newest first. You can filter it by machine and by result. Select a row to open that
 machine at the same row of its own list. Home shows the last three that were refused or
-failed. The numbers there count rows, and one row can stand for many attempts. If a machine
-could not be read, the list is **Incomplete** and Network gives the reason. Both are read again
+failed. It counts them as problems. One entry can stand for many attempts. If a machine could not
+be read, Home says so and Network gives the reason. Both are read again
 with each refresh of the screen (F5) and with **Refresh** on Network.
 
 - **Opened** means that a connection was made. It does not mean that a download or

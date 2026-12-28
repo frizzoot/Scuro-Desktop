@@ -19,13 +19,13 @@
         {#if view.state === 'reading'}Reading activity…
         {:else if view.state === 'failed'}Unavailable
         {:else}
-          {#if bad.length}{plural(bad.length, 'refused or failed row')} · {plural(good, 'opened row')}
-          {:else if good}{plural(good, 'opened row')} · No refusals or failures shown
-          {:else}No recorded activity to show{/if}
+          {#if bad.length}{plural(bad.length, 'problem')} · {good.toLocaleString()} opened
+          {:else if good}{good.toLocaleString()} opened · No problems
+          {:else}No recorded activity{/if}
           {#if updating}· Updating…{/if}
         {/if}
       </small>
-      {#if view.state === 'ok' && view.problems.length}<small class="warning">Incomplete · {plural(view.problems.length, 'machine')} unreadable</small>{/if}
+      {#if view.state === 'ok' && view.problems.length}<small class="warning">{plural(view.problems.length, 'machine')} unreadable</small>{/if}
       <button class="text-button" onclick={() => navigate('Network', 'Network Activity')}>View Network Activity <Icon name="Arrow" size={14}/></button>
     </div>
     {#if view.state === 'failed'}

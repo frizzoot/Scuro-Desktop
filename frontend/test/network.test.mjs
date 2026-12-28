@@ -350,7 +350,7 @@ test('Home and Network show the activity of all machines', async t => {
   assert.equal(await home.count(), 0) // an older Scuro
   await seen(page)
   await page.keyboard.press('F5')
-  await home.getByText('2 refused or failed rows · 1 opened row').waitFor()
+  await home.getByText('2 problems · 1 opened').waitFor()
   assert.match(await home.locator('.outside-row').first().innerText(), /<b>new\.example\.com<\/b>:443/) // the newest first, and text stays text
   await home.getByRole('button', { name: 'View Network Activity' }).click()
   const rows = page.locator('article tbody tr')
@@ -389,8 +389,8 @@ test('rows of many machines have a machine filter, and open by reference', async
   })
   await f5()
   const home = page.locator('.outside')
-  await home.getByText('1 refused or failed row · 2 opened rows').waitFor() // rows, not times
-  await home.getByText('Incomplete · 1 machine unreadable').waitFor()
+  await home.getByText('1 problem · 2 opened').waitFor() // rows, not times
+  await home.getByText('1 machine unreadable').waitFor()
   await home.getByRole('button', { name: /^files\.example\.org:443, Development, No rule/ }).click()
   const row = page.getByRole('dialog').locator('.network li').filter({ hasText: 'files.example.org' })
   await row.waitFor()
@@ -443,8 +443,8 @@ test('Home says what it knows about quiet and unread machines, and Find opens th
     await home.getByText(text).waitFor()
   }
   const good = { dest: 'a.example.com:443', result: 'Opened', tone: 'ok', note: '', request: false, count: 9, last: 1 }
-  await say([{ ref: 'dev-1', problem: '', rows: [good, { ...good, dest: 'b.example.com:443' }] }], '2 opened rows · No refusals or failures shown')
-  await say([{ ref: 'dev-1', problem: '', rows: [] }], 'No recorded activity to show')
+  await say([{ ref: 'dev-1', problem: '', rows: [good, { ...good, dest: 'b.example.com:443' }] }], '2 opened · No problems')
+  await say([{ ref: 'dev-1', problem: '', rows: [] }], 'No recorded activity')
   await say([{ ref: 'dev-1', problem: 'Daemon busy', rows: null }], 'Development: Daemon busy')
   assert.equal(await home.getByText('No recorded').count(), 0)
   await home.getByRole('button', { name: 'Refresh' }).click()
