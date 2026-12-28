@@ -1,0 +1,44 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "network",
+    "block",
+    "-y",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "network-block",
+    "complete": true,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": true,
+      "traffic_blocked": true,
+      "vm": [
+        {
+          "managed": false,
+          "name": "disk",
+          "state": "paused"
+        },
+        {
+          "gpu": true,
+          "managed": false,
+          "name": "model",
+          "state": "running"
+        },
+        {
+          "managed": false,
+          "name": "web",
+          "state": "running"
+        }
+      ],
+      "vms": false
+    },
+    "error": ""
+  }
+}

@@ -9,7 +9,7 @@ direct connections to its daemon or changes to its storage.
 1. The Svelte interface calls `window.go.main.Desktop.Overview()`. Calls that
    arrive during a read share its result.
 2. The Go adapter verifies the host, then checks the installed CLI. It reads the
-   inventory, the paired hosts, the projects, the host checks and the upgrades at the same time. Each command has its own
+   inventory, the paired hosts, the projects, the host checks, the upgrades and the controls at the same time. Each command has its own
    deadline. An error in one of them does not hide the others.
 3. The adapter returns the fields the interface needs. The frontend replaces
    its snapshot. It searches and filters the snapshot locally. The time in
@@ -28,6 +28,7 @@ direct connections to its daemon or changes to its storage.
 | `scuro doctor -json` | Schema 1 with findings. Exit 0 accompanies `ok: true` and exit 1 accompanies `ok: false`. | Show failed checks with their hints. Treat inconsistent status or malformed JSON as unavailable. |
 | `scuro project ls -json` | Schema 1 with `projects` and `issues`. Exit 0 accompanies no issues and exit 1 accompanies at least one. | Show the projects as unavailable. With issues, show the list as incomplete. |
 | `scuro upgrade -check -json -offline` | Schema 1 with `items` and a matching `outdated` count. Exit 0 accompanies `up_to_date: true` and exit 3 accompanies `up_to_date: false`. | Show the upgrades as unavailable. Exit 2 is a Scuro without this command, so ask for an update. |
+| `scuro control status -json`, only with the feature `control.json` | Exit 0, schema 1 and the scope of this account. | Show no controls and name the gap in the read details. |
 | `scuro peer ls -json` | Exit 0, schema 1 and an array named `peers`, each with a valid name and a full fingerprint. | Show the paired hosts as unavailable. |
 
 The report supplies the machines and related resources in one read. Each
@@ -270,6 +271,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
+| `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
 | `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |

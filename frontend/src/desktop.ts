@@ -274,7 +274,24 @@ export interface Overview {
   projectError: string
   upgrades: { outdated: number, items: Upgrade[] } | null
   upgradeError: string
+  controls?: Controls | null // missing for an older Scuro
+  controlError?: string
 }
+
+// The holds on all running machines of this account.
+export interface Controls {
+  network: boolean // this account asked for it
+  machines: boolean
+  releasing: boolean // a resume did not finish
+  host_network: boolean // the administrator asked for it
+  host_machines: boolean
+  blocked: boolean // networking is blocked now, for any reason
+  fixed: boolean // Scuro accepts no change
+  problem: string
+  list: { name: string, state: string, held: boolean, gpu: boolean, problem: string }[] | null
+}
+export type ControlAction = 'block' | 'restore' | 'pause' | 'resume'
+
 
 // The other machines that a Scuro command could mean by this label. Scuro
 // compares it with every label and hostname.
@@ -624,6 +641,7 @@ interface Bridge {
   StartMachine(ref: string): Promise<Outcome>
   StopMachine(ref: string): Promise<Outcome>
   RestartMachine(ref: string): Promise<Outcome>
+  ControlMachines(action: ControlAction): Promise<Outcome>
   PauseMachine(ref: string): Promise<Outcome>
   ResumeMachine(ref: string): Promise<Outcome>
   CheckSSH(ref: string): Promise<{ ready: boolean, ended: boolean, detail: string }>

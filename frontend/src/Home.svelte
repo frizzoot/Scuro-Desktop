@@ -1,11 +1,13 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import Controls from './Controls.svelte'
   import MachineTable from './MachineTable.svelte'
   import Projects from './Projects.svelte'
   import type { Anchor } from './Menu.svelte'
-  import { byAttention, endName, matchesMachine, memory, listed, routeKey, stateTone, summary, type Route, type Machine, type Overview, type Navigate, type Project } from './desktop'
+  import { byAttention, endName, matchesMachine, memory, listed, routeKey, stateTone, summary, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
 
-  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost }: {
+  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control }: {
+    busy: boolean, control: (action: ControlAction) => void,
     limit: number, openRoute: (r: Route) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
     data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void
   } = $props()
@@ -77,6 +79,7 @@
             {/if}
           </div>
         {/if}
+        {#if data.controls && (data.controls.list?.length || data.controls.blocked || data.controls.machines || data.controls.host_machines)}<Controls controls={data.controls} {busy} ask={control} />{/if}
       </section>
     {/if}
     <Projects {data} open={openProject} create={newProject} />

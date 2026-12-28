@@ -1,0 +1,44 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "network",
+    "restore",
+    "-y",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "network-restore",
+    "complete": true,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": false,
+      "traffic_blocked": false,
+      "vm": [
+        {
+          "managed": false,
+          "name": "disk",
+          "state": "paused"
+        },
+        {
+          "gpu": true,
+          "managed": false,
+          "name": "model",
+          "state": "running"
+        },
+        {
+          "managed": false,
+          "name": "web",
+          "state": "running"
+        }
+      ],
+      "vms": false
+    },
+    "error": ""
+  }
+}

@@ -9,6 +9,9 @@
 - **Review Rule** in that list adds read-only access to one refused site. The review
   shows what changes now and at the next start, and other changes that wait for the
   next start stay. After it, the list says if a new connection was seen.
+- The overview can block the networking of all your machines, or pause them all, and
+  undo it. It shows what you asked for, what the administrator of the host holds, and
+  why something stays blocked. This also needs Scuro v0.1.0-alpha.3.
 
 ## v0.1.0-alpha.2
 

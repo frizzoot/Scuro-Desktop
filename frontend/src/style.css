@@ -321,6 +321,10 @@ footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width
 .totals span { white-space: nowrap }
 .totals b { font-size: 15px; font-weight: 650 }
 .allocation { display: flex; align-items: center; gap: 10px; padding: 6px var(--inset); border-top: 1px solid var(--line); color: var(--sub); font-size: 12px }
+.controls { border-top: 1px solid var(--line); padding: 4px 0; font-size: 13px }
+.controls > div { display: grid; grid-template-columns: 90px 150px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 0 0 var(--inset) }
+.controls .state { font: inherit; text-transform: none }
+.controls p { padding: 4px var(--inset) }
 .allocation svg { color: var(--accent) }
 .allocation strong { color: var(--ink); font-variant-numeric: tabular-nums }
 .allocation strong + strong { padding-left: 10px; border-left: 1px solid var(--line) }

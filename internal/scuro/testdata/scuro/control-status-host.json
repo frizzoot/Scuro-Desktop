@@ -1,0 +1,41 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "status",
+    "-all",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "all": true,
+    "durable": true,
+    "host_network": true,
+    "host_vms": true,
+    "network": true,
+    "problem": "Cannot inspect live VMs: the helper does not answer",
+    "traffic_blocked": true,
+    "unknown": 1,
+    "vm": [
+      {
+        "managed": true,
+        "name": "disk",
+        "state": "paused"
+      },
+      {
+        "gpu": true,
+        "managed": false,
+        "name": "model",
+        "state": "running"
+      },
+      {
+        "managed": true,
+        "name": "web",
+        "resumes": true,
+        "state": "paused"
+      }
+    ],
+    "vms": true
+  }
+}

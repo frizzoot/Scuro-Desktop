@@ -1,0 +1,46 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "vms",
+    "pause",
+    "-y",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "vms-pause",
+    "complete": true,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": false,
+      "traffic_blocked": true,
+      "vm": [
+        {
+          "managed": true,
+          "name": "disk",
+          "state": "paused"
+        },
+        {
+          "gpu": true,
+          "managed": true,
+          "name": "model",
+          "resumes": true,
+          "state": "paused"
+        },
+        {
+          "managed": true,
+          "name": "web",
+          "resumes": true,
+          "state": "paused"
+        }
+      ],
+      "vms": true
+    },
+    "error": ""
+  }
+}

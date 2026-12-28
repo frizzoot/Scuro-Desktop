@@ -157,6 +157,22 @@ Two actions open a terminal.
 - **Open Console** connects a terminal to a machine from an imported disk. Press
   Ctrl-] and then q to disconnect. The machine keeps running.
 
+## Block or pause all machines
+
+The overview has two controls for all your machines, below the list. They appear when
+one of them runs. Each asks before it changes anything.
+
+- **Block Networking** closes all connections and refuses new ones. The machines keep
+  running. **Restore Networking** ends the block.
+- **Pause All** stops the processors of your machines and blocks their networking. No
+  machine can start until **Resume All**. The machines keep their memory, disks and
+  graphics cards. The memory stays in use, and this is not a backup or a snapshot.
+
+A machine that you paused before stays paused after **Resume All**. The administrator of
+the host can hold all machines too. The overview then says so, and only the administrator
+can end that hold. If a machine does not resume, networking stays blocked and its reason
+is on screen. Select **Resume All** to try again.
+
 ## Review and change access, edit a label, and remove a machine
 
 Open **Access**, then **Policies**, and select a policy to see its rules,

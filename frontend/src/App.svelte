@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
@@ -11,6 +11,7 @@
   import Settings from './Settings.svelte'
   import { readPreferences, savePreferences } from './preferences'
   import Home from './Home.svelte'
+  import ControlDialog from './ControlDialog.svelte'
   import HostPanel from './HostPanel.svelte'
   import Machines from './Machines.svelte'
   import Resources from './Resources.svelte'
@@ -68,6 +69,7 @@
   let suggestion = $state('') // the change that Scuro suggests for the inspected machine
   let form = $state('') // the action that a list asked for, which its details do
   let finding = $state(false)
+  let controlling = $state<ControlAction>()
   let asking = $state.raw<{ m: Machine, action: 'stop' | 'restart' }>()
   let menu = $state.raw<{ m: Machine, at: Anchor, opener: HTMLElement }>()
   let saved = $state(true)
@@ -106,7 +108,7 @@
   // what still runs comes back when the user dismisses that message.
   const newest = $derived([notification, copyNotice].filter(o => !!o && (!o.outcome || o.at === news)).sort((a, b) => b!.at - a!.at)[0])
   const creatable = $derived(!!data?.version && !data.targetError)
-  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || choosing || picking || !!policy || finding || !!asking)
+  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || choosing || picking || !!policy || finding || !!asking || !!controlling)
 
   function navigate(next: Page, to = '') {
     page = next
@@ -356,7 +358,7 @@
     ours = ''
     due = false
     viewing = attempted = usable = connect = message = note = suggestion = form = ''
-    asking = menu = undefined
+    asking = menu = controlling = undefined
     finding = false
   }
 
@@ -462,6 +464,17 @@
     if (!outcome) return
     await refresh()
     return outcome
+  }
+
+  const controls = {
+    block: ['block', 'Blocking the networking of your machines…'], restore: ['restore', 'Restoring the networking of your machines…'],
+    pause: ['pause-all', 'Pausing your machines…'], resume: ['resume-all', 'Resuming your machines…'],
+  } as const
+  async function control(action: ControlAction) {
+    const [entry, text] = controls[action]
+    if (!await submit(entry, '', '', text, () => desktop().ControlMachines(action))) return
+    await refresh()
+    keepFocus()
   }
 
   async function setLabel(m: Machine, label: string) {
@@ -666,7 +679,7 @@
           </div>
         </div>
       {:else if page === 'Home'}
-        <Home {data} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
+        <Home {data} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
       {:else if page === 'Machines'}
         <Machines {data} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}
@@ -725,6 +738,8 @@
     <Finder all={entries(data, shortcuts, pending)} go={pursue} close={() => finding = false} />
   {:else if asking}
     <PowerDialog {...asking} busy={pending} copying={transfer?.name === asking.m.name && copying} confirm={() => change(asking!.m, asking!.action)} close={() => asking = undefined} />
+  {:else if controlling && data?.controls}
+    <ControlDialog action={controlling} controls={data.controls} busy={pending} confirm={() => control(controlling!)} close={() => { controlling = undefined; keepFocus() }} />
   {:else if creating}
     <NewMachine target={data?.target} policies={inventory?.policies ?? []} projects={data?.projects?.list ?? []} waiting={pending} {create} finished={created} close={() => creating = false} />
   {:else if naming}

@@ -75,8 +75,9 @@ func (d *Desktop) AddForward(ref string, port, local int) scuro.Outcome {
 	return d.session.AddForward(ref, port, local)
 }
 
-func (d *Desktop) StartMachine(ref string) scuro.Outcome { return d.session.Change(ref, scuro.Start) }
-func (d *Desktop) StopMachine(ref string) scuro.Outcome  { return d.session.Change(ref, scuro.Stop) }
+func (d *Desktop) StartMachine(ref string) scuro.Outcome       { return d.session.Change(ref, scuro.Start) }
+func (d *Desktop) StopMachine(ref string) scuro.Outcome        { return d.session.Change(ref, scuro.Stop) }
+func (d *Desktop) ControlMachines(action string) scuro.Outcome { return d.session.Control(action) }
 func (d *Desktop) RestartMachine(ref string) scuro.Outcome {
 	return d.session.Change(ref, scuro.Restart)
 }

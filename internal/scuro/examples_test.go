@@ -49,6 +49,11 @@ func exampleName(args []string) string {
 		if args[1] == "show" {
 			name += map[bool]string{true: "-vm", false: "-gpu"}[strings.HasPrefix(last, "@")]
 		}
+	case "control":
+		name += "-" + args[1]
+		if args[1] != "status" {
+			name += "-" + args[2]
+		}
 	case "upgrade":
 		name += "-check"
 	case "create":
@@ -257,6 +262,9 @@ func TestReadScuro(t *testing.T) {
 	allSet(t, view.Inventory)
 	allSet(t, view.Doctor)
 	allSet(t, view.Upgrades)
+	if c := view.Controls; c == nil || c.Blocked || c.Fixed || len(c.List) != 3 {
+		t.Errorf("%+v %s", c, view.ControlError)
+	}
 
 	web := machineRef(t, view, "web")
 	d := s.Details(web)
@@ -365,6 +373,12 @@ func TestChangeScuro(t *testing.T) {
 	is("pause", done, s.Change(web, Pause))
 	is("resume", done, s.Change(disk, Resume))
 	is("label", done, s.SetLabel(web, "Front end"))
+	for action := range controlActions {
+		is(action, done, s.Control(action))
+	}
+	h.instead["control-vms-resume"] = "control-vms-resume-partial"
+	is("resume all", partial, s.Control("resume"))
+	delete(h.instead, "control-vms-resume")
 
 	r := s.PreviewRemove(db)
 	if r.Error != "" || r.Vault == 0 || r.Disk == 0 || len(r.Rules) == 0 {
