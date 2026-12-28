@@ -3,7 +3,7 @@
   import type { Comparison, Edit } from './desktop'
 
   // One review of a policy change, with the action that it allows.
-  let { review, busy, apply, children }: { review: Comparison, busy: boolean, apply: () => void, children?: Snippet } = $props()
+  let { review, busy, apply, now = 'Apply Now', tone, children }: { review: Comparison, busy: boolean, apply: () => void, now?: string, tone?: string, children?: Snippet } = $props()
   const both = $derived(review.live && !!review.now?.length && JSON.stringify(review.now) === JSON.stringify(review.next))
   const kinds = { added: 'Added', removed: 'Removed', changed: 'Changed' } as const
 </script>
@@ -44,7 +44,7 @@
 {/if}
 {#if review.token || children}
   <div class="actions sticky">
-    {#if review.token}<button class="primary" disabled={busy} onclick={apply}>{review.live && review.now?.length ? 'Apply Now' : 'Save for Next Start'}</button>{/if}
+    {#if review.token}<button class="primary" data-action={tone} disabled={busy} onclick={apply}>{review.live && review.now?.length ? now : 'Save for Next Start'}</button>{/if}
     {@render children?.()}
   </div>
 {/if}

@@ -4,9 +4,10 @@
   import { desktop, memory, sentence, type Clone, type Machine, type Outcome } from './desktop'
 
   // Nothing is saved until the user confirms the review.
-  let { m, busy, machines, clone, close, news }: {
+  let { m, busy, machines, clone, close, news, wide = $bindable() }: {
     m: Machine, busy: boolean, machines: Machine[],
     clone: (m: Machine, review: Clone) => Promise<Outcome | undefined>, close: () => void, news: Snippet,
+    wide: boolean, // the review needs a large window
   } = $props()
   const name = $derived(m.label || m.name)
   let alive = true
@@ -18,11 +19,13 @@
   let problem = $state('')
   const label = $derived(text.trim())
   const same = $derived(machines.filter(x => x.label === label || x.name === label))
-  const sized = (mib: number) => mib ? memory(mib) : 'None'
 
   onMount(() => {
     input?.select()
-    return () => { alive = false }
+    return () => {
+      alive = false
+      wide = false
+    }
   })
   async function look(event: SubmitEvent) {
     event.preventDefault()
@@ -35,6 +38,7 @@
     problem = next.error
     if (next.error) return
     review = next
+    wide = true
     await tick()
     title?.focus()
   }
@@ -48,14 +52,16 @@
   }
   async function back() {
     review = undefined
+    wide = false
     await tick()
     input?.focus()
   }
 </script>
 
-<h3 bind:this={title} tabindex="-1">Clone Machine</h3>
+<h3 bind:this={title} tabindex="-1">{review ? 'Review the Copy' : 'Clone Machine'}</h3>
 {#if !review}
   <form onsubmit={look}>
+    <dl><dt>Copy Of</dt><dd>{name}{#if m.label && m.label !== m.name}<small>{m.name}</small>{/if}</dd></dl>
     <div class="dialog-body">
       <label class="field">Label of the Copy
         <!-- svelte-ignore a11y_autofocus -->
@@ -87,8 +93,9 @@
         <dt>CPUs</dt><dd>{review.vcpus || '—'}</dd>
         <dt>Memory</dt><dd>{memory(review.memory_mib)}</dd>
         {#if review.gpu_mode && review.gpu_mode !== 'none'}<dt>GPU</dt><dd>{sentence(review.gpu_mode)}<small>Two machines cannot use one graphics card at the same time</small></dd>{/if}
-        <dt>Vault</dt><dd>{sized(review.vault_mib)}{#if review.vault_mib}<small>New and empty</small>{/if}</dd>
-        <dt>Scratch Disk</dt><dd>{sized(review.scratch_mib)}</dd>
+        {#if review.vault_mib}<dt>Vault</dt><dd>{memory(review.vault_mib)}<small>New and empty</small></dd>{/if}
+        {#if review.scratch_mib}<dt>Scratch Disk</dt><dd>{memory(review.scratch_mib)}</dd>{/if}
+        {#if !review.vault_mib || !review.scratch_mib}<dt>Storage</dt><dd>{[!review.vault_mib && 'No vault', !review.scratch_mib && 'No scratch disk'].filter(Boolean).join(' · ')}</dd>{/if}
         {#if review.volumes?.length}<dt>Volumes</dt><dd>{#each review.volumes as v}<div>{v}</div>{/each}</dd>{/if}
       </dl>
     </div>

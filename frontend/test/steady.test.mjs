@@ -52,8 +52,8 @@ for (const [width, height] of [[1024, 680], [740, 520]]) {
 test('messages and questions do not move the open network activity', async t => {
   const { page, errors, dialog, button, answer, still } = await open(t, 740, 520)
   await page.getByRole('button', { name: 'Development', exact: true }).first().click()
-  await dialog.locator('.network summary').click()
-  await button('Allow files.example.org:443').waitFor()
+  await dialog.getByRole('tab', { name: 'Network Activity' }).click()
+  await button('Allow Read-Only files.example.org:443').waitFor()
   await answer('OpenTerminal', { error: 'The terminal did not open.', command: 'scuro ssh @dev' })
   await still(() => button('Open Terminal').click(), dialog.getByText('The terminal did not open.'))
   await still(() => button('Stop').click(), dialog.getByRole('alertdialog').getByText('Stop Development?'))

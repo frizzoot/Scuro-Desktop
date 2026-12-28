@@ -130,8 +130,9 @@ question opens. These rules keep the controls where they are.
   and reason. It stays at the bottom, above the details that scroll.
 - `slots` in `finder.ts` gives each action of a machine one place. An action that
   is not possible is disabled, not left out.
-- `.dock` keeps the network activity of a machine at the bottom, with a fixed height
-  when it is open. Its list scrolls by itself. `.news` is then above it.
+- A live machine has the tabs **Details** and **Network Activity**. The window scrolls the
+  details. The network has the height of the window, and only its list scrolls. `.news` is
+  below both. Each tab keeps its place, also behind a review.
 - An answer of a check has a line of its own. Columns and buttons with a value
   that changes have a minimum width.
 
@@ -308,14 +309,17 @@ list and select WSL distributions.
 
 A guest chooses the names in its network activity. They stay in the open window:
 never put them in a message, the history, a setting or a log. The page reads
-them when the user opens the list, selects **Refresh** or comes back to the
+them when the user first opens the tab, selects **Refresh** or comes back to the
 window while the list is open. There is no timer. A result that Desktop does not
 know shows as its kind, without a note.
 
 `AllNetworkActivity` reads the same record for each running machine of the
 account, at most four at a time. The page calls it after a read of the host,
-only on Home and Network, and nothing waits for it. It has no references for
-`ReviewRule`, so a rule always starts from the list of one machine.
+only on Home and Network, and nothing waits for it. `App.svelte` alone owns this read, and it
+keeps only the answer to the latest read of the host. Until that is there, the old rows are
+marked and open nothing. A row carries the reference of its machine, which is checked again
+when it is selected. It has no references for `ReviewRule`, so a rule always starts from the
+list of one machine. Find knows the screen and never a site.
 
 The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
 sites of the latest list, with the actions that each row offers. Only Scuro decides if

@@ -115,6 +115,7 @@ export function guidance({ action, status }: Pick<ActivityEntry, 'action' | 'sta
 export interface Destination { page: Page, section: string, label: string, anchor?: string }
 
 export function destination(action: ActivityAction): Destination {
+  if (['block', 'restore', 'pause-all', 'resume-all'].includes(action)) return { page: 'Home', section: '', label: 'View Block and Pause', anchor: 'controls-title' }
   if (action === 'delete-vault') return { page: 'Assets', section: 'Vaults', label: 'View Vaults' }
   if (action === 'delete-disk') return { page: 'Assets', section: 'Disks', label: 'View Disks' }
   if (action === 'delete-image') return { page: 'Assets', section: 'Images', label: 'View Images' }

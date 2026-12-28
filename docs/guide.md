@@ -112,15 +112,19 @@ them. A check does not change the machine.
 
 ### See which sites a machine uses
 
-Open **Network Activity** in the details of a running machine. Sites that were refused
-or failed are first, then the sites that opened. Each row has a site, a count and the last
-time, and the reason if there is one. The list scrolls in its own area at the bottom of
-the window, so the other details stay in view. While the list is open, Desktop reads it again when
-you come back to its window. Select **Refresh** to read it at any other time.
+Open the details of a running or paused machine and select the tab **Network Activity**.
+With the keyboard, the arrow keys move between the tabs and Enter opens one. Sites that were
+refused or failed are first, then the sites that opened. Each row has a site, a count and the
+last time, and the reason if there is one. **Refused or Failed** and **Opened** show one group.
+The list scrolls by itself. While it is open, Desktop reads it again when you come back to its
+window. Select **Refresh** to read it at any other time.
 
 The tab **Network Activity** on the Network screen has the sites of all your running
-machines, newest first. Select a row to open its machine. Home shows the last three
-that were refused or failed. Both are read again with each refresh of the screen (F5).
+machines, newest first. You can filter it by machine and by result. Select a row to open that
+machine at the same row of its own list. Home shows the last three that were refused or
+failed. The numbers there count rows, and one row can stand for many attempts. If a machine
+could not be read, the list is **Incomplete** and Network gives the reason. Both are read again
+with each refresh of the screen (F5) and with **Refresh** on Network.
 
 - **Opened** means that a connection was made. It does not mean that a download or
   a login worked.
@@ -133,18 +137,19 @@ The list has names, addresses and ports, and never web addresses or content. Scu
 keeps it in memory only, and it starts again with the machine. Desktop does not store it.
 Connections to other machines and to this host are not in it.
 
-An older Scuro does not have this list. The details then show the recent refusals,
+An older Scuro does not have this list. The tab then shows the recent refusals,
 and the Network screen says that it has no list.
 
-A refused site has **Allow**, and an opened site has **Block**. Both show what changes
-now and at the next start. Nothing changes until you select **Apply Now**.
+A refused site has **Allow Read-Only** or **Allow Full Access**, and an opened site has
+**Block**. Each opens a review of what changes now and at the next start. Nothing changes until
+you apply it.
 
-**Allow** adds a rule for this name and port only.
+**Allow Read-Only** and **Allow Full Access** add a rule for this name and port only.
 
-- It gives read-only access where that is enough. Programs can still send data in web
+- The list offers read-only access where that can be enough. Programs can still send data in web
   addresses and headers.
 - Git over SSH, requests that read-only access refused, connections to a port other
-  than 443, and public addresses need full access. The review then says so.
+  than 443, and public addresses need full access.
 - Scuro does not look up the name. Check that it is the site that you want.
 - With read-only access, other changes that wait for the next start stay as they are.
 - If Scuro cannot save the rule for the next start, the review says so. The rule then
@@ -156,7 +161,8 @@ does not cover that time, so check the program itself.
 
 **Block** takes the site out of the policy and closes its open connections. If a rule
 allows more sites, such as `*.example.com`, the review names it. The change then closes
-the same port for all of them, because a policy has no exceptions.
+the same port for all of them, because a policy has no exceptions, and the button is **Block
+Port for Listed Rules**.
 
 **Block** and full access start from the rules in force. If the policy for the next start
 is different, the review says that the change replaces it.
@@ -177,8 +183,10 @@ Two actions open a terminal.
 
 ## Block or pause all machines
 
-The overview has two controls for all your machines, below the list. They appear when
-one of them runs. Each asks before it changes anything.
+Home and Machines have two controls for all your machines. They appear when one of them runs or
+is paused. A search or a filter does not change what they are for. Each asks before it changes
+anything, and names the machines of the last read. While something is held or blocked, the
+controls are at the top of the screen with the reasons.
 
 - **Block Networking** closes all connections and refuses new ones. The machines keep
   running. **Restore Networking** ends the block.
@@ -187,13 +195,13 @@ one of them runs. Each asks before it changes anything.
   graphics cards. The memory stays in use, and this is not a backup or a snapshot.
 
 A machine that you paused before stays paused after **Resume All**. The administrator of
-the host can hold all machines too. The overview then says so, and only the administrator
+the host can hold all machines too. Desktop then says so, and only the administrator
 can end that hold. If a machine does not resume, networking stays blocked and its reason
 is on screen. Select **Resume All** to try again.
 
 When the administrator of the host limits the vCPUs or the memory of all machines together,
-the overview shows what the running and paused machines have and the limit, for example
-`6 of 12 vCPUs`. The numbers include the machines of other users. A machine that would go over
+Home and Machines show what the running and paused machines have and the limit, for example
+`6 / 12 vCPUs`. The numbers include the machines of other users. A machine that would go over
 a limit does not start, and its review says so. Desktop cannot change the limits.
 
 ## Review and change access, edit a label, and remove a machine
@@ -227,7 +235,8 @@ To make a copy of a machine, open its details and select **Clone Machine**. Ente
 select **Review**. The review shows the hostname, the resources and the access of the copy, and
 how many public SSH keys it accepts too. The copy gets the saved policy, also when
 the machine runs with other rules, and new, empty storage. Memory, vault and disk are not
-copied. **Save Stopped Copy** saves it. It joins no project and does not start. If the
+copied. **Save Stopped Copy** saves it. It joins no project and does not start. The message then has a
+link that opens the copy, if the host lists it as reviewed. If the
 machine or its policy changed since the review, or another machine took the hostname, nothing
 is saved. If Desktop asks you to check a machine with that hostname, look at it before you start it.
 

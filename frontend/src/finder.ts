@@ -57,6 +57,7 @@ export interface Entry {
 const places: { label: string, page: Page, section: string }[] = [
   ...pages.map(page => ({ label: page, page, section: '' })),
   ...resources.map(r => ({ label: r.label, page: r.page, section: r.name })),
+  { label: 'Network Activity', page: 'Network', section: 'Network Activity' },
   { label: 'Machine Rules', page: 'Access', section: 'Machine Rules' },
   { label: 'Host Checks', page: 'Host', section: 'Host Checks' },
   { label: 'Upgrades', page: 'Host', section: 'Upgrades' },

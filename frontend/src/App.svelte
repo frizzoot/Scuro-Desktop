@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type AllActivity, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { activityView, changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type ActivityRow, type AllActivity, type Seek, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
@@ -67,6 +67,8 @@
   let policy = $state<{ file: string, picked?: PolicyDocument }>()
   let picking = $state(false)
   let suggestion = $state('') // the change that Scuro suggests for the inspected machine
+  let seek = $state.raw<Seek>() // the row of the network activity that a list asked for
+  let made = $state.raw<{ attempt: number, m: Machine }>() // the copy that a clone saved
   let form = $state('') // the action that a list asked for, which its details do
   let finding = $state(false)
   let controlling = $state<ControlAction>()
@@ -147,6 +149,7 @@
     }
     origin = undefined
     connect = suggestion = form = note = ''
+    seek = undefined
   }
   // Nothing of the item that the user leaves is kept.
   function returnTo(next: Frame[], reason: string) {
@@ -254,13 +257,6 @@
 
   function open(list: string, ref: string) {
     if (list === 'Policies') policy = { file: ref }
-    else if (list === 'Network Activity') {
-      const found = data?.machines?.find(m => m.name === ref.split(' ')[0])
-      if (found) {
-        inspect(found)
-        form = 'network'
-      }
-    }
     else if (list === 'Machine Rules') {
       const found = data?.machines?.find(m => m.name === ref)
       if (found) inspect(found)
@@ -279,6 +275,15 @@
       const found = inventory?.[`${kind}s`]?.find(x => x.ref === ref)
       if (found) show(storageFrame(kind, found))
     }
+  }
+
+  // A row shows one boot. Its machine reads its own list, and a rule starts there.
+  function openActivity(row: ActivityRow) {
+    const found = data?.machines?.find(m => m.ref === row.machine.ref)
+    if (!found?.ref) return tell('Machine changed. Refresh activity.')
+    inspect(found)
+    form = 'network'
+    seek = { dest: row.dest, result: row.result, request: row.request }
   }
 
   // Only the latest request can change the screen. This also covers a read
@@ -343,13 +348,16 @@
 
   // What the machines did on the network, for the two screens that show it. It
   // follows each read of the host, and nothing waits for it.
-  let network = $state.raw<AllActivity>()
+  let network = $state.raw<{ of: Overview, reply: AllActivity }>()
   let watched: Overview | undefined
+  const seen = $derived(data && activityView(data, network?.reply))
+  // Rows of an earlier read stay on screen, but they open nothing.
+  const updating = $derived(loading || network?.of !== data)
   $effect(() => {
     const now = data
     if (!now?.version || now === watched || page !== 'Home' && page !== 'Network') return
     watched = now
-    void desktop().AllNetworkActivity().catch(() => ({ missing: 'Desktop could not read the network activity.', machines: null })).then(next => { if (watched === now) network = next })
+    void desktop().AllNetworkActivity().catch(() => ({ missing: '', machines: null })).then(reply => { if (watched === now) network = { of: now, reply } })
   })
 
   // An option reads the host again when the user returns to the window. It does
@@ -371,7 +379,8 @@
     cleaning = undefined
     creating = naming = forwarding = choosing = false
     trail = []
-    network = watched = undefined
+    network = watched = seek = made = undefined
+    visit++ // the filters of a list are for one host
     own = title = undefined
     touched = undefined
     ours = ''
@@ -504,10 +513,24 @@
   }
 
   async function clone(m: Machine, review: Clone) {
+    const [mine, id] = [epoch, top?.id]
     const outcome = await submit('clone', m.name, m.name, 'Saving ' + review.label + '…', () => desktop().CloneMachine(review.token))
     if (!outcome) return
     await refresh()
+    // The reply names only a hostname. Offer the copy if exactly the machine
+    // that was reviewed is listed under it.
+    const found = data?.machines?.filter(x => x.name === outcome.name) ?? []
+    const [copy] = found
+    if (outcome.status === 'done' && mine === epoch && id === top?.id && found.length === 1 && sameCopy(copy) && copy.label === review.label && copy.image === review.image)
+      made = { attempt: attempts, m: copy }
     return outcome
+  }
+  const sameCopy = (m: Machine) => !!m.ref && m.state === 'stopped'
+  function openCopied() {
+    const found = data?.machines?.find(m => m.ref === made?.m.ref && m.name === made.m.name)
+    if (found && sameCopy(found)) inspect(found)
+    else note = 'The copy changed since it was saved. Select it in the list of machines.'
+    made = undefined
   }
 
   const steps = { // the action in the log, and the text while it runs
@@ -601,7 +624,7 @@
     visit++ // show the requested tab, also when this screen is open
     navigate(to.page, to.section)
     tick().then(() => {
-      const heading = to.anchor && document.getElementById(to.anchor)
+      const heading = to.anchor && (document.getElementById(to.anchor) ?? content.querySelector<HTMLElement>('h1'))
       if (heading) {
         heading.tabIndex = -1
         heading.focus()
@@ -705,16 +728,16 @@
           </div>
         </div>
       {:else if page === 'Home'}
-        <Home {data} {network} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
+        <Home {data} activity={seen!} {updating} {loading} {openActivity} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
       {:else if page === 'Machines'}
-        <Machines {data} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
+        <Machines {data} busy={pending} {loading} control={action => controlling = action} retry={refresh} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}
         {#key visit}<Upgrades {data} {navigate} {open} />{/key}
       {:else if page === 'Host' && section !== 'GPUs'}
         {#key visit}<Checks {data} {navigate} initial={section} />{/key}
       {:else}
         {#key page + section + visit}
-          <Resources {page} {data} {network} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} {picking} />
+          <Resources {page} {data} activity={seen!} {updating} {loading} {openActivity} retry={refresh} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} {picking} />
         {/key}
       {/if}
     </article>
@@ -792,7 +815,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} />
       {/if}
     {/key}
   {/if}

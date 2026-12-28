@@ -75,3 +75,34 @@ test('an older Scuro has no clone in Desktop', async t => {
   assert.equal(await button('Clone Machine').count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('a saved copy can be opened only if it is the one that was reviewed', async t => {
+  const { page, errors, dialog, button, calls } = await open(t)
+  const clone = async found => {
+    await page.evaluate(({ found, o }) => {
+      window.reply.machines = window.reply.machines.filter(m => m.name !== 'web-copy')
+      window.answers.CloneMachine = () => { window.reply.machines.push(...found); return o }
+    }, { found, o: outcome({ message: 'Web Copy was saved. It is stopped.' }) })
+    await button('Clone Machine').click()
+    assert.ok((await dialog.boundingBox()).width <= 500)
+    await dialog.getByLabel('Label of the Copy').fill('Web Copy')
+    await button('Review').click()
+    await dialog.getByRole('heading', { name: 'Review the Copy' }).waitFor()
+    assert.ok((await dialog.boundingBox()).width > 700)
+    await button('Save Stopped Copy').click()
+    await dialog.getByText('Web Copy was saved. It is stopped.').waitFor()
+  }
+  const copy = { ref: 'copy-0', actions: ['start', 'edit', 'label'], name: 'web-copy', label: 'Web Copy', image: 'debian', state: 'stopped', spec: null }
+  for (const found of [[], [{ ...copy, state: 'running' }], [{ ...copy, image: 'other' }], [{ ...copy, label: 'Other' }], [copy, copy], [{ ...copy, ref: '' }]]) {
+    await clone(found)
+    assert.equal(await button('Open web-copy').count(), 0, JSON.stringify(found))
+  }
+  await clone([copy])
+  await button('Open web-copy').click()
+  await dialog.getByRole('heading', { name: 'Web Copy' }).waitFor()
+  await button('Back to Web Server').click()
+  await dialog.getByRole('heading', { name: 'Web Server' }).waitFor()
+  assert.equal((await calls()).filter(c => c.startsWith('CloneMachine')).length, 7)
+  assert.equal(await page.evaluate(() => window.calls.some(c => c.startsWith('StartMachine'))), false)
+  assert.deepEqual(errors, [])
+})

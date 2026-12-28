@@ -199,6 +199,7 @@ input[type=checkbox] { margin: 0; accent-color: var(--accent); vertical-align: m
 }
 @media (forced-colors: active) {
   :focus-visible:not(.name, article), tr:has(.name:focus-visible) { outline-color: Highlight }
+  .tabs button:is([aria-pressed=true], [aria-selected=true]), .filters button[aria-pressed=true] { forced-color-adjust: none; background: Highlight; color: HighlightText }
 }
 article:focus { outline: none }
 svg { flex: none }
@@ -320,14 +321,25 @@ footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width
 }
 .totals span { white-space: nowrap }
 .totals b { font-size: 15px; font-weight: 650 }
-.allocation { display: flex; align-items: center; gap: 10px; padding: 6px var(--inset); border-top: 1px solid var(--line); color: var(--sub); font-size: 12px }
-.controls { border-top: 1px solid var(--line); padding: 4px 0; font-size: 13px }
-.controls > div { display: grid; grid-template-columns: 90px 150px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 0 0 var(--inset) }
+.strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; font-size: 13px }
+:is(.controls, .strip).panel { margin-bottom: var(--space) }
+.strip:not(.panel) { border-top: 1px solid var(--line) }
+.allocation { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px var(--inset); color: var(--sub); font-size: 12px }
+.allocation svg { color: var(--accent) }
+.allocation .amount { display: inline-flex; align-items: center; gap: 7px }
+.allocation strong { color: var(--ink); font-variant-numeric: tabular-nums }
+.allocation meter { width: 70px; height: 9px }
+.controls { padding: 4px 0; font-size: 13px }
+.controls h2 { font-size: 14px; padding: 3px var(--inset) }
+.controls:focus { outline-offset: -2px }
+.controls > div { display: grid; grid-template-columns: 90px 150px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 var(--inset) }
+.controls > .lost { grid-template-columns: auto minmax(0, 1fr) auto }
+.controls button { justify-content: center; border: 1px solid var(--edge); color: var(--tone, var(--ink)); min-height: var(--control); padding: 4px 10px; margin: 2px 0 }
+.controls button:enabled:hover { border-color: currentColor }
 .controls .state { font: inherit; text-transform: none }
 .controls p { padding: 4px var(--inset) }
-.allocation svg { color: var(--accent) }
-.allocation strong { color: var(--ink); font-variant-numeric: tabular-nums }
-.allocation strong + strong { padding-left: 10px; border-left: 1px solid var(--line) }
+.controls.quick > div { display: flex; flex-wrap: wrap; gap: 4px 8px }
+.controls.quick span { color: var(--sub); font-size: 12px }
 .projects tr:last-child td { border-bottom: none }
 .route-link { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1.4fr) 105px 14px; gap: 8px; padding: var(--row) var(--inset); min-height: 28px }
 .route-link + .route-link, .route-note { border-top: 1px solid var(--line) }
@@ -348,6 +360,8 @@ footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width
 table { position: relative; width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums }
 th, td { padding: var(--row) var(--inset); border-bottom: 1px solid var(--edge) }
 th { background: var(--field); font-size: 11.5px; padding-block: 5px; white-space: nowrap }
+/* Words of a reason stay whole in a small window. */
+.watched td:nth-child(4) { overflow-wrap: break-word }
 td { max-width: 40ch }
 .number { text-align: right }
 .number > :is(button, .usage) { justify-content: flex-end }
@@ -468,7 +482,7 @@ dialog.wide:not(:has([data-form=short])) { height: 720px }
 dialog[open], dialog > :is(form, [data-form]), [data-form] > form { display: flex; flex-direction: column }
 dialog > * { flex: none }
 dialog > :is(form, [data-form], .controlled, .whole-window), [data-form] > form { flex: 1 0 auto }
-dialog.wide :is(form, .facts) > .columns { flex: 1 0 auto }
+dialog.wide :is(form, .view) > .columns { flex: 1 0 auto }
 dialog::backdrop { background: #04060bad }
 .dialog-title { justify-content: space-between; background: var(--field); padding: 4px 5px 4px var(--inset); position: sticky; top: 0; z-index: 1 }
 .dialog-title .back { height: 30px; padding: 0 9px 0 5px; gap: 4px; flex: none; margin-left: calc(6px - var(--inset)) }
@@ -622,7 +636,7 @@ dialog.wide { width: min(940px, 94%) }
 dialog.inspector:has([data-form=short]) { width: min(500px, 94%) }
 /* A window is wide, so its details use two columns before they scroll. */
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-.columns:not(:last-child, :has(+ :is(.sticky, .news, .dock))) { border-bottom: 1px solid var(--edge) }
+.columns:not(:last-child, :has(+ :is(.sticky, .news))) { border-bottom: 1px solid var(--edge) }
 [data-form] .columns { border-top: 1px solid var(--edge); margin-top: 8px }
 .columns.reading { min-height: 440px } /* The window keeps its size when the form appears. */
 .project .columns { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) }
@@ -702,11 +716,12 @@ summary small { font-weight: 400 }
 /* The results are sentences. A guest can choose a long name. */
 .network .state { font: inherit; text-transform: none }
 .network .lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space); padding: 0 var(--inset) 9px 0 }
+.network .lead b { font-weight: 600; color: var(--ink) }
 .network .lead > button { flex: none; display: inline-flex; align-items: center; gap: 6px }
 .network .since { padding: 0 var(--inset) 9px; font-size: 13px }
 .network h4 { margin: 0; padding: 5px var(--inset); background: var(--field); font: 11.5px var(--mono); color: var(--sub) }
 .network ul { margin: 0; padding: 0; list-style: none }
-.network li { display: grid; grid-template-columns: minmax(0, 1fr) 150px 108px; align-items: center; gap: var(--space); padding: 7px var(--inset); border-bottom: 1px solid var(--edge) }
+.network li { display: grid; grid-template-columns: minmax(0, 1fr) auto 11em; align-items: center; gap: var(--space); padding: 7px var(--inset); border-bottom: 1px solid var(--edge) }
 .network li strong { font-weight: 600; color: var(--ink); overflow-wrap: anywhere }
 .network li small { display: block }
 .network li > div:first-child > small { padding-left: 14px }
@@ -714,29 +729,37 @@ summary small { font-weight: 400 }
 .network .do button { width: 100%; justify-content: center }
 .network .do .allow { color: var(--accent) }
 .network .do .block:enabled:hover { color: var(--bad) }
-/* The list has its own area at the bottom of the window. Messages are above it,
-   over the details, so neither the list nor its title moves. */
-.dock { display: contents }
-.dock.listed { display: flex; flex-direction: column; position: sticky; bottom: 0; z-index: 1; margin-top: auto; background: var(--panel); border-top: 1px solid var(--edge); box-shadow: 0 2px var(--panel) }
-.dock.listed .box { flex: none }
-.dock.listed.shown .box { height: min(330px, 46vh) }
-.dock.listed .news { position: relative; order: -1; border-top: 0; border-bottom: 1px solid var(--edge); box-shadow: none }
-.dock.listed.shown .news { max-height: 34vh }
-.dock .network { position: relative; border-bottom: 0 }
-.dock .network[open] { height: 100% }
-.dock .network > div { position: absolute; inset: 37px 0 0; display: flex; flex-direction: column }
-.network .lead, .network .since { flex: none }
-.network .list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--edge) }
-.network .list h4 { position: sticky; top: 0 }
-.columns:has(+ .dock.listed) { border-bottom: 0 }
-dialog:has(.dock.listed) { scroll-padding-bottom: 0 }
-.facts:has(.dock.listed) > .columns :is(a, button, summary) { scroll-margin-bottom: 90px }
-.facts:has(.dock.shown) > .columns :is(a, button, summary) { scroll-margin-bottom: calc(min(330px, 46vh) + 10px) }
+/* The tabs of a machine. The window scrolls the details. The network has the
+   height of the window, and its list scrolls by itself. */
+.view { flex: 1 0 auto; min-width: 0; display: flex; flex-direction: column }
+.view[hidden] { display: none }
+.facts > .tabs { position: sticky; top: 38px; z-index: 1; margin: 0; padding: 3px var(--inset) 0; background: var(--panel); box-shadow: 0 -2px var(--panel) }
+.tabs button[aria-selected=true] { color: var(--accent); border-color: currentColor }
+dialog:has(.facts > .tabs) { scroll-padding-top: 78px }
+dialog > .whole-window.bounded { flex: 1 1 0; min-height: 0 }
+dialog:has(> .bounded) { overflow: hidden }
+.bounded > .commands { max-height: 100%; position: static }
+.bounded > .facts { min-height: 0 }
+.bounded > .facts > :is(.tabs, .news) { flex: none }
+.bounded > .facts > .view { flex: 1 1 0; min-height: 0 }
+.bounded .news { max-height: 38vh }
+.network { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column }
+.network > :not(.list) { flex: none }
+.network .filters { padding: 0 var(--inset) 8px; margin: 0 }
+.network .list { flex: 1 1 0; min-height: 80px; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--edge) }
+.network .list:focus-visible { outline-offset: -2px }
+.network .list h4 { position: sticky; top: 0; z-index: 1 }
+.network .list :is(li, button) { scroll-margin-top: 30px }
+.network li:focus { outline: 2px solid var(--focus); outline-offset: -2px }
+@media (max-height: 420px) { /* A large zoom. */
+  .bounded > .facts > .view { overflow: auto }
+  .network, .network .list { flex: none; overflow: visible }
+}
 @container (max-width: 560px) {
   .network li { grid-template-columns: minmax(0, 1fr) auto }
   .network .do { grid-column: 1 / -1 }
   .network .do:empty { display: none }
-  .network .do button { width: auto; margin-left: 14px }
+  .network .do button { width: auto; margin-left: 4px }
 }
 code.row { display: block; margin-top: 4px }
 .host-button { --wails-draggable: no-drag; font: inherit; color: inherit; padding: 4px 6px; margin-left: -5px; min-width: 0; text-decoration: underline; text-decoration-color: #ffffff60; text-underline-offset: 4px }
@@ -774,10 +797,19 @@ legend { font-weight: 600; padding: 0 10px 0 0 }
 .copy fieldset small { display: block; margin-top: 4px }
 .check { display: flex; gap: 6px; align-items: center; margin-top: 6px }
 /* What the machines did outside, only for information. */
-.outside ul { margin: 0; padding: 0; list-style: none; font-size: 13px }
-.outside li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.4fr) auto; gap: var(--space); align-items: baseline; padding: 6px var(--inset); border-top: 1px solid var(--edge) }
-.outside li.none { display: block; color: var(--sub) }
+.outside .panel-heading { flex-wrap: wrap }
+.outside-row { display: grid; width: 100%; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.4fr) auto 14px; gap: var(--space); align-items: baseline; padding: 6px var(--inset); font-size: 13px; text-align: left }
+.outside-row + .outside-row { border-top: 1px solid var(--line) }
+.outside-row svg { align-self: center }
 .outside .state { font: inherit; text-transform: none; color: var(--warn); min-width: 0 }
 .outside .state.error { color: var(--bad) }
-.outside li :is(b, span:not(.state), small:nth-child(3)) { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.outside li small:nth-child(3) { color: var(--sub) }
+.outside-row > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.outside-row b { font-weight: 500; color: var(--ink) }
+/* Two short panels share a row where names and actions still fit. */
+.both { container-type: inline-size; min-width: 0 }
+.both:not(:has(section)) { display: none }
+.pair { display: grid; gap: var(--space); grid-template-columns: minmax(0, 1fr); align-items: start }
+@container (min-width: 1040px) {
+  .pair:has(> section + section) { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+

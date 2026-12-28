@@ -15,7 +15,7 @@
 
   const labels = { complete: 'Complete', partial: 'Partial Read', failed: 'Read Failed' }
   const tones = { complete: 'ok', partial: 'warning', failed: 'error' }
-  const anchors: Record<string, string> = { Projects: 'projects-title', Inventory: 'inventory-title' }
+  const anchors: Record<string, string> = { Projects: 'projects-title', Inventory: 'inventory-title', 'Block and Pause': 'controls-title' }
   function open(s: Section) {
     dialog.close()
     go({ page: s.page, section: s.tab, label: s.label, anchor: anchors[s.label] })

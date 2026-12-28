@@ -432,16 +432,60 @@ export function clock(seconds: number) {
   return at.toLocaleString(undefined, { dateStyle: at.toDateString() === new Date().toDateString() ? undefined : 'short', timeStyle: 'medium' })
 }
 
-// The rows of all machines, newest first.
-export function allRows(data: Overview, all: AllActivity | undefined) {
-  return (all?.machines ?? []).flatMap(a => {
-    const m = data.machines?.find(m => m.ref === a.ref)
-    return m ? (a.rows ?? []).map(r => ({ ...r, machine: m })) : []
+export const machineName = (m: Machine) => m.label || m.name
+export const plural = (n: number, one: string) => n.toLocaleString() + ' ' + (n === 1 ? one : one + 's')
+
+// One row of the lists that show all machines. The key tells it apart from the
+// others on screen. It is never kept.
+export type ActivityRow = NetworkActivityRow & { machine: Machine, key: string }
+export const activityName = (r: ActivityRow) => r.dest + ', ' + machineName(r.machine) + ', ' + activityReason(r)
+
+// What can be said about the activity of all machines. Nothing here claims that
+// there was none: a machine can be unread, and a record can lose rows.
+export interface ActivityView {
+  state: 'reading' | 'unsupported' | 'none' | 'failed' | 'ok'
+  text: string
+  rows: ActivityRow[] // newest first
+  problems: { name: string, text: string }[] // the machines without rows
+}
+export function activityView(data: Overview, all: AllActivity | undefined): ActivityView {
+  const view = (state: ActivityView['state'], text = '', rows: ActivityRow[] = [], problems: ActivityView['problems'] = []) => ({ state, text, rows, problems })
+  if (!data.machines) return view('failed', data.machineError || 'Scuro did not return the machines.')
+  if (!all) return data.machines.some(m => m.state === 'running' || m.state === 'paused') ? view('reading') : view('none')
+  if (all.missing) return view('unsupported', all.missing)
+  if (!all.machines) return view('failed', 'Desktop could not read the network activity.')
+  if (!all.machines.length) return view('none')
+  const problems: ActivityView['problems'] = []
+  const rows = all.machines.flatMap(a => {
+    const machine = data.machines!.find(m => m.ref === a.ref)
+    if (!machine || a.problem) {
+      problems.push({ name: machine ? machineName(machine) : 'A machine', text: a.problem || 'It changed since the last read.' })
+      return []
+    }
+    const seen = new Map<string, number>()
+    return (a.rows ?? []).map(r => {
+      const same = [a.ref, r.dest, r.request, r.result].join(' ')
+      const n = seen.get(same) ?? 0
+      seen.set(same, n + 1)
+      return { ...r, machine, key: same + (n ? ' #' + n : '') }
+    })
   }).sort((a, b) => b.last - a.last)
+  if (problems.length === all.machines.length) return view('failed', problems.map(p => p.name + ': ' + p.text).join(' '), [], problems)
+  return view('ok', '', rows, problems)
+}
+
+// The row that a list asks the window of a machine to show.
+// After a review it is the row where that began.
+export interface Seek { dest: string, result: string, request: boolean, action?: SiteAction }
+
+// A hold, a problem or an unknown state of the controls needs attention.
+export const held = (data: Overview) => {
+  const c = data.controls
+  return c ? !!(c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines || c.list?.some(m => m.problem)) : !!data.controlError
 }
 
 // The place in the record when a reviewed rule was in force.
-export interface Mark { action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
+export interface Mark { unsaved: boolean, action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.
 export interface Rules {
