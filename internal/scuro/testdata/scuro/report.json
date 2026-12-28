@@ -527,6 +527,13 @@
           "the desktop runs on this card"
         ]
       }
-    ]
+    ],
+    "limits": {
+      "vcpu_limit": 12,
+      "memory_mib_limit": 16384,
+      "vcpus_allocated": 6,
+      "memory_mib_allocated": 6144,
+      "vms": 3
+    }
   }
 }

@@ -173,6 +173,11 @@ the host can hold all machines too. The overview then says so, and only the admi
 can end that hold. If a machine does not resume, networking stays blocked and its reason
 is on screen. Select **Resume All** to try again.
 
+When the administrator of the host limits the vCPUs or the memory of all machines together,
+the overview shows what the running and paused machines have and the limit, for example
+`6 of 12 vCPUs`. The numbers include the machines of other users. A machine that would go over
+a limit does not start, and its review says so. Desktop cannot change the limits.
+
 ## Review and change access, edit a label, and remove a machine
 
 Open **Access**, then **Policies**, and select a policy to see its rules,

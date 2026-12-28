@@ -1139,3 +1139,23 @@ test('edit the policy of a machine, review it and apply it', async t => {
   assert.equal(await count('ApplyPolicy e-2'), 1)
   assert.deepEqual(errors, [])
 })
+
+test('the overview shows the limits of the host for all machines', async t => {
+  const { page, errors } = await desktop(t)
+  const row = page.locator('.allocation')
+  await row.getByText('6 vCPUs').waitFor()
+  const show = async limits => {
+    await page.evaluate(limits => { window.reply.inventory.limits = limits }, limits)
+    await page.keyboard.press('F5')
+  }
+  await show({ vcpu_limit: 12, memory_mib_limit: 0, vcpus_allocated: 9, memory_mib_allocated: 20480 })
+  await row.getByText('9 of 12 vCPUs').waitFor()
+  await row.getByText('12 GiB RAM', { exact: true }).waitFor()
+  await row.getByText('The administrator of this host limits all machines together.').waitFor()
+  await show({ vcpu_limit: 0, memory_mib_limit: 16384, vcpus_allocated: 0, memory_mib_allocated: 0 })
+  await row.getByText('0 MiB of 16 GiB RAM').waitFor()
+  await show({ vcpu_limit: 0, memory_mib_limit: 0, vcpus_allocated: 6, memory_mib_allocated: 12288 })
+  await row.getByText('The administrator').waitFor({ state: 'detached' })
+  await row.getByText('12 GiB RAM', { exact: true }).waitFor()
+  assert.deepEqual(errors, [])
+})

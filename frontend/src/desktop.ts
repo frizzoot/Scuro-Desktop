@@ -99,6 +99,7 @@ export interface Inventory {
   disks: Disk[] | null
   policies: Policy[] | null
   gpus: Gpu[] | null
+  limits?: { vcpu_limit: number, memory_mib_limit: number, vcpus_allocated: number, memory_mib_allocated: number } | null
   peers: Peer[] | null
 }
 // Another Scuro host that this one trusts. Without an address, only the other

@@ -17,6 +17,7 @@
     "capabilities": [
       "attest.json",
       "control.json",
+      "host.limits",
       "internet.full",
       "logs.follow",
       "net.activity",

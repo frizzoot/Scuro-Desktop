@@ -35,10 +35,21 @@ type Inventory struct {
 	Policies []Policy    `json:"policies"`
 	GPUs     []GPU       `json:"gpus"`
 	Peers    []Peer      `json:"peers"` // from another command
+	Limits   *Limits     `json:"limits"`
 
 	files   map[string]string  // policy paths by reference
 	storage map[string]storage // vaults, disks and images by reference
 	running map[string]forward // the forwards by reference
+}
+
+// Limits are the host's limits for all running and paused machines of all users
+// together, and what those have. A limit of 0 means that there is none. It is
+// nil when Scuro does not report it.
+type Limits struct {
+	VCPULimit          uint64 `json:"vcpu_limit"`
+	MemoryMiBLimit     uint64 `json:"memory_mib_limit"`
+	VCPUsAllocated     uint64 `json:"vcpus_allocated"`
+	MemoryMiBAllocated uint64 `json:"memory_mib_allocated"`
 }
 
 type Summary struct {

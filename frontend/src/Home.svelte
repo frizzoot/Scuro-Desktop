@@ -24,7 +24,13 @@
     if (machines.some(m => m.state === 'unknown') || active.some(m => !m.spec?.[field])) return undefined
     return active.reduce((sum, m) => sum + m.spec![field], 0)
   }
-  const allocatedMemory = $derived(total('memory_mib'))
+  // With a limit, Scuro's own sums count: they are what it compares.
+  const limits = $derived(data.inventory?.limits)
+  const cpus = $derived(limits?.vcpu_limit ? `${limits.vcpus_allocated} of ${limits.vcpu_limit}` : total('vcpus') ?? '—')
+  const ram = $derived.by(() => {
+    const size = (mib?: number) => mib === 0 ? '0 MiB' : memory(mib)
+    return limits?.memory_mib_limit ? `${size(limits.memory_mib_allocated)} of ${size(limits.memory_mib_limit)}` : size(total('memory_mib'))
+  })
   const routes = $derived(data.inventory?.routes)
   const connections = $derived(byAttention(routes ?? []).slice(0, 3))
 </script>
@@ -67,8 +73,9 @@
           <div class="allocation">
             <Icon name="Chip" size={16}/>
             <span>Running and paused</span>
-            <strong>{total('vcpus') ?? '—'} vCPUs</strong>
-            <strong>{allocatedMemory === 0 ? '0 MiB' : memory(allocatedMemory)} RAM</strong>
+            <strong>{cpus} vCPUs</strong>
+            <strong>{ram} RAM</strong>
+            {#if limits?.vcpu_limit || limits?.memory_mib_limit}<small>The administrator of this host limits all machines together.</small>{/if}
           </div>
         {:else}
           <div class="empty"><strong>No machines on this host</strong>
