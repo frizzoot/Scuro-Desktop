@@ -5,11 +5,11 @@
 - The details of a running machine have the tab **Network Activity**: the sites that its
   programs tried to reach, with the exact result, a count and the last time. The
   list is read when you open it, come back to the window or select **Refresh**. This
-  needs Scuro v0.1.0-alpha.3. With an older one, the recent refusals are there.
+  needs Scuro v0.1.0-alpha.3. With an older one, the recently blocked sites are there.
 - The Network screen lists the same for all your running machines, with a filter for one
-  machine, and Home shows the last sites that were refused or failed.
-- **Allow Read-Only** or **Allow Full Access** in the list of a machine gives access to one refused site, read-only where that
-  is enough. **Block** ends the access to an opened one. A review shows what changes now
+  machine, and Home shows the last sites that were blocked or failed.
+- **Allow Read-Only** or **Allow Full Access** in the list of a machine gives access to one
+  blocked site. **Block** ends the access to an allowed one. A review shows what changes now
   and at the next start. After a new rule, the list says if a new connection was seen.
 - Home and Machines can block the networking of all your machines, or pause them all, and
   undo it. It shows what you asked for, what the administrator of the host holds, and

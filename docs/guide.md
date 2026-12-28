@@ -113,34 +113,36 @@ them. A check does not change the machine.
 ### See which sites a machine uses
 
 Open the details of a running or paused machine and select the tab **Network Activity**.
-With the keyboard, the arrow keys move between the tabs and Enter opens one. Sites that were
-refused or failed are first, then the sites that opened. Each row has a site, a count and the
-last time, and the reason if there is one. **Refused or Failed** and **Opened** show one group.
+With the keyboard, the arrow keys move between the tabs and Enter opens one. **Blocked**
+sites are first, then **Failed** and **Allowed** ones. Each row has a site, a count and the
+last time, and the reason if there is one. The buttons above the list show one group.
 The list scrolls by itself. While it is open, Desktop reads it again when you come back to its
 window. Select **Refresh** to read it at any other time.
 
 The tab **Network Activity** on the Network screen has the sites of all your running
 machines, newest first. You can filter it by machine and by result. Select a row to open that
-machine at the same row of its own list. Home shows the last three that were refused or
-failed. It counts them as problems. One entry can stand for many attempts. If a machine could not
+machine at the same row of its own list. Home shows the last three that were blocked or
+failed. The numbers count sites, not attempts. If a machine could not
 be read, Home says so and Network gives the reason. Both are read again
 with each refresh of the screen (F5) and with **Refresh** on Network.
 
-- **Opened** means that a connection was made. It does not mean that a download or
+- **Blocked** means that Scuro stopped the connection.
+- **Failed** means that the policy allows the site, but no connection was made.
+- **Allowed** means that a connection was made. It does not mean that a download or
   a login worked.
 - **No rule for this destination** means that the policy does not have this site.
 - A note under a result says what it means where the words are not enough.
-- **Request refused** means that Scuro refused a request on an open connection. The
-  same site can also be under **Opened**.
+- **Request blocked** means that Scuro stopped a request on an open connection. The
+  same site can also be under **Allowed**.
 
 The list has names, addresses and ports, and never web addresses or content. Scuro
 keeps it in memory only, and it starts again with the machine. Desktop does not store it.
 Connections to other machines and to this host are not in it.
 
-An older Scuro does not have this list. The tab then shows the recent refusals,
+An older Scuro does not have this list. The tab then shows the sites that were blocked recently,
 and the Network screen says that it has no list.
 
-A refused site has **Allow Read-Only** or **Allow Full Access**, and an opened site has
+A blocked site has **Allow Read-Only** or **Allow Full Access**, and an allowed site has
 **Block**. Each opens a review of what changes now and at the next start. Nothing changes until
 you apply it.
 
@@ -167,7 +169,7 @@ Port for Listed Rules**.
 **Block** and full access start from the rules in force. If the policy for the next start
 is different, the review says that the change replaces it.
 
-Some sites have no button. A site that failed is allowed already, and a refused one can
+Some sites have no button. A site that failed is allowed already, and a blocked one can
 need more than one rule, for example when a stored secret is for it. Use **Edit Policy**
 for those.
 

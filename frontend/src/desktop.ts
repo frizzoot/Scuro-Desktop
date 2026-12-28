@@ -58,9 +58,9 @@ export const diskState = (d: Disk) => d.unreadable ? 'Unreadable' : d.in_use ? '
 export const imageState = (x: Image) => x.error ? 'Error' : 'Usable'
 
 export function stateTone(value: string | number) {
-  if (['Allowed','Open','Opened','Valid','Usable','Attached','Active'].includes(String(value))) return 'ok'
+  if (['Allowed','Open','Valid','Usable','Attached','Active'].includes(String(value))) return 'ok'
   if (['Error','Unreadable','Invalid','Blocked','Failed'].includes(String(value))) return 'error'
-  if (['Unavailable','Waiting','Busy','Refused'].includes(String(value))) return 'warning'
+  if (['Unavailable','Waiting','Busy'].includes(String(value))) return 'warning'
   return ''
 }
 
@@ -423,8 +423,8 @@ export interface AllActivity {
   machines: { ref: string, problem: string, rows: NetworkActivityRow[] | null }[] | null
 }
 
-export const activityState = (r: NetworkActivityRow) => ({ ok: 'Opened', warning: 'Refused', error: 'Failed' })[r.tone]
-export const activityReason = (r: NetworkActivityRow) => (r.request && r.result !== 'Request refused' ? 'Request refused: ' : '') + r.result
+export const activityState = (r: NetworkActivityRow) => ({ ok: 'Allowed', warning: 'Blocked', error: 'Failed' })[r.tone]
+export const activityReason = (r: NetworkActivityRow) => (r.request && r.result !== 'Request blocked' ? 'Request blocked: ' : '') + r.result
 
 // A time of today needs no date.
 export function clock(seconds: number) {

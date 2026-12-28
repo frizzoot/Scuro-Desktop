@@ -81,7 +81,7 @@ type NetworkEvent struct {
 // netResults are the words for the results of Scuro, with a note where the
 // words alone do not say what to do.
 var netResults = map[string][2]string{
-	"opened": {"Opened"},
+	"opened": {"Allowed"},
 
 	"address_not_allowed":         {"Address not allowed", "The program used an IP address that no rule has."},
 	"budget_unknown":              {"Data budget unknown", "The service restarted during a budget period."},
@@ -428,7 +428,7 @@ func (e netEntry) row() NetworkActivityRow {
 	words, ok := netResults[e.Code]
 	if !ok {
 		// A newer Scuro has more results.
-		words[0] = map[string]string{"opened": "Opened", "refused": "Refused", "failed": "Failed", "request_refused": "Request refused"}[e.Kind]
+		words[0] = map[string]string{"opened": "Allowed", "refused": "Blocked", "failed": "Failed", "request_refused": "Request blocked"}[e.Kind]
 		if words[0] == "" {
 			words[0] = "Unknown result"
 		}

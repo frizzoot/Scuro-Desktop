@@ -23,8 +23,8 @@ test('network activity is read only when the user asks', async t => {
   assert.equal(await reads(), 1)
   await box.getByText('<b>api.example.com</b>:443').waitFor() // text from the guest stays text
   await box.getByText('too many new connections (2)').waitFor()
-  assert.equal(await box.locator('h4').first().innerText(), 'Refused or Failed') // what needs attention is first
-  await box.getByText('Request refused: Method not allowed').waitFor()
+  assert.equal(await box.locator('h4').first().innerText(), 'Blocked') // what needs attention is first
+  await box.getByText('Request blocked: Method not allowed').waitFor()
   assert.equal(await box.getByText('old row').count(), 0)
   await tab('Details').click()
   await show()
@@ -101,7 +101,7 @@ test('a refused site gets a reviewed rule, and the record shows a new connection
   await says(() => { window.network = { ...window.network, seq: 11, rows: [{ ...window.network.rows[1], seq: 11 }, { ...window.network.rows[0], result: 'Name not found', tone: 'error', seq: 10 }] } }, 'The machine tried again')
   // The row of a connection can be among the removed ones, also when a later failure is there.
   await says(() => { window.network = { ...window.network, dropped: 1 } }, 'Result unknown')
-  await says(() => { window.network = { ...window.network, seq: 12, rows: [{ ...window.network.rows[1], site: 'files', result: 'Opened', tone: 'ok', seq: 12 }] } }, 'New connection observed')
+  await says(() => { window.network = { ...window.network, seq: 12, rows: [{ ...window.network.rows[1], site: 'files', result: 'Allowed', tone: 'ok', seq: 12 }] } }, 'New connection observed')
   await says(() => { window.network = { ...window.network, epoch: 'f' } }, 'Result unknown')
   assert.doesNotMatch(await page.evaluate(() => JSON.stringify({ ...localStorage })), /example/)
   assert.deepEqual(errors, [])
@@ -244,8 +244,8 @@ test('the groups can be filtered, and what is missing stays in view', async t =>
   await show()
   const pick = name => box.getByRole('group', { name: 'Rows' }).getByRole('button', { name })
   assert.equal(await pick('All (3)').getAttribute('aria-pressed'), 'true')
-  await pick('Opened (1)').click()
-  assert.deepEqual(await box.locator('h4').allInnerTexts(), ['Opened'])
+  await pick('Allowed (1)').click()
+  assert.deepEqual(await box.locator('h4').allInnerTexts(), ['Allowed'])
   await box.getByText('removed 3 old rows').waitFor()
   await box.getByText('too many new connections (2)').waitFor()
   await page.evaluate(() => { window.network = { ...window.network, rows: window.network.rows.filter(r => r.tone !== 'ok') } })
@@ -339,7 +339,7 @@ const seen = page => page.evaluate(() => {
     { ref: 'dev-1', problem: '', rows: [
       { ...row, site: '', dest: 'old.example.com:443', result: 'Name not found', tone: 'error', last: 100 },
       { ...row, site: '', dest: '<b>new.example.com</b>:443', result: 'No rule for this destination', tone: 'warning', last: 200 },
-      { ...row, site: '', dest: 'good.example.com:443', result: 'Opened', tone: 'ok', last: 300 },
+      { ...row, site: '', dest: 'good.example.com:443', result: 'Allowed', tone: 'ok', last: 300 },
     ] },
   ] }
 })
@@ -350,12 +350,12 @@ test('Home and Network show the activity of all machines', async t => {
   assert.equal(await home.count(), 0) // an older Scuro
   await seen(page)
   await page.keyboard.press('F5')
-  await home.getByText('2 problems · 1 opened').waitFor()
+  await home.getByText('1 Blocked · 1 Failed · 1 Allowed').waitFor()
   assert.match(await home.locator('.outside-row').first().innerText(), /<b>new\.example\.com<\/b>:443/) // the newest first, and text stays text
   await home.getByRole('button', { name: 'View Network Activity' }).click()
   const rows = page.locator('article tbody tr')
   await rows.nth(2).waitFor()
-  assert.match(await rows.first().innerText(), /good\.example\.com:443[^]*Development[^]*Opened/i)
+  assert.match(await rows.first().innerText(), /good\.example\.com:443[^]*Development[^]*Allowed/i)
 
   await rows.filter({ hasText: 'old.example.com' }).getByRole('button').first().click()
   await page.getByRole('dialog').locator('.network:visible').getByText('No rule for this destination').waitFor()
@@ -389,7 +389,7 @@ test('rows of many machines have a machine filter, and open by reference', async
   })
   await f5()
   const home = page.locator('.outside')
-  await home.getByText('1 problem · 2 opened').waitFor() // rows, not times
+  await home.getByText('1 Blocked · 2 Allowed').waitFor() // rows, not times
   await home.getByText('1 machine unreadable').waitFor()
   await home.getByRole('button', { name: /^files\.example\.org:443, Development, No rule/ }).click()
   const row = page.getByRole('dialog').locator('.network li').filter({ hasText: 'files.example.org' })
@@ -442,8 +442,8 @@ test('Home says what it knows about quiet and unread machines, and Find opens th
     await page.keyboard.press('F5')
     await home.getByText(text).waitFor()
   }
-  const good = { dest: 'a.example.com:443', result: 'Opened', tone: 'ok', note: '', request: false, count: 9, last: 1 }
-  await say([{ ref: 'dev-1', problem: '', rows: [good, { ...good, dest: 'b.example.com:443' }] }], '2 opened · No problems')
+  const good = { dest: 'a.example.com:443', result: 'Allowed', tone: 'ok', note: '', request: false, count: 9, last: 1 }
+  await say([{ ref: 'dev-1', problem: '', rows: [good, { ...good, dest: 'b.example.com:443' }] }], '2 Allowed')
   await say([{ ref: 'dev-1', problem: '', rows: [] }], 'No recorded activity')
   await say([{ ref: 'dev-1', problem: 'Daemon busy', rows: null }], 'Development: Daemon busy')
   assert.equal(await home.getByText('No recorded').count(), 0)

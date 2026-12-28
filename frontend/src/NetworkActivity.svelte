@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
-  import { activityReason, clock, desktop, plural, type Details, type Mark, type NetworkActivity, type NetworkActivityRow, type Seek, type SiteAction } from './desktop'
+  import { activityReason, activityState, clock, desktop, type Details, type Mark, type NetworkActivity, type NetworkActivityRow, type Seek, type SiteAction } from './desktop'
 
   // What this boot of the machine did on the network. It is read when the user
   // opens it, comes back to it or selects Refresh. There is no timer.
@@ -73,16 +73,14 @@
     const rows = new Map<string, NetworkActivityRow>()
     for (const d of denied ?? []) {
       const key = d.dest + ' ' + d.reason
-      const row = rows.get(key) ?? { site: '', dest: d.dest, result: d.reason || 'Refused', note: '', tone: 'warning', request: false, count: 0, last: 0, seq: 0, read: false, full: false, block: false }
+      const row = rows.get(key) ?? { site: '', dest: d.dest, result: d.reason || 'Blocked', note: '', tone: 'warning', request: false, count: 0, last: 0, seq: 0, read: false, full: false, block: false }
       rows.set(key, { ...row, count: row.count + 1, last: Math.max(row.last, d.at) })
     }
     return [...rows.values()].sort((a, b) => b.last - a.last)
   })
   const rows = $derived(read?.missing ? older : read?.rows ?? [])
-  const groups = $derived([
-    { name: 'Refused or Failed', rows: rows.filter(r => r.tone !== 'ok') },
-    { name: 'Opened', rows: rows.filter(r => r.tone === 'ok') },
-  ].filter(g => g.rows.length))
+  const names = ['Blocked', 'Failed', 'Allowed']
+  const groups = $derived(names.map(name => ({ name, rows: rows.filter(r => activityState(r) === name) })).filter(g => g.rows.length))
   const shown = $derived(filter ? groups.filter(g => g.name === filter) : groups)
   // An offer names the access that the review is about.
   const offer = (r: NetworkActivityRow): [SiteAction, string] | undefined =>
@@ -97,22 +95,22 @@
   {:else}
     <div class="lead">
       {#if read.error}<div class="empty" role="alert"><strong>Network activity unavailable</strong><p>{read.error.message}</p></div>
-      {:else if read.missing}<p class="empty">{read.missing} {rows.length ? 'These are the recent refusals.' : 'There are no recent refusals.'} Opened and failed connections are not listed.
+      {:else if read.missing}<p class="empty">{read.missing} {rows.length ? 'These sites were blocked recently.' : 'No site was blocked recently.'} Allowed and failed connections are not listed.
         {#if kept}<span class="warning">The last read failed, so this list is older.</span>{/if}</p>
-      {:else}<p class="empty"><b>Since {clock(read.since)} · {plural(rows.length, 'row')}</b><br>An open connection does not confirm that a download or a login worked.</p>{/if}
+      {:else}<p class="empty"><b>Since {clock(read.since)}{groups.length === 1 ? ' · ' + rows.length.toLocaleString() + ' ' + groups[0].name : ''}</b><br>An open connection does not confirm that a download or a login worked.</p>{/if}
       <button bind:this={button} aria-label="Refresh Network Activity" aria-disabled={reading} onclick={refresh}><Icon name="Refresh" size={14}/>{reading ? 'Reading…' : 'Refresh'}</button>
     </div>
     {#if evidence}<p class="since" role="status"><span class={['state', evidence.tone]}>{evidence.text}</span> {evidence.more}</p>{/if}
     {#if gone}<p class="since" role="status"><span class="state warning">Entry not found</span> The row that you selected is no longer in the list.</p>{/if}
     {#if !read.error && !read.missing}
       {#if read.events?.length}
-        <p class="since">Scuro also refused these without a destination: {read.events.map(e => `${e.text.toLowerCase()} (${e.count.toLocaleString()})`).join(', ')}.</p>
+        <p class="since">Scuro also blocked these without a destination: {read.events.map(e => `${e.text.toLowerCase()} (${e.count.toLocaleString()})`).join(', ')}.</p>
       {/if}
       {#if read.dropped}<p class="since">The list was full, so Scuro removed {read.dropped === 1 ? '1 old row' : read.dropped.toLocaleString() + ' old rows'}.</p>{/if}
     {/if}
     {#if groups.length > 1 || filter && !read.error}
       <div class="filters" role="group" aria-label="Rows">
-        {#each ['', 'Refused or Failed', 'Opened'] as name (name)}
+        {#each ['', ...names.filter(name => name === filter || groups.some(g => g.name === name))] as name (name)}
           <button aria-pressed={filter === name} onclick={() => filter = name}>{name || 'All'} ({(name ? groups.find(g => g.name === name)?.rows ?? [] : rows).length})</button>
         {/each}
       </div>

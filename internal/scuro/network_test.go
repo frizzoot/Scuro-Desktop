@@ -40,7 +40,7 @@ func TestNetworkActivity(t *testing.T) {
 	for i, want := range []NetworkActivityRow{
 		{Dest: "a.example .org:443", Result: "TLS failed at the site", Tone: "error"},
 		{Dest: "[2001:db8::1]:443", Result: "Address not allowed", Tone: "warning"},
-		{Dest: "api.example.com:443", Result: "Request refused", Tone: "warning", Request: true},
+		{Dest: "api.example.com:443", Result: "Request blocked", Tone: "warning", Request: true},
 		{Dest: "Invalid name", Result: "Unknown result", Tone: "warning"},
 	} {
 		got := a.Rows[i]

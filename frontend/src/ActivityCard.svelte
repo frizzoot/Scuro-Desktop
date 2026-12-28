@@ -1,14 +1,14 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { activityName, activityReason, clock, machineName, plural, type ActivityRow, type ActivityView, type Navigate } from './desktop'
+  import { activityName, activityReason, activityState, clock, machineName, plural, type ActivityRow, type ActivityView, type Navigate } from './desktop'
 
-  // The latest refusals of all machines on Home, only for information. A row
+  // The latest blocked and failed sites of all machines on Home, only for information. A row
   // opens its machine, which reads its own list.
   let { view, updating, navigate, open, retry }: {
     view: ActivityView, updating: boolean, navigate: Navigate, open: (row: ActivityRow) => void, retry: () => void,
   } = $props()
   const bad = $derived(view.rows.filter(r => r.tone !== 'ok'))
-  const good = $derived(view.rows.length - bad.length)
+  const counts = $derived(['Blocked', 'Failed', 'Allowed'].map(name => [view.rows.filter(r => activityState(r) === name).length, name] as const).filter(([n]) => n))
 </script>
 
 {#if view.state !== 'none' && view.state !== 'unsupported'}
@@ -19,9 +19,7 @@
         {#if view.state === 'reading'}Reading activity…
         {:else if view.state === 'failed'}Unavailable
         {:else}
-          {#if bad.length}{plural(bad.length, 'problem')} · {good.toLocaleString()} opened
-          {:else if good}{good.toLocaleString()} opened · No problems
-          {:else}No recorded activity{/if}
+          {counts.map(([n, name]) => n.toLocaleString() + ' ' + name).join(' · ') || 'No recorded activity'}
           {#if updating}· Updating…{/if}
         {/if}
       </small>
