@@ -1,5 +1,7 @@
 # Changelog
 
+## v0.1.0-alpha.4 (in development)
+
 ## v0.1.0-alpha.3
 
 - The details of a running machine have the tab **Network Activity**: the sites that its
