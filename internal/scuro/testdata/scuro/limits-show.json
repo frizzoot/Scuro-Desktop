@@ -1,0 +1,17 @@
+{
+  "command": [
+    "scuro",
+    "limits",
+    "show",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "memory_mib_allocated": 6144,
+    "memory_mib_limit": 16384,
+    "vcpu_limit": 12,
+    "vcpus_allocated": 6,
+    "vms": 3
+  }
+}

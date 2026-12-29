@@ -1,0 +1,23 @@
+{
+  "command": [
+    "scuro",
+    "image",
+    "key-status",
+    "-json",
+    "-name",
+    "workbench"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "Make a signing key pair",
+    "has_private_key": false,
+    "has_public_key": false,
+    "key_pair_matches": false,
+    "name": "workbench",
+    "next_command": "scuro image keygen",
+    "signer_id": "",
+    "state": "missing",
+    "trusted_for_name": false
+  }
+}

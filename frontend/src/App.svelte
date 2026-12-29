@@ -26,6 +26,7 @@
   import RouteDialog from './RouteDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
   import CleanImages from './CleanImages.svelte'
+  import BuildImage from './BuildImage.svelte'
   import AddForward from './AddForward.svelte'
   import ForwardDialog from './ForwardDialog.svelte'
   import HostDialog from './HostDialog.svelte'
@@ -60,9 +61,11 @@
   let viewing = $state<'' | 'activity' | 'read'>('')
   let visit = $state(0)
   let creating = $state(false)
+  let creatingImage = $state('')
   let naming = $state(false) // a new project
   let forwarding = $state(false) // a new forward
   let cleaning = $state.raw<{ images: Image[], epoch: number }>() // to delete, as they were when this opened
+  let building = $state(false)
   let choosing = $state(false)
   let policy = $state<{ file: string, picked?: PolicyDocument }>()
   let picking = $state(false)
@@ -104,13 +107,13 @@
   const working = $derived(pending || copying) // the host cannot change now
   const read = $derived(classify(data, failure))
   const system = $derived(data?.doctor?.os ?? (data?.target ? hostName(data.target) : ''))
-  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning ? op : undefined)
+  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building ? op : undefined)
   const copyNotice = $derived(transfer?.name !== machine?.name ? transfer : undefined)
   // The bottom bar has one line. A new message replaces the ones before it. Only
   // what still runs comes back when the user dismisses that message.
   const newest = $derived([notification, copyNotice].filter(o => !!o && (!o.outcome || o.at === news)).sort((a, b) => b!.at - a!.at)[0])
   const creatable = $derived(!!data?.version && !data.targetError)
-  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || choosing || picking || !!policy || finding || !!asking || !!controlling)
+  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || building || choosing || picking || !!policy || finding || !!asking || !!controlling)
 
   function navigate(next: Page, to = '') {
     page = next
@@ -744,7 +747,7 @@
         {#key visit}<Checks {data} {navigate} initial={section} />{/key}
       {:else}
         {#key page + section + visit}
-          <Resources {page} {data} activity={seen!} {updating} {loading} {openActivity} retry={refresh} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} {picking} />
+          <Resources {page} {data} activity={seen!} {updating} {loading} {openActivity} retry={refresh} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} build={data?.can_build ? () => building = true : undefined} {picking} />
         {/key}
       {/if}
     </article>
@@ -797,13 +800,15 @@
   {:else if controlling && data?.controls}
     <ControlDialog action={controlling} controls={data.controls} busy={pending} confirm={() => control(controlling!)} close={() => { controlling = undefined; keepFocus() }} />
   {:else if creating}
-    <NewMachine target={data?.target} policies={inventory?.policies ?? []} projects={data?.projects?.list ?? []} waiting={pending} {create} finished={created} close={() => creating = false} />
+    <NewMachine target={data?.target} policies={inventory?.policies ?? []} projects={data?.projects?.list ?? []} waiting={pending} initialImage={creatingImage} {create} finished={created} close={() => { creating = false; creatingImage = '' }} />
   {:else if naming}
     <NewProject taken={data?.projects?.list.map(p => p.name) ?? []} {op} create={createProject} close={() => naming = false} />
   {:else if forwarding}
     <AddForward machines={reachable} {op} add={addForward} close={() => forwarding = false} />
   {:else if cleaning}
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
+  {:else if building && data}
+    <BuildImage {data} {refresh} createWithImage={name => { building = false; creatingImage = name; creating = true }} close={() => { building = false; keepFocus() }} />
   {:else if choosing}
     <HostDialog target={data?.target} select={selectHost} close={() => choosing = false} />
   {:else if policy}

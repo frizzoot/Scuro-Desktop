@@ -31,6 +31,8 @@ type Overview struct {
 	// Controls are missing without a ControlError for an older Scuro.
 	Controls     *Controls `json:"controls"`
 	ControlError string    `json:"controlError"`
+	// CanBuild: this Scuro supports build recipe discovery and previews.
+	CanBuild bool `json:"can_build"`
 
 	features []string // the capabilities of scuro version -json
 }
@@ -97,6 +99,7 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 		return view, nil
 	}
 	view.Version, view.features = version, features
+	view.CanBuild = slices.Contains(features, imageBuildJSON)
 	var ids []identity
 	var paired []Peer
 	var unpaired string

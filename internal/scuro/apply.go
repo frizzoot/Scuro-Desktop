@@ -154,6 +154,7 @@ func sweep(dir string) {
 			os.Remove(filepath.Join(dir, f.Name()))
 		}
 	}
+	sweepSpecs(dir)
 }
 
 // reviewBase is the form of the base that Scuro reports.

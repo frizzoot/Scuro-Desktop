@@ -48,37 +48,41 @@ type Session struct {
 
 	saving sync.Mutex // for the file with the selection
 
-	mu       sync.Mutex
-	gen      int
-	ctx      context.Context
-	cancel   context.CancelFunc
-	wanted   string // the distribution selected in this session, if any
-	target   *Target
-	kept     bool // a command keeps the distribution of target running
-	reading  *reading
-	seq      int // the last read started
-	shown    int // the read that supplied ids
-	ids      map[string]identity
-	files    map[string]string  // policy paths of the last read, by reference
-	storage  map[string]storage // vaults, disks and images of the last read, by reference
-	forwards map[string]forward // the forwards of the last read, by reference
-	images   []Image            // usable images of the last read
-	gpus     []GPU              // the cards of the last read
-	sites    map[string]site    // the destinations of the last network activity
-	reads    int                // the network activity that was asked for last
-	features []string           // what this Scuro can do, from the last read
-	projects map[string]Project // the projects of the last read, by reference
-	peers    map[string]string  // the names of the paired hosts, by reference
-	picked   string             // the policy path that the user picked last
-	recipe   *Recipe
-	plan     *Plan
-	cloning  *Clone
-	removing *Removal
-	deleting *Deletion
-	draft    *Draft
-	grouping *ProjectReview
-	review   *Comparison
-	writing  string // what a command is changing: the label of a VM, its storage, an image or a project
+	mu           sync.Mutex
+	gen          int
+	ctx          context.Context
+	cancel       context.CancelFunc
+	wanted       string // the distribution selected in this session, if any
+	target       *Target
+	kept         bool // a command keeps the distribution of target running
+	reading      *reading
+	seq          int // the last read started
+	shown        int // the read that supplied ids
+	ids          map[string]identity
+	files        map[string]string  // policy paths of the last read, by reference
+	storage      map[string]storage // vaults, disks and images of the last read, by reference
+	forwards     map[string]forward // the forwards of the last read, by reference
+	images       []Image            // usable images of the last read
+	gpus         []GPU              // the cards of the last read
+	limits       *Limits            // host resource limits of the last read
+	buildRecipes []string
+	spec         *SpecFile
+	building     *BuildPreview
+	sites        map[string]site    // the destinations of the last network activity
+	reads        int                // the network activity that was asked for last
+	features     []string           // what this Scuro can do, from the last read
+	projects     map[string]Project // the projects of the last read, by reference
+	peers        map[string]string  // the names of the paired hosts, by reference
+	picked       string             // the policy path that the user picked last
+	recipe       *Recipe
+	plan         *Plan
+	cloning      *Clone
+	removing     *Removal
+	deleting     *Deletion
+	draft        *Draft
+	grouping     *ProjectReview
+	review       *Comparison
+	writing      string // what a command is changing: the label of a VM, its storage, an image or a project
 
 	copying  string // the label of the machine that a copy runs with
 	stopCopy context.CancelFunc
@@ -113,7 +117,8 @@ func (s *Session) reset() {
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
-	s.images, s.gpus, s.features, s.sites, s.picked, s.received = nil, nil, nil, nil, "", ""
+	s.images, s.gpus, s.limits, s.buildRecipes, s.spec, s.building = nil, nil, nil, nil, nil, nil
+	s.features, s.sites, s.picked, s.received = nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
@@ -224,9 +229,9 @@ func (s *Session) Overview() Overview {
 				s.ids[id.ref] = id
 			}
 		}
-		s.files, s.storage, s.forwards, s.images, s.gpus, s.projects, s.peers = nil, nil, nil, nil, nil, map[string]Project{}, map[string]string{}
+		s.files, s.storage, s.forwards, s.images, s.gpus, s.limits, s.projects, s.peers = nil, nil, nil, nil, nil, nil, map[string]Project{}, map[string]string{}
 		if inv := r.view.Inventory; inv != nil {
-			s.files, s.storage, s.forwards, s.gpus = inv.files, inv.storage, inv.running, inv.GPUs
+			s.files, s.storage, s.forwards, s.gpus, s.limits = inv.files, inv.storage, inv.running, inv.GPUs, inv.Limits
 			for _, p := range inv.Peers {
 				s.peers[p.Ref] = p.name
 			}

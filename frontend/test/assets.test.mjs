@@ -110,3 +110,68 @@ test('The policy of a machine is saved to a file', async t => {
   await page.locator('footer').getByText('The policy of Development was saved').waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('Build Image previews a recipe, guides signing-key setup, and launches in a terminal', async t => {
+  const { page, errors } = await desktop(t, 'linux', { can_build: true })
+  const dialog = page.getByRole('dialog')
+  await page.getByTitle('Images: 1').click()
+  const open = page.getByRole('button', { name: 'Build Image' })
+  await open.waitFor()
+
+  await page.evaluate(() => {
+    window.trusted = false
+    window.answers.PreviewBuild = req => ({
+      error: '',
+      token: window.trusted ? 'tok-ready' : 'tok-untrusted',
+      name: req.name || req.recipe || 'workbench',
+      backend: 'builder',
+      backend_available: true,
+      can_build: true,
+      can_run: window.trusted,
+      architecture: 'amd64',
+      release: 'trixie',
+      snapshot: '20261227T000000Z',
+      source_date_epoch: 1798329600,
+      packages: ['ca-certificates', 'curl', 'git', 'python3'],
+      kernel: { kind: 'cpu', version: '6.18.71-scuro-cpu', release: 3, architecture: 'amd64', sha256: 'a'.repeat(64), erofs_zip: ['lz4'] },
+      compression: 'lz4',
+      compression_requested: 'lz4',
+      signing: { key_present: true, trusted_for_name: window.trusted, signer_id: 'b'.repeat(64), enroll_hint: 'scuro image key-status -name workbench' },
+      key_status: window.trusted ? null : { state: 'untrusted', action: 'Review a host-wide grant for workbench', next_command: 'scuro image trust-local -scope workbench', can_open: true },
+      workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
+      policy_preview: { action: req.no_policy ? 'none' : 'template', path: req.no_policy ? '' : '/usr/share/scuro/images/workbench/policy.json' },
+      builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
+      builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)', 'snapshot.debian.org:443 (read-only)'] },
+      warnings: [],
+      shortfall: [],
+      command: 'scuro build -y workbench',
+    })
+  })
+
+  await open.click()
+  await dialog.getByRole('combobox', { name: 'Recipe' }).selectOption('workbench')
+  await dialog.getByRole('button', { name: 'Review Build' }).click()
+  await dialog.getByText('Signing key is not trusted for workbench').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
+
+  await dialog.getByRole('button', { name: 'Open Key Setup in Terminal' }).click()
+  await page.waitForFunction(() => window.calls.includes('OpenKeySetup tok-untrusted'))
+
+  await page.evaluate(() => { window.trusted = true })
+  await dialog.getByRole('button', { name: 'Re-check' }).click()
+  await dialog.getByText('Ready to build in a terminal.').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), false)
+
+  await dialog.getByRole('button', { name: 'Build in Terminal' }).click()
+  await page.waitForFunction(() => window.calls.includes('OpenBuild tok-ready'))
+  await dialog.getByText('Build opened in a terminal').waitFor()
+
+  // After refreshing once the build installs, New Machine with workbench appears.
+  await page.evaluate(() => {
+    window.reply.inventory.images.push({ ref: 'image-2', keep: '', name: 'workbench', tier: 'native', release: 1, error: '', owner: 'dev', stored_bytes: 120 * 1048576 })
+  })
+  await dialog.getByRole('button', { name: 'Refresh Images' }).click()
+  await dialog.getByRole('button', { name: 'New Machine with workbench' }).click()
+  await dialog.getByRole('heading', { name: 'New Machine' }).waitFor()
+  assert.deepEqual(errors, [])
+})
