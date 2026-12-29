@@ -154,16 +154,34 @@ func TestBuildKeySetupAndShortfallBlockLaunch(t *testing.T) {
 func TestBuildCustomSpecFileBytesPinned(t *testing.T) {
 	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
 	var seenSpecBytes []byte
-	s, opened := buildSession(t, features, nil, func(args []string) result {
-		if idx := slices.Index(args, "-spec"); idx >= 0 && idx+1 < len(args) {
-			data, err := os.ReadFile(args[idx+1])
+	linuxToHost := map[string]string{}
+	s, opened := buildSession(t, features, nil, nil)
+	if onWindows {
+		s.wsl = true
+		s.target.Distribution = "Ubuntu"
+	}
+	resolveLocal := func(p string) string {
+		if orig, ok := linuxToHost[p]; ok {
+			return orig
+		}
+		return p
+	}
+	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
+		if idx := slices.Index(argv, "wslpath"); idx >= 0 {
+			winPath := argv[len(argv)-1]
+			mapped := "/mnt/test/" + filepath.Base(winPath)
+			linuxToHost[mapped] = filepath.FromSlash(winPath)
+			return result{stdout: []byte(mapped + "\n")}
+		}
+		if idx := slices.Index(argv, "-spec"); idx >= 0 && idx+1 < len(argv) {
+			data, err := os.ReadFile(resolveLocal(argv[idx+1]))
 			if err != nil {
 				t.Fatalf("read shared spec: %v", err)
 			}
 			seenSpecBytes = data
 		}
 		return result{stdout: previewJSON("mytool", true, true, 2, 2048)}
-	})
+	}
 
 	specPath := filepath.Join(t.TempDir(), "my.spec.json")
 	orig := `{"version":1,"name":"mytool","kernel":"cpu","packages":["jq"]}`
@@ -192,7 +210,7 @@ func TestBuildCustomSpecFileBytesPinned(t *testing.T) {
 	if idx < 0 || idx+1 >= len((*opened)[0]) {
 		t.Fatalf("missing -spec in launched args: %v", (*opened)[0])
 	}
-	launchedBytes, err := os.ReadFile((*opened)[0][idx+1])
+	launchedBytes, err := os.ReadFile(resolveLocal((*opened)[0][idx+1]))
 	if err != nil || string(launchedBytes) != orig {
 		t.Fatalf("launched spec mismatch: err=%v got=%q", err, string(launchedBytes))
 	}

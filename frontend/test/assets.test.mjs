@@ -149,7 +149,7 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
   })
 
   await open.click()
-  await dialog.getByLabel('Recipe').selectOption('workbench')
+  await dialog.getByRole('combobox', { name: 'Recipe' }).selectOption('workbench')
   await dialog.getByRole('button', { name: 'Review Build' }).click()
   await dialog.getByText('Signing key is not trusted for workbench').waitFor()
   assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
