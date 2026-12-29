@@ -9,7 +9,7 @@
   "status": 0,
   "output": {
     "schema_version": 1,
-    "hash": "sha256:2bce0fbc08b02f247711790d8a088a4e568a37aee0acf29d94ae2ba3f205901f",
+    "hash": "sha256:1d9dcd424e7066a5c95a6af31bda2f74497a90c04a26cfbb1f236f474adfafa3",
     "name": "web",
     "policy": {
       "version": 1,
@@ -122,8 +122,6 @@
           {
             "name": "web-token",
             "env": "WEB_TOKEN",
-            "hosts": null,
-            "header": "",
             "verify": true
           }
         ],

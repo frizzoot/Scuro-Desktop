@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0-alpha.3 (in development)
+## v0.1.0-alpha.3
 
 - The details of a running machine have the tab **Network Activity**: the sites that its
   programs tried to reach, with the exact result, a count and the last time. The

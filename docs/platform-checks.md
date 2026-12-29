@@ -22,7 +22,9 @@ N16 to N19 are new in v0.1.0-alpha.2 and ran on 2026-12-27 with development
 versions of it: N16 to N18 with Desktop 1ea05eb, and N19 with 8ca19d4. The ZIP
 file of the release, which has a small later change to N19, then ran the main
 steps of these four cases on Windows 11 on the same day. The
-other cases were not repeated for v0.1.0-alpha.2.
+other cases were not repeated for v0.1.0-alpha.2. N20 to N23 are new in
+v0.1.0-alpha.3. The files of a release exist only after its tag, so the results
+with them are added on `main` after the release.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -45,6 +47,10 @@ other cases were not repeated for v0.1.0-alpha.2.
 | N17. **Open Logs** of a running machine: new text appears, the machine stops, the window closes early | Tests | Pass |
 | N18. **Any Website, Full Access**: a new machine sends data to a site, the review names the risk, the local network stays blocked | Tests | Pass |
 | N19. WSL stops a distribution without a program: machines keep running while Desktop is open, then **Keep Running**, **Stop and Close** and **Cancel** | Does not apply | Pass |
+| N20. **Network Activity** of a machine, on the Network screen and on Home: a site is blocked, **Allow Read-Only**, the site opens, **Block** | Tests | Tests |
+| N21. Block the networking of all machines and pause them all, then undo it, also while the administrator holds it | Tests | Tests |
+| N22. **Clone Machine**: the review, the copy is stopped with empty storage, and it starts | Tests | Tests |
+| N23. The administrator sets a limit for all machines: Home and Machines show its use, and a start over it is refused | Tests | Tests |
 
 ### Notes for Linux
 
