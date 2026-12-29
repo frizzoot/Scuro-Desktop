@@ -9,10 +9,11 @@
 
   // One vault, disk or image. The hostname connects storage to a machine. A
   // machine names its image.
-  let { vault, disk, image, trail, data, relations, op, remove, inspect }: {
+  let { vault, disk, image, trail, data, relations, op, remove, inspect, backupVault }: {
     vault?: Vault, disk?: Disk, image?: Image, trail: Trail, data: Overview, relations: Relations, op?: Operation,
     remove: (kind: StorageKind, name: string, token: string) => Promise<Outcome | undefined>,
     inspect: (m: Machine) => void,
+    backupVault?: () => void,
   } = $props()
   let alive = true
   let review = $state<Deletion>()
@@ -124,9 +125,10 @@
   </dl>
   {#if vault?.error || image?.error}<div class="notice warning">{vault?.error || image?.error}</div>{/if}
   {#if row.keep}<p class="empty">Desktop cannot delete this {kind}. {row.keep}</p>{/if}
-  {#if !row.keep || (sent && op)}
+  {#if !row.keep || (sent && op) || backupVault}
     <div class="actions sticky">
       {#if sent && op}<Notice {op} />{/if}
+      {#if backupVault && !review?.token}<button data-focus="backup vault" disabled={busy || reviewing} onclick={backupVault}>Back Up Vault</button>{/if}
       {#if review?.error}<div class="notice warning" role="alert">{review.error}</div>{/if}
       {#if review && !review.error}{@render question(review)}
       {:else if !row.keep}<button data-action="remove" bind:this={button} disabled={busy || reviewing} onclick={preview}><Icon name="Remove" size={16}/>{reviewing ? 'Reviewing…' : 'Delete ' + title}</button>{/if}

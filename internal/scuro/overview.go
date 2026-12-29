@@ -32,7 +32,8 @@ type Overview struct {
 	Controls     *Controls `json:"controls"`
 	ControlError string    `json:"controlError"`
 	// CanBuild: this Scuro supports build recipe discovery and previews.
-	CanBuild bool `json:"can_build"`
+	CanBuild       bool `json:"can_build"`
+	CanBackUpVault bool `json:"can_backup_vault"`
 
 	features []string // the capabilities of scuro version -json
 }
@@ -100,6 +101,7 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 	}
 	view.Version, view.features = version, features
 	view.CanBuild = slices.Contains(features, imageBuildJSON)
+	view.CanBackUpVault = slices.Contains(features, vaultBackupJSON)
 	var ids []identity
 	var paired []Peer
 	var unpaired string

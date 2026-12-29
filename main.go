@@ -109,6 +109,40 @@ func (d *Desktop) CloneMachine(token string) scuro.Outcome { return d.session.Cl
 func (d *Desktop) PreviewDelete(ref string) scuro.Deletion  { return d.session.PreviewDelete(ref) }
 func (d *Desktop) DeleteStorage(token string) scuro.Outcome { return d.session.Delete(token) }
 
+func (d *Desktop) PrepareVaultJob(ref string) scuro.VaultJob { return d.session.PrepareVaultJob(ref) }
+func (d *Desktop) RunVaultJob(token string, withImage bool) scuro.VaultJobResult {
+	return d.session.RunVaultJob(token, withImage)
+}
+func (d *Desktop) CancelVaultJob(token string) { d.session.CancelVaultJob(token) }
+
+// PickVaultFile supplies only a native selection to the session. The page
+// cannot provide a filename, and Desktop never reads either key.
+func (d *Desktop) PickVaultFile(token string, key bool) scuro.VaultFile {
+	name, backup, ok := d.session.VaultFileDialog(token)
+	if !ok {
+		return scuro.VaultFile{Error: "The vault operation has expired. Close it and try again."}
+	}
+	var path string
+	var err error
+	if backup && !key {
+		path, err = dialog.SaveFileDialog(d.window, dialog.SaveDialogOptions{
+			Title: "Save Vault Backup", DefaultFilename: name, CanCreateDirectories: true,
+		})
+	} else {
+		title := "Select Vault Backup"
+		if key && backup {
+			title = "Select Public Recovery Key"
+		} else if key {
+			title = "Select Private Recovery Key"
+		}
+		path, err = dialog.OpenFileDialog(d.window, dialog.OpenDialogOptions{Title: title})
+	}
+	if err != nil {
+		return scuro.VaultFile{Error: "The file dialog did not open."}
+	}
+	return d.session.SetVaultFile(token, key, path)
+}
+
 func (d *Desktop) BuildRecipes() scuro.BuildRecipes { return d.session.BuildRecipes() }
 func (d *Desktop) PreviewBuild(q scuro.BuildRequest) scuro.BuildPreview {
 	return d.session.PreviewBuild(q)
