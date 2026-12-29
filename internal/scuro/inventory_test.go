@@ -32,7 +32,7 @@ func TestReadReport(t *testing.T) {
 			t.Fatalf("unexpected command %q", args)
 			return result{}
 		}
-	}, missing)
+	}, missing, nil)
 	if view.Projects == nil || len(view.Projects.List) != 1 || view.Projects.List[0].Ref == "" || view.ProjectError != "" {
 		t.Fatalf("%+v %q", view.Projects, view.ProjectError)
 	}
@@ -78,7 +78,7 @@ func TestInvalidReportUsesMachineList(t *testing.T) {
 				"doctor":  `{"schema_version":1,"ok":true,"findings":[]}`,
 			}
 			return result{stdout: []byte(replies[args[0]])}
-		}, missing)
+		}, missing, nil)
 		if view.Inventory != nil || view.InventoryError == "" || len(view.Machines) != 1 || view.Machines[0].Name != "fallback" || view.Doctor == nil {
 			t.Fatal("missing fallback", view)
 		}

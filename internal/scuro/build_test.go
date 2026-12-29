@@ -164,6 +164,11 @@ func TestBuildCustomSpecFileBytesPinned(t *testing.T) {
 		if orig, ok := linuxToHost[p]; ok {
 			return orig
 		}
+		for mapped, orig := range linuxToHost {
+			if rest, ok := strings.CutPrefix(p, mapped+"/"); ok {
+				return filepath.Join(orig, filepath.FromSlash(rest))
+			}
+		}
 		return p
 	}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {

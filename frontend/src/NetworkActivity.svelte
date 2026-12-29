@@ -102,9 +102,9 @@
   function keyed(list: NetworkActivityRow[]) {
     const seen = new Map<string, number>()
     return list.map(r => {
-      const key = same(r), n = seen.get(key) ?? 0
-      seen.set(key, n + 1)
-      return { r, to: offer(r), key: key + n }
+      const raw = same(r), n = seen.get(raw) ?? 0
+      seen.set(raw, n + 1)
+      return { r, to: offer(r), raw, key: raw + n }
     })
   }
   // An offer names the access that the review is about.
@@ -146,8 +146,8 @@
     {#each shown as g (g.name)}
       <h4>{g.name}</h4>
       <ul>
-        {#each keyed(g.rows) as { r, to, key } (key)}
-          <li data-row={same(r)} tabindex="-1">
+        {#each keyed(g.rows) as { r, to, raw, key } (key)}
+          <li data-row={raw} tabindex="-1">
             <div><span class={['state', r.tone]}><strong>{r.dest}</strong></span>
               {#if r.tone !== 'ok'}<small>{activityReason(r)}{#if r.note}. {r.note}{/if}</small>{:else if r.note}<small>{r.note}</small>{/if}</div>
             <div class="seen"><span>{r.count.toLocaleString()} {r.count === 1 ? 'time' : 'times'}</span><small>{r.count === 1 ? '' : 'Last '}{clock(r.last)}</small></div>

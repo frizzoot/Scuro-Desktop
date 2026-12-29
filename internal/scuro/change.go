@@ -165,6 +165,10 @@ func (c scope) preview(label, name string, from origin) Plan {
 		return Plan{Error: problem}
 	}
 	defer remove()
+	return c.previewFlags(label, name, from, flags)
+}
+
+func (c scope) previewFlags(label, name string, from origin, flags []string) Plan {
 	r := c.plan(createArgs(label, name, append(flags, "-start", "-dry-run")...)...)
 	var reply planReply
 	// A shortfall exits 1 with a complete plan.
@@ -227,10 +231,17 @@ func (s *Session) Create(token string, start bool) Outcome {
 	if busy := c.begin(p.Label); busy != nil {
 		return refuse(busy)
 	}
+	// Share once across the re-preview and the create command.
+	flags, remove, reason := c.flags(p.from)
+	if reason != "" {
+		s.end()
+		return Outcome{Status: rejected, Message: reason}
+	}
 	// The name was free when the user saw it. If it is taken now, this
 	// fails and nothing is sent.
-	again := c.preview(p.Label, p.Name, p.from)
+	again := c.previewFlags(p.Label, p.Name, p.from, flags)
 	if again.Error != "" || again.fingerprint != p.fingerprint || (start && len(again.Shortfall) != 0) {
+		remove()
 		s.end()
 		if again.Error != "" {
 			return Outcome{Status: rejected, Message: again.Error}
@@ -243,11 +254,6 @@ func (s *Session) Create(token string, start bool) Outcome {
 			message = "This host does not have the capacity to start the machine now."
 		}
 		return Outcome{Status: changed, Message: message, Plan: &again}
-	}
-	flags, remove, reason := c.flags(p.from)
-	if reason != "" {
-		s.end()
-		return Outcome{Status: rejected, Message: reason}
 	}
 	s.mu.Lock()
 	if s.plan != nil && s.plan.Token == token {
