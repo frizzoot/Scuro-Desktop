@@ -109,6 +109,13 @@ func (d *Desktop) CloneMachine(token string) scuro.Outcome { return d.session.Cl
 func (d *Desktop) PreviewDelete(ref string) scuro.Deletion  { return d.session.PreviewDelete(ref) }
 func (d *Desktop) DeleteStorage(token string) scuro.Outcome { return d.session.Delete(token) }
 
+func (d *Desktop) BuildRecipes() scuro.BuildRecipes { return d.session.BuildRecipes() }
+func (d *Desktop) PreviewBuild(q scuro.BuildRequest) scuro.BuildPreview {
+	return d.session.PreviewBuild(q)
+}
+func (d *Desktop) OpenKeySetup(token string) scuro.Launch { return d.session.OpenKeySetup(token) }
+func (d *Desktop) OpenBuild(token string) scuro.Launch    { return d.session.OpenBuild(token) }
+
 func (d *Desktop) CreateProject(name string) scuro.Outcome { return d.session.CreateProject(name) }
 func (d *Desktop) RenameProject(ref, name string) scuro.Outcome {
 	return d.session.RenameProject(ref, name)
@@ -134,6 +141,22 @@ func (d *Desktop) SavePolicy(ref string) scuro.Saved {
 }
 
 var policyFiles = []dialog.FileFilter{{DisplayName: "Policy Files (*.json)", Pattern: "*.json"}}
+var specFiles = []dialog.FileFilter{{DisplayName: "Image Spec Files (*.json)", Pattern: "*.json"}}
+
+// OpenSpecFile lets the user pick a spec.json file for an image build.
+// The page never supplies a host file path.
+func (d *Desktop) OpenSpecFile() scuro.SpecFile {
+	path, err := dialog.OpenFileDialog(d.window, dialog.OpenDialogOptions{
+		Title: "Select Image Spec File", Filters: specFiles,
+	})
+	if err != nil {
+		return scuro.SpecFile{Error: "The file dialog did not open."}
+	}
+	if path == "" {
+		return scuro.SpecFile{Cancelled: true}
+	}
+	return d.session.OpenSpecFile(path)
+}
 
 // CheckPolicyFile lets the user pick the file. The page never supplies a path.
 func (d *Desktop) CheckPolicyFile() scuro.Document {

@@ -2,6 +2,13 @@
 
 ## v0.1.0-alpha.4 (in development)
 
+- Added a review-first **Build Image** dialog in **Assets › Images** (gated on
+  `image.build.json` and `image.build.builder`): discover built-in recipes or
+  pick a local `spec.json` file, review packages, kernel, compression, policy,
+  host limits and signing-key readiness, open signing-key setup or the build in
+  a host terminal without sudo prompts in the WebView, and launch **New Machine**
+  directly with the newly built image.
+
 ## v0.1.0-alpha.3
 
 - The details of a running machine have the tab **Network Activity**: the sites that its

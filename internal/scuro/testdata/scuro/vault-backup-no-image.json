@@ -1,0 +1,37 @@
+{
+  "command": [
+    "scuro",
+    "vault",
+    "backup",
+    "-json",
+    "-with-image",
+    "-id",
+    "DBVAULTAAAAAAAAAAAAAAAAAAA",
+    "-recipient-file",
+    "/home/user/keys/recipient.pub",
+    "-o",
+    "/home/user/db-2.scuro-vault",
+    "db"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "action": "backup",
+    "boot": {
+      "image": "debian",
+      "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "cmdline": "console=hvc0 ro"
+    },
+    "completed": [
+      "vault"
+    ],
+    "failed_step": "image",
+    "file": "/home/user/db-2.scuro-vault",
+    "mib": 16,
+    "name": "db",
+    "outcome": "partial",
+    "recipient_fingerprint": "ffffffffffffffffffffffffffffffff",
+    "vault_id": "DBVAULTAAAAAAAAAAAAAAAAAAA"
+  },
+  "errors": "Error: The vault backup is complete, but its image build was not saved: the image build is not installed\n    Hint: The backup opens only with that image build. Solve this problem, then make a new backup\n"
+}

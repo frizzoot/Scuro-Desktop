@@ -54,6 +54,13 @@ func exampleName(args []string) string {
 		if args[1] != "status" {
 			name += "-" + args[2]
 		}
+	case "build":
+		if slices.Contains(args, "-list") {
+			return "build-list"
+		}
+		return "build-preview"
+	case "limits":
+		return "limits-show"
 	case "upgrade":
 		name += "-check"
 	case "create":
@@ -108,7 +115,7 @@ type request struct {
 
 // withValue lists the options that take a value. Those with true say which
 // machine or review the request is for, so the value counts too.
-var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-transport": false, "-from": false}
+var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-name": true, "-transport": false, "-from": false}
 
 // optional are the options that Desktop leaves out for some machines.
 var optional = map[string][]string{"start": {"-definition"}, "create": {"-from", "-image", "-hostname"}}
@@ -258,8 +265,18 @@ func TestReadScuro(t *testing.T) {
 	if l := view.Inventory.Limits; l == nil || *l != (Limits{VCPULimit: 12, MemoryMiBLimit: 16384, VCPUsAllocated: 6, MemoryMiBAllocated: 6144}) {
 		t.Errorf("limits: %+v", l)
 	}
-	if view.Version != "v0.1.0-alpha.1" || len(view.Machines) != 4 || len(view.Doctor.Findings) != 3 || len(view.Projects.List[0].Members) != 3 || len(view.Inventory.Peers) != 2 {
+	if view.Version != "v0.1.0-alpha.1" || !view.CanBuild || len(view.Machines) != 4 || len(view.Doctor.Findings) != 3 || len(view.Projects.List[0].Members) != 3 || len(view.Inventory.Peers) != 2 {
 		t.Errorf("%+v", view)
+	}
+	recipes := s.BuildRecipes()
+	if recipes.Error != "" || !recipes.CanBuild || !recipes.CanTrust || len(recipes.Recipes) != 2 || recipes.Recipes[1].Name != "workbench" {
+		t.Errorf("build recipes: %+v", recipes)
+	}
+	buildPrev := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if buildPrev.Error != "" || buildPrev.Name != "workbench" || buildPrev.Backend != "builder" || !buildPrev.BackendAvailable ||
+		!buildPrev.CanBuild || buildPrev.CanRun || buildPrev.KeyStatus == nil || buildPrev.KeyStatus.State != "missing" || !buildPrev.KeyStatus.CanOpen ||
+		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 {
+		t.Errorf("build preview: %+v", buildPrev)
 	}
 	allSet(t, view.Machines)
 	allSet(t, view.Inventory)

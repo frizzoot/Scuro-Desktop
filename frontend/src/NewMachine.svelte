@@ -6,11 +6,12 @@
   import SiteFields from './SiteFields.svelte'
   import { desktop, hostName, memory, newSite, sentence, siteText, typedSite, type MachineForm, type Outcome, type Plan, type Policy, type Project, type Recipe, type Target } from './desktop'
 
-  let { target, policies, projects, waiting, create, finished, close }: {
+  let { target, policies, projects, waiting, initialImage = '', create, finished, close }: {
     target?: Target | null,
     policies: Policy[],
     projects: Project[],
     waiting: boolean, // for a change that started elsewhere
+    initialImage?: string,
     create: (plan: Plan, start: boolean) => Promise<Outcome | undefined>,
     finished: (outcome: Outcome, start: boolean, open: boolean) => void,
     close: () => void,
@@ -42,7 +43,8 @@
 
   onMount(() => {
     dialog.showModal()
-    void start('')
+    const match = initialImage ? listed.find(p => p.name === initialImage) : undefined
+    void start(match?.ref ?? '', initialImage && !match ? initialImage : '')
     return () => { alive = false; request++ }
   })
 
@@ -52,7 +54,7 @@
     dialog.scrollTop = 0
   })
 
-  async function start(next: string) {
+  async function start(next: string, preferredImage = '') {
     if (busy) return
     const mine = ++request
     const before = from
@@ -66,11 +68,12 @@
     busy = ''
     if (read.ref && !read.error) {
       recipe = read
+      const chosenImage = preferredImage && read.images?.some(i => i.name === preferredImage) ? preferredImage : read.image
       form = {
-        ...form, ref: read.ref, image: read.image, vcpus: read.vcpus, memory_mib: read.memory_mib, vault_mib: read.vault_mib, scratch_mib: read.scratch_mib,
+        ...form, ref: read.ref, image: chosenImage, vcpus: read.vcpus, memory_mib: read.memory_mib, vault_mib: read.vault_mib, scratch_mib: read.scratch_mib,
         internet: 'policy', sites: [], sources: true, host_ssh: read.host_ssh, gpu: 'policy',
       }
-      use(read.image)
+      use(chosenImage)
       return
     }
     from = before

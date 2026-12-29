@@ -1,0 +1,32 @@
+{
+  "command": [
+    "scuro",
+    "vault",
+    "backup",
+    "-json",
+    "-with-image",
+    "-id",
+    "DBVAULTAAAAAAAAAAAAAAAAAAA",
+    "-recipient-file",
+    "/home/user/keys/recipient.pub",
+    "-o",
+    "/home/user/db.scuro-vault",
+    "db"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "backup",
+    "boot": {
+      "image": "debian",
+      "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "cmdline": "console=hvc0 ro"
+    },
+    "file": "/home/user/db.scuro-vault",
+    "image_file": "/home/user/db.scuro-vault.image",
+    "mib": 16,
+    "name": "db",
+    "recipient_fingerprint": "ffffffffffffffffffffffffffffffff",
+    "vault_id": "DBVAULTAAAAAAAAAAAAAAAAAAA"
+  }
+}

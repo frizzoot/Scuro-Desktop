@@ -1,0 +1,22 @@
+{
+  "command": [
+    "scuro",
+    "build",
+    "-list",
+    "-json"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "recipes": [
+      {
+        "name": "base",
+        "description": "Small Debian image that demonstrates scoped network access"
+      },
+      {
+        "name": "workbench",
+        "description": "Debian workspace with Python, Git and command-line tools"
+      }
+    ]
+  }
+}
