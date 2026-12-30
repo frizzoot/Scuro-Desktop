@@ -9,7 +9,7 @@
   import Backdrop from './Backdrop.svelte'
   import WindowControls from './WindowControls.svelte'
   import Settings from './Settings.svelte'
-  import { readPreferences, savePreferences } from './preferences'
+  import { readPreferences, savePreferences, withFlag, type CollapsibleSection } from './preferences'
   import Home from './Home.svelte'
   import ControlDialog from './ControlDialog.svelte'
   import HostPanel from './HostPanel.svelte'
@@ -371,6 +371,7 @@
   $effect(() => {
     const now = data
     if (!now?.version || now === watched || page !== 'Home' && page !== 'Network') return
+    if (page === 'Home' && settings.hidden.activity) return
     watched = now
     void desktop().AllNetworkActivity().catch(() => ({ missing: '', machines: null })).then(reply => {
       if (watched !== now) return
@@ -411,6 +412,10 @@
     viewing = attempted = usable = connect = message = note = suggestion = form = ''
     asking = menu = controlling = undefined
     finding = false
+  }
+
+  function toggleSection(id: CollapsibleSection) {
+    settings.collapsed = withFlag(settings.collapsed, id, !settings.collapsed[id])
   }
 
   function tell(text: string) {
@@ -751,7 +756,7 @@
           </div>
         </div>
       {:else if page === 'Home'}
-        <Home {data} activity={seen!} {updating} {loading} {openActivity} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} />
+        <Home {data} activity={seen!} {updating} {loading} {openActivity} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} collapsed={settings.collapsed} hidden={settings.hidden} {toggleSection} />
       {:else if page === 'Machines'}
         <Machines {data} busy={pending} {loading} control={action => controlling = action} retry={refresh} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}
@@ -842,7 +847,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} collapsed={settings.collapsed} {toggleSection} />
       {/if}
     {/key}
   {/if}
