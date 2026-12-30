@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -11,10 +12,10 @@ import (
 
 const missing = "Windows could not run WSL. Check that WSL is installed."
 
-func wslPath() (string, error) {
+var wslPath = sync.OnceValues(func() (string, error) {
 	system, err := windows.GetSystemDirectory()
 	return filepath.Join(system, "wsl.exe"), err
-}
+})
 
 // command passes argv, as built by Target.scuro, to the system copy of WSL.
 func command(ctx context.Context, argv []string) *exec.Cmd {

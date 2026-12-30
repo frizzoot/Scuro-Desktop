@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Document is one policy file on the selected host, as Scuro reads it.
@@ -134,13 +135,20 @@ func (c scope) check(path string) (found []displayText, failure string) {
 }
 
 func (c scope) document(ref, path string) Document {
-	found, failure := c.check(path)
+	var (
+		wg      sync.WaitGroup
+		found   []displayText
+		failure string
+		d       Document
+	)
+	wg.Go(func() { found, failure = c.check(path) })
+	wg.Go(func() { d = c.shown(path) })
+	wg.Wait()
 	if failure != "" {
 		return Document{Error: failure}
 	}
-	d := Document{}
-	if len(found) == 0 {
-		d = c.shown(path)
+	if len(found) != 0 {
+		d = Document{}
 	}
 	if d.Error == "" {
 		d.File, d.Problems = displayText(line(path)), found

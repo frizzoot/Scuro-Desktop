@@ -91,31 +91,55 @@ const incompatible = "Scuro returned an unsupported reply. Check the CLI version
 // read collects one snapshot. Every command goes through call, which fixes
 // the target. The report, the projects, the paired hosts, the host checks and
 // the upgrades run at the same time, and a failure of one does not hide the others.
-func read(call func(...string) result, unavailable string) (Overview, []identity) {
+//
+// known holds the capabilities that the previous read of this same host
+// reported. Without them (the first read of a host), scuro version runs alone
+// first, so a host without a working CLI costs one command. With them, the
+// version runs together with the other reads; its result still decides: a
+// failed version discards everything else, and a feature that is no longer
+// reported discards its optimistic read.
+func read(call func(...string) result, unavailable string, known []string) (Overview, []identity) {
 	var view Overview
-	version, features, problem := cliVersion(call, unavailable)
-	if problem != "" {
-		view.MachineError, view.HostError, view.ProjectError, view.UpgradeError = problem, problem, problem, problem
-		return view, nil
+	var version, problem string
+	var features []string
+	if known == nil {
+		if version, features, problem = cliVersion(call, unavailable); problem != "" {
+			return failedRead(problem), nil
+		}
 	}
-	view.Version, view.features = version, features
-	view.CanBuild = slices.Contains(features, imageBuildJSON)
 	var ids []identity
 	var paired []Peer
 	var unpaired string
+	var controlsView *Controls
+	var controlError string
 	var wg sync.WaitGroup
+	if known != nil {
+		wg.Go(func() { version, features, problem = cliVersion(call, unavailable) })
+	}
 	wg.Go(func() { paired, unpaired = peers(call("peer", "ls", "-json")) })
 	wg.Go(func() { view.Doctor, view.HostError = checks(call("doctor", "-json")) })
 	wg.Go(func() { view.Projects, view.ProjectError = projects(call("project", "ls", "-json")) })
 	wg.Go(func() { view.Upgrades, view.UpgradeError = upgrades(call(upgradeCheck...)) })
-	if slices.Contains(features, controlJSON) {
-		wg.Go(func() { view.Controls, view.ControlError = controls(call("control", "status", "-json")) })
+	early := slices.Contains(known, controlJSON) || (known == nil && slices.Contains(features, controlJSON))
+	if early {
+		wg.Go(func() { controlsView, controlError = controls(call("control", "status", "-json")) })
 	}
 	view.Inventory, view.Machines, ids, view.InventoryError = inventory(call("report", "-json"))
 	if view.Inventory == nil {
 		view.Machines, ids, view.MachineError = machines(call("ps", "-a", "-json"))
 	}
 	wg.Wait()
+	if problem != "" {
+		return failedRead(problem), nil
+	}
+	view.Version, view.features = version, features
+	view.CanBuild = slices.Contains(features, imageBuildJSON)
+	if slices.Contains(features, controlJSON) {
+		if !early {
+			controlsView, controlError = controls(call("control", "status", "-json"))
+		}
+		view.Controls, view.ControlError = controlsView, controlError
+	}
 	if slices.Contains(features, cloneReview) {
 		clonable(view.Machines, ids)
 	}
@@ -123,6 +147,13 @@ func read(call func(...string) result, unavailable string) (Overview, []identity
 		view.Inventory.addPeers(paired, unpaired)
 	}
 	return view, ids
+}
+
+// failedRead is the view of a host whose CLI did not answer scuro version.
+func failedRead(problem string) Overview {
+	var view Overview
+	view.MachineError, view.HostError, view.ProjectError, view.UpgradeError = problem, problem, problem, problem
+	return view
 }
 
 // cliVersion also returns the names of the optional features of this Scuro.

@@ -48,6 +48,7 @@ body { margin: 0; background: #0f0f12; font: 14px/1.4 'Archivo Variable', sans-s
   color: var(--ink);
   isolation: isolate;
   position: relative;
+  overflow: hidden;
   background: #0f1013;
 }
 /* Paint the frame inside the window. Keep the caption and resize targets flush.
@@ -69,12 +70,14 @@ dialog:is([aria-busy=true], :has([aria-busy=true])) .dialog-title::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
+  width: 200%;
   z-index: 2;
   height: 3px;
-  background: linear-gradient(90deg, var(--bright), #72e6cf, #bda7ff, #ffad81, var(--bright)) 0 0 / 200% 100%;
+  background: linear-gradient(90deg, var(--bright), #72e6cf, #bda7ff, #ffad81, var(--bright), #72e6cf, #bda7ff, #ffad81, var(--bright));
   pointer-events: none;
+  will-change: transform;
 }
-@keyframes reading { to { background-position: 200% 0 } }
+@keyframes reading { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .shell.busy:not(.still)::before,
   .shell:not(.still) dialog:is([aria-busy=true], :has([aria-busy=true])) .dialog-title::before {
@@ -126,7 +129,7 @@ dialog:is([aria-busy=true], :has([aria-busy=true])) .dialog-title::before {
   --edge: #3b404b;
 }
 @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  header, nav, .host-panel, footer, .panel, article > .notice {
+  header, nav, .host-panel, footer {
     backdrop-filter: blur(18px) saturate(130%);
   }
   .panel {
@@ -484,7 +487,7 @@ dialog > * { flex: none }
 dialog > :is(form, [data-form], .controlled, .whole-window), [data-form] > form { flex: 1 0 auto }
 dialog.wide :is(form, .view) > .columns { flex: 1 0 auto }
 dialog::backdrop { background: #04060bad }
-.dialog-title { justify-content: space-between; background: var(--field); padding: 4px 5px 4px var(--inset); position: sticky; top: 0; z-index: 1 }
+.dialog-title { justify-content: space-between; background: var(--field); padding: 4px 5px 4px var(--inset); position: sticky; top: 0; z-index: 1; overflow: hidden }
 .dialog-title .back { height: 30px; padding: 0 9px 0 5px; gap: 4px; flex: none; margin-left: calc(6px - var(--inset)) }
 .back span { max-width: min(180px, 24vw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 /* A form has its own control to go back. */

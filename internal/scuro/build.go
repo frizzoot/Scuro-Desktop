@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -157,19 +157,12 @@ func (s *Session) BuildRecipes() BuildRecipes {
 		return BuildRecipes{Error: incompatible, Recipes: []BuildRecipe{}}
 	}
 	out := make([]BuildRecipe, 0, len(reply.Recipes))
-	names := make([]string, 0, len(reply.Recipes))
 	for _, rec := range reply.Recipes {
 		if !validImageName.MatchString(rec.Name) {
 			return BuildRecipes{Error: incompatible, Recipes: []BuildRecipe{}}
 		}
 		out = append(out, rec)
-		names = append(names, rec.Name)
 	}
-	s.mu.Lock()
-	if s.gen == c.gen {
-		s.buildRecipes = names
-	}
-	s.mu.Unlock()
 	return BuildRecipes{
 		CanBuild: c.has(imageBuildBuilder),
 		CanTrust: c.has(imageTrustLocal),
@@ -359,14 +352,25 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 			vm.Egress = append(vm.Egress, displayText(line(label)))
 		}
 		preview.BuilderVM = vm
-		if limits == nil && c.has(hostLimits) {
-			limits = readHostLimits(c)
-		}
-		preview.Shortfall = builderShortfall(limits, vm)
 	}
 
-	if !preview.Signing.TrustedForName && c.has(imageTrustLocal) {
-		preview.KeyStatus, preview.keyArgs = readBuildKeyStatus(c, preview.Name)
+	needLimits := preview.BuilderVM != nil && limits == nil && c.has(hostLimits)
+	needKeyStatus := !preview.Signing.TrustedForName && c.has(imageTrustLocal)
+	if needLimits && needKeyStatus {
+		var wg sync.WaitGroup
+		wg.Go(func() { limits = readHostLimits(c) })
+		wg.Go(func() { preview.KeyStatus, preview.keyArgs = readBuildKeyStatus(c, preview.Name) })
+		wg.Wait()
+	} else {
+		if needLimits {
+			limits = readHostLimits(c)
+		}
+		if needKeyStatus {
+			preview.KeyStatus, preview.keyArgs = readBuildKeyStatus(c, preview.Name)
+		}
+	}
+	if preview.BuilderVM != nil {
+		preview.Shortfall = builderShortfall(limits, preview.BuilderVM)
 	}
 
 	// Build the exact CLI args that OpenBuild will run in a terminal.
@@ -548,7 +552,7 @@ func (c scope) shareSpec(text []byte) (string, string) {
 	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
 		return "", failed + "Check that your account can write to its cache folder."
 	}
-	sweep(dir)
+	c.sweepTemp(dir)
 	f, err := os.CreateTemp(dir, "spec-*.json")
 	if err != nil {
 		return "", failed + "Check that your account can write to its cache folder."
@@ -558,20 +562,10 @@ func (c scope) shareSpec(text []byte) (string, string) {
 		os.Remove(f.Name())
 		return "", failed + "Check the free disk space."
 	}
-	path, ok := c.hostPath(f.Name())
+	path, ok := c.tempHostPath(f.Name())
 	if !ok {
 		os.Remove(f.Name())
 		return "", failed + "Its path cannot be used on this host."
 	}
 	return path, ""
-}
-
-func sweepSpecs(dir string) {
-	old, _ := os.ReadDir(dir)
-	for _, f := range old {
-		info, err := f.Info()
-		if ours, _ := filepath.Match("spec-*.json", f.Name()); ours && err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > specTTL {
-			os.Remove(filepath.Join(dir, f.Name()))
-		}
-	}
 }

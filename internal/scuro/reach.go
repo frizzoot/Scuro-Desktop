@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 )
 
@@ -368,14 +369,21 @@ func (s *Session) AddForward(ref string, port, local int) Outcome {
 	}
 	target, listen := id.name+":"+strconv.Itoa(port), net.JoinHostPort("127.0.0.1", strconv.Itoa(local))
 	to := func(f keyed) bool { return string(f.VM)+":"+string(f.Port) == target }
-	reason := c.unchanged(id)
+	var (
+		wg        sync.WaitGroup
+		reason    string
+		now       []keyed
+		fwdReason string
+	)
+	wg.Go(func() { reason = c.unchanged(id) })
+	wg.Go(func() { now, fwdReason = c.forwards() })
+	wg.Wait()
 	if reason == "" {
-		var now []keyed
-		now, reason = c.forwards()
+		reason = fwdReason
 		// Scuro allows one background forward to a port of a machine.
-		if slices.ContainsFunc(now, to) {
+		if reason == "" && slices.ContainsFunc(now, to) {
 			reason = "A forward to " + target + " exists."
-		} else if slices.ContainsFunc(now, func(f keyed) bool { return strings.HasSuffix(string(f.Listen), ":"+strconv.Itoa(local)) }) {
+		} else if reason == "" && slices.ContainsFunc(now, func(f keyed) bool { return strings.HasSuffix(string(f.Listen), ":"+strconv.Itoa(local)) }) {
 			reason = "Another forward uses port " + strconv.Itoa(local) + " on this host."
 		}
 	}

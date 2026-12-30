@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // storage is one vault or disk of a machine, or one installed image. A vault
@@ -357,24 +358,42 @@ func (c scope) imageDeletion(x storage) Deletion {
 	if reason := x.signedByAnother(c.target.User, c.target.UID); reason != "" {
 		return Deletion{Error: reason}
 	}
-	vms, _, unread := machines(c.read("ps", "-a", "-json"))
-	if unread != "" {
-		return Deletion{Error: "Desktop could not check which machines use this image. " + unread}
+	var (
+		wg       sync.WaitGroup
+		vms      []Machine
+		vmUnread string
+		vaults   []storage
+		vaultErr string
+		disks    []storage
+		diskErr  string
+	)
+	wg.Go(func() { vms, _, vmUnread = machines(c.read("ps", "-a", "-json")) })
+	wg.Go(func() { vaults, vaultErr = c.stored(vaultKind) })
+	wg.Go(func() { disks, diskErr = c.stored(diskKind) })
+	wg.Wait()
+	if vmUnread != "" {
+		return Deletion{Error: "Desktop could not check which machines use this image. " + vmUnread}
 	}
 	if reason := x.usedBy(vms); reason != "" {
 		return Deletion{Error: reason}
 	}
-	for _, kind := range []string{vaultKind, diskKind} {
-		list, unread := c.stored(kind)
-		if unread != "" {
-			return Deletion{Error: "Desktop could not check which " + kind + "s need this image. " + unread}
+	for _, check := range []struct {
+		kind   string
+		list   []storage
+		unread string
+	}{
+		{vaultKind, vaults, vaultErr},
+		{diskKind, disks, diskErr},
+	} {
+		if check.unread != "" {
+			return Deletion{Error: "Desktop could not check which " + check.kind + "s need this image. " + check.unread}
 		}
-		for _, y := range list {
+		for _, y := range check.list {
 			switch {
 			case y.damaged && y.image == "":
 				d.Unknown = append(d.Unknown, y.label())
 			case string(y.image) != x.name:
-			case kind == vaultKind:
+			case check.kind == vaultKind:
 				d.Vaults = append(d.Vaults, y.name)
 			default:
 				d.Disks = append(d.Disks, y.name)

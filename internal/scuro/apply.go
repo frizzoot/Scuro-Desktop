@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -115,7 +116,7 @@ func (c scope) share(src source) (path string, remove func(), problem string) {
 	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
 		return "", nil, failed + "Check that your account can write to its cache folder."
 	}
-	sweep(dir)
+	c.sweepTemp(dir)
 	f, err := os.CreateTemp(dir, "policy-*.json")
 	if err != nil {
 		return "", nil, failed + "Check that your account can write to its cache folder."
@@ -126,12 +127,56 @@ func (c scope) share(src source) (path string, remove func(), problem string) {
 		remove()
 		return "", nil, failed + "Check the free disk space."
 	}
-	path, ok := c.hostPath(f.Name())
+	path, ok := c.tempHostPath(f.Name())
 	if !ok {
 		remove()
 		return "", nil, failed + "Its path cannot be used on this host."
 	}
 	return path, remove, ""
+}
+
+// tempHostPath translates a file inside c.s.temp into the host path Scuro
+// opens. On Windows, the folder's wslpath translation is cached per host
+// generation so repeated policy/spec shares avoid spawning wslpath every time.
+func (c scope) tempHostPath(file string) (string, bool) {
+	if !c.s.wsl {
+		return file, usablePath(file)
+	}
+	c.s.mu.Lock()
+	base := ""
+	if c.s.gen == c.gen {
+		base = c.s.tempHost
+	}
+	c.s.mu.Unlock()
+	if base == "" {
+		var ok bool
+		base, ok = c.hostPath(c.s.temp)
+		if !ok {
+			return "", false
+		}
+		c.s.mu.Lock()
+		if c.s.gen == c.gen {
+			c.s.tempHost = base
+		}
+		c.s.mu.Unlock()
+	}
+	joined := strings.TrimRight(base, "/") + "/" + filepath.Base(file)
+	return joined, usablePath(joined)
+}
+
+const sweepInterval = 15 * time.Minute
+
+func (c scope) sweepTemp(dir string) {
+	now := time.Now()
+	c.s.mu.Lock()
+	due := c.s.lastSweep.IsZero() || now.Sub(c.s.lastSweep) >= sweepInterval
+	if due {
+		c.s.lastSweep = now
+	}
+	c.s.mu.Unlock()
+	if due {
+		sweep(dir)
+	}
 }
 
 // ownFolder reports a folder that only this account can use. It is not a link
@@ -141,20 +186,32 @@ func ownFolder(dir string) bool {
 	return err == nil && info.IsDir() && (onWindows || info.Mode().Perm()&0o077 == 0 || os.Chmod(dir, 0o700) == nil)
 }
 
-// sweep deletes the files that a closed window left behind. No command runs
-// this long.
+// sweep deletes the temporary policy and spec files that a closed window left
+// behind in one directory scan. No command runs this long.
 func sweep(dir string) {
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return
 	}
 	old, _ := os.ReadDir(dir)
 	for _, f := range old {
+		name := f.Name()
+		isPolicy, _ := filepath.Match("policy-*.json", name)
+		isSpec, _ := filepath.Match("spec-*.json", name)
+		if !isPolicy && !isSpec {
+			continue
+		}
 		info, err := f.Info()
-		if ours, _ := filepath.Match("policy-*.json", f.Name()); ours && err == nil && info.Mode().IsRegular() && time.Since(info.ModTime()) > 2*writeLimit {
-			os.Remove(filepath.Join(dir, f.Name()))
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		ttl := 2 * writeLimit
+		if isSpec {
+			ttl = specTTL
+		}
+		if time.Since(info.ModTime()) > ttl {
+			os.Remove(filepath.Join(dir, name))
 		}
 	}
-	sweepSpecs(dir)
 }
 
 // reviewBase is the form of the base that Scuro reports.
@@ -190,7 +247,11 @@ func (c scope) compare(id identity, src source) Comparison {
 		return Comparison{Error: problem}
 	}
 	defer remove()
-	if src.text != nil {
+	return c.compareShared(id, src, path, src.text != nil)
+}
+
+func (c scope) compareShared(id identity, src source, path string, check bool) Comparison {
+	if check {
 		found, failure := c.check(path)
 		if failure != "" {
 			return Comparison{Error: failure}
@@ -199,10 +260,17 @@ func (c scope) compare(id identity, src source) Comparison {
 			return Comparison{Error: "Scuro cannot use these settings.", Problems: found}
 		}
 	}
-	r := c.read(src.args(id, path, "-dry-run", "-json")...)
+	var (
+		wg      sync.WaitGroup
+		r       result
+		changed string
+	)
+	wg.Go(func() { r = c.read(src.args(id, path, "-dry-run", "-json")...) })
+	wg.Go(func() { changed = c.unchanged(id) })
+	wg.Wait()
 	// The reply names a hostname. Check that it is still the same machine.
-	if problem := c.unchanged(id); problem != "" {
-		return Comparison{Error: problem}
+	if changed != "" {
+		return Comparison{Error: changed}
 	}
 	var reply struct {
 		Schema       int      `json:"schema_version"`
@@ -251,12 +319,21 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 	if busy := c.begin(id.label); busy != nil {
 		return refuse(busy)
 	}
-	again := c.compare(id, reviewed.src)
+	path, remove, problem := c.share(reviewed.src)
+	if problem != "" {
+		s.end()
+		return Outcome{Status: rejected, Message: problem, Name: id.name}
+	}
+	// reviewed.src.text was already validated during ReviewEdit; skip the
+	// duplicate policy check and reuse the shared temp file for the apply.
+	again := c.compareShared(id, reviewed.src, path, false)
 	if again.Error != "" {
+		remove()
 		s.end()
 		return Outcome{Status: rejected, Message: "Nothing was applied. " + again.Error, Name: id.name}
 	}
 	if again.base != reviewed.base {
+		remove()
 		s.end()
 		if reviewed.src.text != nil {
 			// The edit started from a policy that is not in use any more.
@@ -271,11 +348,6 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 			what = "The machine or its policy"
 		}
 		return Outcome{Status: changed, Message: what + " changed since the review. Review the changes again.", Name: id.name, Comparison: &again}
-	}
-	path, remove, problem := c.share(reviewed.src)
-	if problem != "" {
-		s.end()
-		return Outcome{Status: rejected, Message: problem, Name: id.name}
 	}
 	s.mu.Lock()
 	if s.review != nil && s.review.Token == token {
