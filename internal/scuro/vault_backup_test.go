@@ -47,7 +47,7 @@ func TestBackUpVault(t *testing.T) {
 		s.CancelVaultJob(job.Token)
 		return reply
 	}
-	if got := s.RunVaultJob(job.Token, true); got.Status != "partial" || !strings.Contains(got.Message, "Vault backup saved.") {
+	if got := s.RunVaultJob(job.Token, true); got.Status != "partial" || got.Message != "The image could not be saved." {
 		t.Fatalf("%+v", got)
 	}
 	if s.Pending() != "" || s.RunVaultJob(job.Token, true).Status != "rejected" {

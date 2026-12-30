@@ -252,7 +252,7 @@ func backupResult(r result, x storage, archive string, withImage, stopped bool) 
 			return VaultJobResult{"done", "Vault backup saved."}
 		case r.exit == 1 && withImage && reply.Outcome == "partial" &&
 			slices.Equal(reply.Completed, []string{"vault"}) && reply.Failed == "image":
-			return VaultJobResult{"partial", "Vault backup saved. The matching image was not saved. " + r.failure()}
+			return VaultJobResult{"partial", r.failure()}
 		}
 	}
 	switch {
