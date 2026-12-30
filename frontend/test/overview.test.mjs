@@ -17,7 +17,7 @@ test('inventory, host checks and refresh', async t => {
   await dialog.getByText('<b>deb.debian.org</b> 443 [read-only]').waitFor()
   await dialog.getByText('+ egress to example.com:443').waitFor()
   await page.keyboard.press('Escape')
-  await page.getByText('Overview', { exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
   assert.ok(await button('Development').evaluate(el => document.activeElement === el))
   const counts = page.getByRole('group', { name: 'Machine counts' })
   assert.deepEqual(await counts.locator('span').allTextContents(), ['3 machines', '1 running', '1 paused', '1 stopped'])
@@ -159,7 +159,7 @@ test('Home keeps the window frame and project rows in view', async t => {
   for (const [width, height] of [[1120, 760], [1024, 680], [881, 620], [740, 520]]) {
     await page.setViewportSize({ width, height })
     await page.locator(width > 960 ? '.shell:not(.panelOnly)' : '.shell.panelOnly').waitFor()
-    const heading = await page.getByRole('heading', { name: 'Overview' }).boundingBox()
+    const heading = await page.getByRole('heading', { name: 'Home', exact: true }).boundingBox()
     const counts = await page.getByRole('group', { name: 'Machine counts' }).boundingBox()
     assert.ok(counts.x >= heading.x + heading.width)
     assert.ok(Math.abs(counts.y + counts.height / 2 - heading.y - heading.height / 2) <= 1)

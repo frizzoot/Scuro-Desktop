@@ -164,7 +164,7 @@ test('Activity leads to the controls', async t => {
   await page.getByRole('button', { name: 'Machines', exact: true }).first().click()
   await page.getByRole('button', { name: 'Activity' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'View Block and Pause' }).click()
-  await page.getByRole('heading', { name: 'Overview' }).waitFor()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
   assert.equal(await box.evaluate(e => e === document.activeElement), true)
   assert.deepEqual(errors, [])
 })
