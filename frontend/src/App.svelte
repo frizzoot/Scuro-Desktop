@@ -756,7 +756,7 @@
           </div>
         </div>
       {:else if page === 'Home'}
-        <Home {data} activity={seen!} {updating} {loading} {openActivity} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} collapsed={settings.collapsed} hidden={settings.hidden} {toggleSection} />
+        <Home {data} activity={seen!} {updating} {loading} {openActivity} {navigate} {inspect} menu={openMenu} limit={settings.homeRows} {openRoute} {openProject} create={() => creating = true} newProject={() => naming = true} busy={pending} control={action => controlling = action} retry={refresh} chooseHost={working ? undefined : () => choosing = true} collapsed={settings.collapsed} hidden={settings.hidden} order={settings.homeOrder} {toggleSection} />
       {:else if page === 'Machines'}
         <Machines {data} busy={pending} {loading} control={action => controlling = action} retry={refresh} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}

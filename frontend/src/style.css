@@ -517,6 +517,14 @@ dl { padding: 9px var(--inset); display: grid; grid-template-columns: minmax(116
 .preferences > .actions { flex-wrap: nowrap; justify-content: space-between; margin: 0; padding: 7px var(--inset) }
 .preferences > .notice { margin: 0 }
 .preferences > .hint { padding: 7px var(--inset); border-top: 1px solid var(--line); color: var(--sub); font-size: 12px }
+.panel-order { border-top: 1px solid var(--line) }
+.panel-order-row { display: flex; align-items: center; gap: 10px; padding: 5px var(--inset) }
+.panel-order-row + .panel-order-row { border-top: 1px solid var(--line) }
+.panel-order-name { flex: 1; min-width: 0 }
+.panel-order-fixed { color: var(--sub); font-size: 12px }
+.preferences .panel-order-show { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0; font-size: 12px; color: var(--sub) }
+.panel-order-move { display: inline-flex; align-items: center; gap: 2px }
+.panel-order-move .section-toggle:disabled { opacity: .35; cursor: default }
 .table-scroll:has(.machines) { container-type: inline-size }
 @container (max-width: 890px) {
   .machines :is(th, td) { padding-inline: 7px }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
-  import { defaultPreferences, samePreferences, withFlag, type HideableHomeSection, type Preferences } from './preferences'
+  import { applyPreset, defaultPreferences, detectPreset, homeSectionLabels, moveHomeSection, normalizeHomeOrder, samePreferences, withFlag, type HideableHomeSection, type HomeSection, type NamedPreset, type Preferences } from './preferences'
   import { desktop, type About, type Overview } from './desktop'
 
   let { settings = $bindable(), saved, data, pending, chooseHost }: {
@@ -13,8 +13,18 @@
   // The open screen is saved with the settings, but it is not one of them.
   const reset = $derived({ ...defaultPreferences(), page: settings.page, tab: settings.tab })
   const changed = $derived(!samePreferences(settings, reset))
+  const preset = $derived(detectPreset(settings))
+  const order = $derived(normalizeHomeOrder(settings.homeOrder))
   function setHidden(id: HideableHomeSection, hide: boolean) {
     settings.hidden = withFlag(settings.hidden, id, hide)
+  }
+  function move(id: HomeSection, delta: -1 | 1) {
+    settings.homeOrder = moveHomeSection(order, id, delta)
+  }
+  function choosePreset(value: string) {
+    if (value === 'overview' || value === 'focus' || value === 'compact') {
+      settings = applyPreset(settings, value as NamedPreset)
+    }
   }
   function answer(yes: boolean) {
     if (yes) settings = reset
@@ -60,9 +70,31 @@
     </section>
     <section class="panel preferences">
       <div class="panel-heading"><h2>Home Panels</h2></div>
-      <label>Show Projects<input type="checkbox" checked={!settings.hidden.projects} onchange={e => setHidden('projects', !e.currentTarget.checked)}></label>
-      <label>Show Connections<input type="checkbox" checked={!settings.hidden.routes} onchange={e => setHidden('routes', !e.currentTarget.checked)}></label>
-      <label>Show Network Activity<input type="checkbox" checked={!settings.hidden.activity} onchange={e => setHidden('activity', !e.currentTarget.checked)}></label>
+      <label>Layout Preset<select value={preset} onchange={e => choosePreset(e.currentTarget.value)}>
+        <option value="overview">Overview</option>
+        <option value="focus">Focus</option>
+        <option value="compact">Compact</option>
+        {#if preset === 'custom'}<option value="custom">Custom</option>{/if}
+      </select></label>
+      <div class="panel-order" role="list" aria-label="Home panel order">
+        {#each order as id, i (id)}
+          <div class="panel-order-row" role="listitem">
+            <span class="panel-order-name">{homeSectionLabels[id]}</span>
+            {#if id === 'machines'}
+              <span class="panel-order-fixed">Always shown</span>
+            {:else}
+              <label class="panel-order-show">
+                <input type="checkbox" aria-label={'Show ' + homeSectionLabels[id]} checked={!settings.hidden[id]} onchange={e => setHidden(id, !e.currentTarget.checked)}>
+                <span>Show</span>
+              </label>
+            {/if}
+            <div class="panel-order-move">
+              <button type="button" class="section-toggle" disabled={i === 0} aria-label={'Move ' + homeSectionLabels[id] + ' up'} title={'Move ' + homeSectionLabels[id] + ' up'} onclick={() => move(id, -1)}><Icon name="Ascending" size={14}/></button>
+              <button type="button" class="section-toggle" disabled={i === order.length - 1} aria-label={'Move ' + homeSectionLabels[id] + ' down'} title={'Move ' + homeSectionLabels[id] + ' down'} onclick={() => move(id, 1)}><Icon name="Down" size={14}/></button>
+            </div>
+          </div>
+        {/each}
+      </div>
       <p class="hint">Machines stays on Home and can be collapsed from its heading.</p>
     </section>
     <section class="panel">

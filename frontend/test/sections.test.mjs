@@ -1,20 +1,39 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { desktop } from './fixture.mjs'
-import { defaultPreferences, normalizePreferences, samePreferences, withFlag } from '../src/preferences.ts'
+import { applyPreset, defaultPreferences, detectPreset, moveHomeSection, normalizeHomeOrder, normalizePreferences, samePreferences, withFlag } from '../src/preferences.ts'
 
-test('preferences normalize collapse and hide flags safely', () => {
+test('preferences normalize collapse, hide, order, and derived presets safely', () => {
   const clean = normalizePreferences({
     collapsed: { machines: true, resources: true, bogus: true, constructor: true, projects: false, access: 'yes' },
     hidden: { projects: true, machines: true, activity: true, unknown: true, routes: false },
+    homeOrder: ['activity', 'bogus', 'projects', 'activity'],
   })
   assert.deepEqual(clean.collapsed, { machines: true, resources: true })
   assert.deepEqual(clean.hidden, { projects: true, activity: true })
+  assert.deepEqual(clean.homeOrder, ['activity', 'projects', 'machines', 'routes'])
+  assert.deepEqual(normalizeHomeOrder(null), ['machines', 'projects', 'routes', 'activity'])
+  assert.deepEqual(moveHomeSection(['machines', 'projects', 'routes', 'activity'], 'projects', -1), ['projects', 'machines', 'routes', 'activity'])
+  assert.deepEqual(moveHomeSection(['machines', 'projects', 'routes', 'activity'], 'machines', -1), ['machines', 'projects', 'routes', 'activity'])
 
   const base = defaultPreferences()
+  assert.equal(detectPreset(base), 'overview')
+  const focus = applyPreset(base, 'focus')
+  assert.equal(detectPreset(focus), 'focus')
+  assert.deepEqual(focus.hidden, { projects: true, routes: true, activity: true })
+  const compact = applyPreset(base, 'compact')
+  assert.equal(detectPreset(compact), 'compact')
+  assert.equal(compact.compact, true)
+  assert.deepEqual(compact.collapsed, { projects: true, routes: true, activity: true })
+  // Collapsing a Machine detail section does not make the Home preset custom.
+  assert.equal(detectPreset({ ...compact, collapsed: { ...compact.collapsed, resources: true } }), 'compact')
+  // Reordering Home panels makes the derived preset custom.
+  assert.equal(detectPreset({ ...base, homeOrder: ['projects', 'machines', 'routes', 'activity'] }), 'custom')
+
   assert.equal(samePreferences(base, { ...defaultPreferences(), collapsed: { machines: false }, hidden: { projects: false } }), true)
   assert.equal(samePreferences(base, { ...defaultPreferences(), collapsed: withFlag({}, 'machines', true) }), false)
   assert.equal(samePreferences(base, { ...defaultPreferences(), hidden: withFlag({}, 'routes', true) }), false)
+  assert.equal(samePreferences(base, { ...defaultPreferences(), homeOrder: ['projects', 'machines', 'routes', 'activity'] }), false)
   assert.deepEqual(withFlag(withFlag({}, 'projects', true), 'projects', false), {})
 })
 
@@ -116,5 +135,64 @@ test('Home panels can be hidden in Settings, skip Home activity read, and reset 
   await page.keyboard.press('1')
   await page.locator('[data-section=projects]').waitFor({ state: 'visible' })
   assert.equal(await button('Customize Home').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('Home panels reorder cleanly and derived presets reflect manual tweaks', async t => {
+  const { page, errors } = await desktop(t)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const nav = name => page.locator('nav').getByRole('button', { name })
+
+  await nav('Settings').click()
+  const preset = page.getByLabel('Layout Preset')
+  assert.equal(await preset.inputValue(), 'overview')
+  assert.equal(await button('Move Machines up').isDisabled(), true)
+  assert.equal(await button('Move Network Activity down').isDisabled(), true)
+
+  // Move Projects above Machines and Connections above Machines (splitting Connections from Network Activity).
+  await button('Move Projects up').click()
+  assert.equal(await preset.inputValue(), 'custom')
+  await button('Move Connections up').click()
+  await button('Move Connections up').click()
+
+  await nav('Home').click()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  const sections = () => page.locator('.stack.overview [data-section]').evaluateAll(els => els.map(el => el.dataset.section))
+  assert.deepEqual(await sections(), ['routes', 'projects', 'machines', 'activity'])
+  // Connections and Network Activity are no longer adjacent, so neither is inside .pair.
+  assert.equal(await page.locator('.stack.overview .pair').count(), 0)
+
+  // Order persists across reload.
+  await page.reload()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  assert.deepEqual(await sections(), ['routes', 'projects', 'machines', 'activity'])
+
+  // Focus preset hides secondary panels and restores default order.
+  await nav('Settings').click()
+  await preset.selectOption('focus')
+  assert.equal(await preset.inputValue(), 'focus')
+  await nav('Home').click()
+  assert.deepEqual(await sections(), ['machines'])
+
+  // Compact preset enables compact mode, shows all panels, and collapses secondary panels.
+  await nav('Settings').click()
+  await preset.selectOption('compact')
+  assert.equal(await preset.inputValue(), 'compact')
+  await page.locator('.shell.compact').waitFor()
+  await nav('Home').click()
+  assert.deepEqual(await sections(), ['machines', 'projects', 'routes', 'activity'])
+  assert.equal(await page.locator('.stack.overview .pair').count(), 1)
+  assert.equal(await page.locator('#home-projects-body').isHidden(), true)
+  assert.equal(await page.locator('#home-routes-body').isHidden(), true)
+
+  // Expanding Projects flips derived preset to Custom.
+  await button('Expand Projects').click()
+  await nav('Settings').click()
+  assert.equal(await preset.inputValue(), 'custom')
+
+  // Selecting Overview restores defaults cleanly.
+  await preset.selectOption('overview')
+  assert.equal(await preset.inputValue(), 'overview')
+  assert.ok(await button('Reset Display Settings').isDisabled())
   assert.deepEqual(errors, [])
 })
