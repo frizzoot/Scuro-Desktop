@@ -67,6 +67,7 @@ type Session struct {
 	limits     *Limits            // host resource limits of the last read
 	spec       *SpecFile
 	building   *BuildPreview
+	buildSeq   uint64 // monotonic ID so every build preview has a unique token
 	tempHost   string // cached host path of s.temp for this gen
 	lastSweep  time.Time
 	prefetched *Overview          // one-shot startup prefetch, cleared on read or reset

@@ -124,6 +124,7 @@ type BuildPreview struct {
 	BuilderVM            *BuilderVMResources `json:"builder_vm"`
 	Warnings             []displayText       `json:"warnings"`
 	Shortfall            []displayText       `json:"shortfall"`
+	KernelProblem        displayText         `json:"kernel_problem"`
 	Command              displayText         `json:"command"`
 
 	gen        int
@@ -210,7 +211,6 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	s.mu.Lock()
 	c, problem := s.selected()
 	spec := s.spec
-	limits := s.limits
 	s.mu.Unlock()
 	if problem != nil {
 		return BuildPreview{Error: problem.Message}
@@ -290,7 +290,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		} `json:"builder_policy"`
 		Warnings []displayText `json:"warnings"`
 	}
-	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || !validImageName.MatchString(reply.Name) || reply.Backend == "" {
+	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || !validImageName.MatchString(reply.Name) || !validImageName.MatchString(reply.Backend) {
 		return BuildPreview{Error: incompatible}
 	}
 	if reply.Packages == nil {
@@ -354,20 +354,25 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		preview.BuilderVM = vm
 	}
 
-	needLimits := preview.BuilderVM != nil && limits == nil && c.has(hostLimits)
+	var limits *Limits
+	var limitsWarn string
+	needLimits := preview.BuilderVM != nil && c.has(hostLimits)
 	needKeyStatus := !preview.Signing.TrustedForName && c.has(imageTrustLocal)
 	if needLimits && needKeyStatus {
 		var wg sync.WaitGroup
-		wg.Go(func() { limits = readHostLimits(c) })
+		wg.Go(func() { limits, limitsWarn = readHostLimits(c) })
 		wg.Go(func() { preview.KeyStatus, preview.keyArgs = readBuildKeyStatus(c, preview.Name) })
 		wg.Wait()
 	} else {
 		if needLimits {
-			limits = readHostLimits(c)
+			limits, limitsWarn = readHostLimits(c)
 		}
 		if needKeyStatus {
 			preview.KeyStatus, preview.keyArgs = readBuildKeyStatus(c, preview.Name)
 		}
+	}
+	if limitsWarn != "" {
+		preview.Warnings = append(preview.Warnings, displayText(limitsWarn))
 	}
 	if preview.BuilderVM != nil {
 		preview.Shortfall = builderShortfall(limits, preview.BuilderVM)
@@ -375,7 +380,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 
 	// Build the exact CLI args that OpenBuild will run in a terminal.
 	var buildArgs []string
-	buildArgs = append(buildArgs, "build", "-y")
+	buildArgs = append(buildArgs, "build", "-y", "-backend", preview.Backend)
 	if q.NoPolicy {
 		buildArgs = append(buildArgs, "-no-policy")
 	} else if q.Recipe != "" && preview.Policy.Action == "template" {
@@ -397,6 +402,20 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	preview.Command = displayText("scuro " + shellWords(buildArgs))
 
 	kernelMissing := string(preview.Kernel.Kind) == "cpu" && string(preview.Kernel.SHA256) == ""
+	if kernelMissing {
+		filtered := preview.Warnings[:0]
+		for _, w := range preview.Warnings {
+			if preview.KernelProblem == "" && strings.Contains(strings.ToLower(string(w)), "kernel") {
+				preview.KernelProblem = w
+				continue
+			}
+			filtered = append(filtered, w)
+		}
+		preview.Warnings = filtered
+		if preview.KernelProblem == "" {
+			preview.KernelProblem = "No signed CPU guest kernel is installed for this host."
+		}
+	}
 	preview.CanRun = preview.CanBuild && preview.BackendAvailable && preview.Signing.TrustedForName && len(preview.Shortfall) == 0 && !kernelMissing
 
 	s.mu.Lock()
@@ -404,21 +423,35 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	if s.gen != c.gen {
 		return BuildPreview{Error: "Another host was selected."}
 	}
-	preview.Token = digest("build", preview.Name, q.Recipe, string(specText), fmt.Sprint(q.NoPolicy), string(preview.Snapshot), string(preview.BuilderSource))
+	s.buildSeq++
+	preview.Token = digest("build", fmt.Sprint(s.buildSeq), preview.Name, preview.Backend, q.Recipe, string(specText), fmt.Sprint(q.NoPolicy), string(preview.Snapshot), string(preview.BuilderSource))
 	s.building = &preview
 	return preview
 }
 
-func readHostLimits(c scope) *Limits {
+func readHostLimits(c scope) (*Limits, string) {
 	r := c.read("limits", "show", "-json")
+	if r.problem != "" || r.exit != 0 {
+		return nil, "Could not read current host resource limits. Scuro still enforces them when the builder starts."
+	}
 	var reply struct {
-		Schema int     `json:"schema_version"`
-		Limits *Limits `json:"limits"`
+		Schema             int     `json:"schema_version"`
+		VCPULimit          *uint64 `json:"vcpu_limit"`
+		MemoryMiBLimit     *uint64 `json:"memory_mib_limit"`
+		VCPUsAllocated     *uint64 `json:"vcpus_allocated"`
+		MemoryMiBAllocated *uint64 `json:"memory_mib_allocated"`
 	}
-	if r.problem != "" || r.exit != 0 || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 {
-		return nil
+	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 ||
+		reply.VCPULimit == nil || reply.MemoryMiBLimit == nil ||
+		reply.VCPUsAllocated == nil || reply.MemoryMiBAllocated == nil {
+		return nil, "Host resource limits reply was unreadable. Scuro still enforces them when the builder starts."
 	}
-	return reply.Limits
+	return &Limits{
+		VCPULimit:          *reply.VCPULimit,
+		MemoryMiBLimit:     *reply.MemoryMiBLimit,
+		VCPUsAllocated:     *reply.VCPUsAllocated,
+		MemoryMiBAllocated: *reply.MemoryMiBAllocated,
+	}, ""
 }
 
 func builderShortfall(l *Limits, vm *BuilderVMResources) []displayText {
@@ -486,7 +519,8 @@ func (s *Session) OpenKeySetup(token string) Launch {
 
 // OpenBuild launches the reviewed scuro build command in a host terminal so
 // the user sees live progress, can cancel with Ctrl-C, and enters sudo in their
-// own terminal if installing. Consumes the single-use review token on launch.
+// own terminal if installing. Atomically consumes the single-use review token
+// under the session lock before any file or terminal I/O.
 func (s *Session) OpenBuild(token string) Launch {
 	s.mu.Lock()
 	if s.building == nil || s.building.Token != token || s.building.gen != s.gen || s.target == nil {
@@ -494,12 +528,15 @@ func (s *Session) OpenBuild(token string) Launch {
 		return Launch{Error: "This build review is no longer current. Review it again."}
 	}
 	reviewed := *s.building
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
-	s.mu.Unlock()
 	if !reviewed.CanRun {
+		s.mu.Unlock()
 		return Launch{Error: "This build is not ready to run. Resolve the signing, kernel, or capacity issue first."}
 	}
-	args := []string{"build", "-y"}
+	s.building = nil // reserve/consume before I/O so concurrent calls cannot open two terminals
+	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	s.mu.Unlock()
+
+	args := []string{"build", "-y", "-backend", reviewed.Backend}
 	if reviewed.noPolicy {
 		args = append(args, "-no-policy")
 	} else if reviewed.policyFrom != "" {
@@ -517,20 +554,10 @@ func (s *Session) OpenBuild(token string) Launch {
 		}
 		args = append(args, "-name", reviewed.Name, "-spec", path)
 	}
-	var res Launch
 	if hasSpace(args) {
-		res = c.launch(args...)
-	} else {
-		res = c.opened(c.target.staying(args...), args)
+		return c.launch(args...)
 	}
-	if res.Error == "" {
-		s.mu.Lock()
-		if s.building != nil && s.building.Token == token {
-			s.building = nil // single-use review guard
-		}
-		s.mu.Unlock()
-	}
-	return res
+	return c.opened(c.target.staying(args...), args)
 }
 
 func hasSpace(args []string) bool {

@@ -278,6 +278,29 @@ func TestReadScuro(t *testing.T) {
 		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 {
 		t.Errorf("build preview: %+v", buildPrev)
 	}
+	// Verify direct limits-show.json parsing through PreviewBuild with empty and stale cached limits.
+	s.mu.Lock()
+	s.limits = nil
+	s.mu.Unlock()
+	if prev := s.PreviewBuild(BuildRequest{Recipe: "workbench"}); prev.Error != "" || len(prev.Shortfall) != 0 ||
+		slices.ContainsFunc(prev.Warnings, func(w displayText) bool { return strings.Contains(strings.ToLower(string(w)), "limits") }) {
+		t.Errorf("build preview with empty limits cache: %+v", prev)
+	}
+	s.mu.Lock()
+	s.limits = &Limits{VCPULimit: 1, MemoryMiBLimit: 512, VCPUsAllocated: 1, MemoryMiBAllocated: 512}
+	s.mu.Unlock()
+	if prev := s.PreviewBuild(BuildRequest{Recipe: "workbench"}); prev.Error != "" || len(prev.Shortfall) != 0 {
+		t.Errorf("build preview must refresh limits instead of using stale cache: %+v", prev)
+	}
+	// Exercise both vault-backup fixtures through the result parser.
+	_, vbOK := readExample(t, "vault-backup")
+	if res := backupResult(vbOK, storage{name: "db", id: "DBVAULTAAAAAAAAAAAAAAAAAAA"}, "/home/user/db.scuro-vault", true, false); res.Status != "done" {
+		t.Errorf("vault-backup fixture: %+v", res)
+	}
+	_, vbPartial := readExample(t, "vault-backup-no-image")
+	if res := backupResult(vbPartial, storage{name: "db", id: "DBVAULTAAAAAAAAAAAAAAAAAAA"}, "/home/user/db-2.scuro-vault", true, false); res.Status != "partial" {
+		t.Errorf("vault-backup-no-image fixture: %+v", res)
+	}
 	allSet(t, view.Machines)
 	allSet(t, view.Inventory)
 	allSet(t, view.Doctor)

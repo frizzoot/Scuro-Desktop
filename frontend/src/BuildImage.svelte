@@ -28,11 +28,25 @@
   let review = $state<BuildPreview>()
   let launch = $state<Launch>()
   let launched = $state(false)
+  let tokenConsumed = $state(false)
+  let launchTarget = $state<{ distribution?: string, user?: string, uid?: number }>()
+  let beforeImage = $state<{ ref: string, release: number, error: string } | null>(null)
   let refreshing = $state(false)
 
   const baseName = (path: string) => path.split(path.includes('\\') ? '\\' : '/').at(-1) ?? path
   const readyToPreview = $derived(mode === 'recipe' ? !!selectedRecipe : !!spec?.ref)
-  const installed = $derived(!!review && !!data.inventory?.images?.some(x => x.name === review!.name && !x.error))
+  const sameHost = (a?: { distribution?: string, user?: string, uid?: number }, b?: { distribution?: string, user?: string, uid?: number } | null) =>
+    !!a && !!b && (a.distribution ?? '') === (b.distribution ?? '') && (a.user ?? '') === (b.user ?? '') && a.uid === b.uid
+  const buildOutcome = $derived.by((): 'waiting' | 'installed' | 'updated' | 'existing' => {
+    if (!launched || !review || !sameHost(launchTarget, data.target)) return 'waiting'
+    const cur = data.inventory?.images?.find(x => x.name === review!.name)
+    if (!cur || cur.error) return 'waiting'
+    if (!beforeImage || beforeImage.error) return 'installed'
+    if (cur.ref !== beforeImage.ref || cur.release !== beforeImage.release) return 'updated'
+    return 'existing'
+  })
+  const readyImage = $derived(buildOutcome === 'installed' || buildOutcome === 'updated')
+  const kernelProblem = $derived(review?.kernel_problem || (review?.kernel.kind === 'cpu' && !review.kernel.sha256 ? 'No signed CPU guest kernel is installed for this host.' : ''))
 
   onMount(() => {
     dialog.showModal()
@@ -102,25 +116,37 @@
       return
     }
     review = next
+    tokenConsumed = false
+    launched = false
+    beforeImage = null
+    launchTarget = undefined
   }
 
   async function openKeySetup() {
     if (!review?.token || busy) return
     const mine = ++request
+    busy = 'Opening key setup…'
     launch = undefined
     const res = await desktop().OpenKeySetup(review.token)
       .catch(() => ({ error: 'The terminal did not open.', command: '' }))
     if (!alive || mine !== request) return
+    busy = ''
     launch = res
   }
 
   async function startBuild() {
-    if (!review?.token || !review.can_run || busy) return
+    if (!review?.token || !review.can_run || tokenConsumed || busy) return
     const mine = ++request
+    const prev = data.inventory?.images?.find(x => x.name === review!.name)
+    beforeImage = prev ? { ref: prev.ref, release: prev.release, error: prev.error } : null
+    launchTarget = data.target ? { distribution: data.target.distribution, user: data.target.user, uid: data.target.uid } : undefined
+    busy = 'Opening terminal…'
+    tokenConsumed = true
     launch = undefined
     const res = await desktop().OpenBuild(review.token)
       .catch(() => ({ error: 'The terminal did not open.', command: '' }))
     if (!alive || mine !== request) return
+    busy = ''
     launch = res
     if (!res.error) launched = true
   }
@@ -136,6 +162,9 @@
     review = undefined
     launch = undefined
     launched = false
+    tokenConsumed = false
+    beforeImage = null
+    launchTarget = undefined
     problem = ''
   }
 
@@ -248,6 +277,14 @@
           <dt>Packages ({review.packages.length})</dt><dd>{review.packages.length ? review.packages.join(', ') : '—'}</dd>
         </dl>
 
+        {#if kernelProblem}
+          <div class="notice error" role="alert">
+            <strong>CPU guest kernel unavailable</strong>
+            <p>{kernelProblem}</p>
+            <p>Install or select a signed CPU guest kernel in Host › Host Checks or with <code>scuro upgrade</code>, then click Re-check.</p>
+          </div>
+        {/if}
+
         {#if review.shortfall?.length}
           <div class="notice error" role="alert">
             <strong>Host limits block the builder VM</strong>
@@ -286,12 +323,11 @@
             {#if review.key_status?.next_command || review.signing.enroll_hint}
               <CopyText text={review.key_status?.next_command || review.signing.enroll_hint} what="Command" />
             {/if}
-            <div class="actions">
-              {#if review.key_status?.can_open}
+            {#if review.key_status?.can_open}
+              <div class="actions">
                 <button type="button" disabled={!!busy} onclick={openKeySetup}><Icon name="Terminal" size={16}/>Open Key Setup in Terminal</button>
-              {/if}
-              <button type="button" disabled={!!busy} onclick={() => preview()}><Icon name="Refresh" size={16}/>{busy ? 'Checking…' : 'Re-check'}</button>
-            </div>
+              </div>
+            {/if}
           </div>
         {/if}
 
@@ -304,11 +340,17 @@
 
         {#if launched}
           <div class="notice" role="status">
-            <strong>{installed ? 'Image ' + review.name + ' is installed' : 'Build opened in a terminal'}</strong>
-            <p>{installed ? 'Scuro Desktop sees the new image. You can create a machine with it now.' : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
+            <strong>{buildOutcome === 'installed' ? 'Image ' + review.name + ' is installed' : buildOutcome === 'updated' ? 'Image ' + review.name + ' was updated' : 'Build opened in a terminal'}</strong>
+            <p>{buildOutcome === 'installed'
+              ? 'Scuro Desktop sees the new image. You can create a machine with it now.'
+              : buildOutcome === 'updated'
+                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now.'
+                : buildOutcome === 'existing'
+                  ? 'An image with this name is already installed. Check the terminal for the rebuild result.'
+                  : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
             <div class="actions">
               <button type="button" disabled={refreshing} onclick={refreshImages}><Icon name="Refresh" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh Images'}</button>
-              {#if installed}
+              {#if readyImage}
                 <button type="button" class="primary" onclick={() => createWithImage(review!.name)}><Icon name="Add" size={16}/>New Machine with {review.name}</button>
               {/if}
             </div>
@@ -319,9 +361,12 @@
 
     <div class="actions sticky">
       <button type="button" disabled={!!busy} onclick={back}><Icon name="Back" size={16}/>Back</button>
-      <small class="value" role="status">{busy || (launched ? (installed ? review.name + ' is ready to use.' : 'Waiting for build in terminal…') : review.can_run ? 'Ready to build in a terminal.' : 'Resolve the items above before building.')}</small>
+      <small class="value" role="status">{busy || (launched ? (readyImage ? review.name + ' is ready to use.' : 'Waiting for build in terminal…') : tokenConsumed ? 'Click Re-check to review and retry.' : review.can_run ? 'Ready to build in a terminal.' : 'Resolve the items above before building.')}</small>
+      {#if !launched && (!review.can_run || tokenConsumed)}
+        <button type="button" disabled={!!busy} onclick={() => preview()}><Icon name="Refresh" size={16}/>{busy ? 'Checking…' : 'Re-check'}</button>
+      {/if}
       {#if !launched}
-        <button type="button" class="primary" disabled={!!busy || !review.can_run} onclick={startBuild}><Icon name="Terminal" size={16}/>Build in Terminal</button>
+        <button type="button" class="primary" disabled={!!busy || !review.can_run || tokenConsumed} onclick={startBuild}><Icon name="Terminal" size={16}/>Build in Terminal</button>
       {/if}
       <button type="button" onclick={() => dialog.close()}>{launched ? 'Close' : 'Cancel'}</button>
     </div>
