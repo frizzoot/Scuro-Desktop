@@ -322,7 +322,7 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
   const { page, errors } = await desktop(t, 'linux', { can_build: true })
   await page.keyboard.press('4')
   await page.getByRole('button', { name: 'Images', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Build Image' })
+  const dialog = page.getByRole('dialog')
 
   await page.evaluate(() => {
     // Pre-existing workbench image installed before rebuild.
@@ -363,8 +363,9 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
     })
   })
 
-  await page.getByRole('button', { name: 'Refresh' }).click()
-  await page.getByRole('button', { name: 'Build Image' }).click()
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await page.getByRole('row', { name: /workbench/ }).waitFor()
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
   await dialog.getByRole('combobox', { name: 'Recipe' }).selectOption('workbench')
   await dialog.getByRole('button', { name: 'Review Build' }).click()
 
