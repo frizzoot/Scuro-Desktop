@@ -78,7 +78,7 @@ test('Home panels can be hidden in Settings, skip Home activity read, and reset 
   assert.equal(await reset.isDisabled(), false)
 
   // Go to Home: hidden panels are omitted and Customize Home link appears.
-  await page.keyboard.press('1')
+  await page.locator('nav').getByRole('button', { name: 'Home' }).click()
   await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
   assert.equal(await page.locator('[data-section=projects]').count(), 0)
   assert.equal(await page.locator('[data-section=activity]').count(), 0)

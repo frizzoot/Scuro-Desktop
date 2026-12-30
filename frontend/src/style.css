@@ -311,6 +311,7 @@ footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width
 .panel-heading > :is(.search, .text-button) + .section-toggle { margin-left: 0 }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 9px var(--inset) 0 }
 .section-heading h3 { padding: 0 }
+.section-heading .section-toggle { width: 20px; height: 18px }
 .home-customize { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--sub); font-size: 13px }
 .home-customize .text-button { padding: 2px 0 }
 .panel-heading h2 { flex: none }
