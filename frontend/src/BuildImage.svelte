@@ -281,7 +281,7 @@
           <div class="notice error" role="alert">
             <strong>CPU guest kernel unavailable</strong>
             <p>{kernelProblem}</p>
-            <p>Install or select a signed CPU guest kernel in Host › Host Checks or with <code>scuro upgrade</code>, then click Re-check.</p>
+            <p>Open Host Checks to review the kernel problem. Install or update the signed CPU guest kernel using the terminal, then click Re-check.</p>
           </div>
         {/if}
 

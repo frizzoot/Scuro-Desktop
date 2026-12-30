@@ -389,3 +389,56 @@ func TestBuildPreviewPromotesMissingKernel(t *testing.T) {
 		t.Fatalf("kernel warning should not be duplicated in Warnings: %+v", p.Warnings)
 	}
 }
+
+func TestBuildBackendArgs(t *testing.T) {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	for _, tc := range []struct {
+		name        string
+		backend     string
+		wantFlag    bool
+		wantBackend string
+	}{
+		{name: "workbench", backend: "builder", wantFlag: true, wantBackend: "builder"},
+		{name: "workbench", backend: "mkosi", wantFlag: true, wantBackend: "mkosi"},
+		{name: "debian", backend: "debootstrap", wantFlag: false},
+	} {
+		t.Run(tc.backend, func(t *testing.T) {
+			raw, _ := json.Marshal(map[string]any{
+				"schema_version": 1, "name": tc.name, "backend": tc.backend, "backend_available": true,
+				"architecture": "amd64", "release": "trixie", "packages": []string{"git"},
+				"kernel":         map[string]any{"kind": "cpu", "version": "6.18.71-scuro-cpu", "release": 3, "sha256": strings.Repeat("a", 64)},
+				"signing":        map[string]any{"key_present": true, "trusted_for_name": true},
+				"workload":       map[string]any{"uid": 1000, "gid": 1000},
+				"policy_preview": map[string]any{"action": "none"},
+				"warnings":       []string{},
+			})
+			s, opened := buildSession(t, features, nil, func([]string) result { return result{stdout: raw} })
+			p := s.PreviewBuild(BuildRequest{Recipe: tc.name, NoPolicy: true})
+			if p.Error != "" || !p.CanRun {
+				t.Fatalf("preview: %+v", p)
+			}
+			hasCmdFlag := strings.Contains(string(p.Command), "-backend "+tc.wantBackend)
+			if tc.wantFlag && !hasCmdFlag {
+				t.Fatalf("expected -backend %s in command, got %q", tc.wantBackend, p.Command)
+			}
+			if !tc.wantFlag && strings.Contains(string(p.Command), "-backend") {
+				t.Fatalf("unexpected -backend in command for %s: %q", tc.backend, p.Command)
+			}
+			if l := s.OpenBuild(p.Token); l.Error != "" {
+				t.Fatalf("OpenBuild: %+v", l)
+			}
+			if len(*opened) != 1 {
+				t.Fatalf("expected 1 launch, got %v", *opened)
+			}
+			launched := (*opened)[0]
+			idx := slices.Index(launched, "-backend")
+			if tc.wantFlag {
+				if idx < 0 || idx+1 >= len(launched) || launched[idx+1] != tc.wantBackend {
+					t.Fatalf("expected -backend %s in launched args, got %v", tc.wantBackend, launched)
+				}
+			} else if idx >= 0 {
+				t.Fatalf("unexpected -backend flag for %s in launched args: %v", tc.backend, launched)
+			}
+		})
+	}
+}

@@ -379,8 +379,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	}
 
 	// Build the exact CLI args that OpenBuild will run in a terminal.
-	var buildArgs []string
-	buildArgs = append(buildArgs, "build", "-y", "-backend", preview.Backend)
+	buildArgs := append([]string{"build", "-y"}, buildBackendArgs(preview.Backend)...)
 	if q.NoPolicy {
 		buildArgs = append(buildArgs, "-no-policy")
 	} else if q.Recipe != "" && preview.Policy.Action == "template" {
@@ -536,7 +535,7 @@ func (s *Session) OpenBuild(token string) Launch {
 	c := scope{s, s.gen, s.ctx, *s.target, s.features}
 	s.mu.Unlock()
 
-	args := []string{"build", "-y", "-backend", reviewed.Backend}
+	args := append([]string{"build", "-y"}, buildBackendArgs(reviewed.Backend)...)
 	if reviewed.noPolicy {
 		args = append(args, "-no-policy")
 	} else if reviewed.policyFrom != "" {
@@ -558,6 +557,17 @@ func (s *Session) OpenBuild(token string) Launch {
 		return c.launch(args...)
 	}
 	return c.opened(c.target.staying(args...), args)
+}
+
+func buildBackendArgs(backend string) []string {
+	switch backend {
+	case "builder", "mkosi":
+		return []string{"-backend", backend}
+	default:
+		// scuro build only accepts -backend builder|mkosi; source builds such
+		// as debootstrap select their own backend without a flag.
+		return nil
+	}
 }
 
 func hasSpace(args []string) bool {
