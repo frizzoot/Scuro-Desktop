@@ -151,6 +151,16 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
   const nav = name => page.locator('nav').getByRole('button', { name })
   const tab = name => page.locator('article').getByRole('button', { name, exact: true })
 
+  // Populate AllNetworkActivity on initial load and reloads so Network Activity renders on Home.
+  await page.addInitScript(() => {
+    window.all = { missing: '', machines: [{ ref: 'dev-1', problem: '', rows: [] }] }
+  })
+  await page.evaluate(() => {
+    window.all = { missing: '', machines: [{ ref: 'dev-1', problem: '', rows: [] }] }
+  })
+  await button('Refresh').click()
+  await page.locator('[data-section=activity]').waitFor({ state: 'visible' })
+
   await nav('Settings').click()
   await tab('Home Panels').click()
   const preset = page.getByLabel('Layout Preset')
@@ -174,6 +184,7 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
   // Order persists across reload.
   await page.reload()
   await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  await page.locator('[data-section=activity]').waitFor({ state: 'visible' })
   assert.deepEqual(await sections(), ['routes', 'projects', 'machines', 'activity'])
 
   // Focus preset hides secondary panels and restores default order.
