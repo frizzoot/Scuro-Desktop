@@ -456,7 +456,7 @@ test('Home says what it knows about quiet and unread machines, and Find opens th
   await say([{ ref: 'dev-1', problem: '', rows: [] }], 'No recorded activity')
   await say([{ ref: 'dev-1', problem: 'Daemon busy', rows: null }], 'Development: Daemon busy')
   assert.equal(await home.getByText('No recorded').count(), 0)
-  await home.getByRole('button', { name: 'Refresh' }).click()
+  await home.getByRole('button', { name: 'Retry' }).click()
   await page.evaluate(() => { window.all = { missing: '', machines: [] } })
   await page.keyboard.press('F5')
   await home.waitFor({ state: 'detached' })

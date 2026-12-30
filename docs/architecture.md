@@ -302,6 +302,19 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CopyFiles` | `scuro ps -a -json`, `scuro info -json @NAME` if the ports do not decide the way, then `scuro cp -json -stdin-cancel -transport WAY -instance ID [-r] FILE... NAME:FOLDER/`, or `-r NAME:PATH FOLDER/` from a machine | Exit 0 and the reply names the same machine. |
 | `PreviewDelete` | `scuro vault ls -json` or `scuro disk ls -json`, then `scuro ps -a -json`. For an image, `scuro image ls -json`, `scuro ps -a -json` and both storage lists | The same ID is listed. No machine with that hostname runs, or no machine uses the image. Nothing changes. |
 | `DeleteStorage` | `scuro vault rm -y -id ID NAME`, `scuro disk rm -y -id ID NAME` or `scuro image rm -y -manifest DIGEST NAME` | Exit 0. The reply is only text. |
+| `BuildRecipes` | `scuro build -list -json` | Exit 0 and valid image names. Requires `image.build.json`. |
+| `OpenSpecFile` | Reads caller-picked `spec.json` once in Go (up to 64 KiB) | File bytes stay pinned in Go memory for the session generation. |
+| `PreviewBuild` | `scuro build -dry-run -json`, plus fresh `scuro limits show -json` (`host.limits`) and `scuro image key-status -json` (`image.trust.local`) when needed | Exit 0, valid schema, and a single-use review token with a unique ID. Nothing changes. |
+| `OpenKeySetup` | Opens `scuro image keygen` or `scuro image trust-local -scope NAME` in a host terminal | Never prompts for `sudo` in the webview. |
+| `OpenBuild` | Reserves and consumes the single-use review token under lock, pins `-backend` for `builder`/`mkosi`, and opens `scuro build -y ...` in a host terminal | Exactly one terminal per accepted review; failed launches require a fresh preview. |
+| `PrepareVaultJob` / `PickVaultFile` | Validates the selected sealed vault (`Assets › Vaults`) or verification mode and records system-dialog paths in Go | Paths never come from the webview; private keys on Windows must live on the selected WSL2 Linux filesystem. |
+| `RunVaultJob` / `CancelVaultJob` | `scuro vault backup -json ...` or `scuro vault verify ...` | Cancelable long-running job; distinguishes complete, partial (vault saved without image), cancelled, and rejected outcomes. |
+
+### Interface contracts
+
+- **Tabs:** Content panels that switch views inside one detail dialog (`Machine.svelte`) use ARIA `tablist`/`tab`/`tabpanel` with arrow-key navigation. Section switchers on list screens (`Resources.svelte`, `Checks.svelte`) use `aria-pressed` buttons.
+- **Disabled controls:** Form and dialog buttons use native `disabled` while busy. `aria-disabled` is reserved for controls that must remain keyboard-focusable or keep explanatory tooltips (row-open links while refreshing, menu/listbox items, and actions with disabled explanations).
+- **Failure states:** Read and host failures render as `.notice` callouts rather than `.empty` list placeholders, with **Retry** for failed reads and **Refresh** for normal re-reads (**Re-check** inside review dialogs).
 
 `MachineDetails` reads `scuro info -json @NAME` and then the machine list, to
 confirm that the reply belongs to the same boot. `Targets` and `SelectTarget`

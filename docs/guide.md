@@ -311,6 +311,28 @@ Stop the machine first. The desktop does not delete storage that Scuro reports
 with a problem, because it can still hold data. If Scuro reports no ID, the
 details show the terminal command that deletes the vault or disk.
 
+## Build an image
+
+Open **Assets**, then **Images**, and select **Build Image**. You can build a
+built-in recipe (such as `workbench` or `base`) or choose a portable `spec.json`
+file, such as one downloaded from Scuro.io Recipes. Desktop reads the selected
+file once so later changes on disk cannot alter the reviewed build.
+
+Select **Review Build** to see the full image plan from `scuro build -dry-run`:
+image name, Debian release and snapshot, package list, guest kernel, EROFS
+compression, workload user, isolated builder VM resources and egress, policy
+action, host resource limits, and local signing-key status.
+
+- If your local signing key is not yet trusted for the image name, Desktop
+  blocks the launch and provides **Open Key Setup in Terminal** along with the
+  exact CLI command. After trusting the key in your terminal, click **Re-check**.
+- If host limits or a missing CPU guest kernel block the build, resolve the
+  issue and click **Re-check** without closing the dialog.
+- When ready, select **Build in Terminal** to run the reviewed build in a host
+  terminal where you can watch progress, cancel with Ctrl-C, and enter your
+  password when installing. Afterwards, select **Refresh Images** to check the
+  result and create a machine with the new or updated image.
+
 ## Delete an image
 
 Open **Assets**, then **Images**. The list shows the space that each image uses

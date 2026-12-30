@@ -52,6 +52,6 @@
   {/if}
   <div class="actions sticky">
     {#if chooseHost && read.state === 'failed'}<button onclick={() => { dialog.close(); chooseHost() }}>Change Host</button>{/if}
-    <button class="primary" aria-disabled={loading} onclick={() => { if (!loading) retry() }}>Retry</button>
+    <button class="primary" disabled={loading} onclick={() => { if (!loading) retry() }}>Retry</button>
   </div>
 </dialog>

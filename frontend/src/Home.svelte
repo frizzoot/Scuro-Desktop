@@ -26,7 +26,7 @@
 </script>
 
 <div class="title">
-  <h1>Overview</h1>
+  <h1>Home</h1>
   {#if !data.machineError}
     <div class="totals" role="group" aria-label="Machine counts">
       <span><b>{machines.length}</b> {machines.length === 1 ? 'machine' : 'machines'}</span>
@@ -49,7 +49,7 @@
 {:else}
   <div class="stack overview">
     {#if data.machineError}
-      <section class="panel"><div class="empty"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div></section>
+      <div class="notice error" role="alert"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div>
     {:else}
       <section class="panel fleet">
         <div class="panel-heading">
@@ -99,7 +99,7 @@
     {:else if data.inventory}
       <section class="panel">
         <div class="panel-heading"><h2>Connections</h2></div>
-        <div class="empty"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
+        <div class="notice warning"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
       </section>
     {/if}
     <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} />

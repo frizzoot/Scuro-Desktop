@@ -54,7 +54,7 @@ test('a row has a menu at the pointer, at its button and from the keyboard', asy
   await page.keyboard.press('Escape')
   await menu.waitFor({ state: 'detached' })
   await focused(button('Actions for Development'))
-  await page.getByRole('heading', { name: 'Overview' }).waitFor()
+  await page.getByRole('heading', { name: 'Home', exact: true }).waitFor()
 
   await button('Research').focus()
   await page.keyboard.press('Shift+F10')

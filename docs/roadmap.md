@@ -14,9 +14,6 @@ preview. The [changelog](../CHANGELOG.md) has what is new in it.
 
 ## Later
 
-- **Back up and verify a vault.** Today `scuro vault backup` does this in a
-  terminal. In a window it needs a clear way to make and
-  keep the private key that opens the backup.
 - **Recipes in the form for a new machine.** Today you pick a policy file. A
   shared list needs recipes with versions.
 - **Refresh by itself.** This needs a measurement of what a read costs in WSL2.

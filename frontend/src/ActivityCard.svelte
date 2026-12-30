@@ -27,7 +27,7 @@
       <button class="text-button" onclick={() => navigate('Network', 'Network Activity')}>View Network Activity <Icon name="Arrow" size={14}/></button>
     </div>
     {#if view.state === 'failed'}
-      <div class="empty"><p>{view.text}</p><button class="text-button" aria-disabled={updating} onclick={() => { if (!updating) retry() }}>Refresh</button></div>
+      <div class="notice warning"><p>{view.text}</p><div class="actions"><button disabled={updating} onclick={() => { if (!updating) retry() }}>Retry</button></div></div>
     {/if}
     {#each bad.slice(0, 3) as r (r.key)}
       <button class="outside-row" data-focus={'activity ' + r.key} aria-disabled={updating} aria-label={activityName(r)} onclick={() => { if (!updating) open(r) }}>

@@ -298,6 +298,8 @@ footer .read { border-left: 1px solid var(--line); padding-left: 16px; min-width
 .panel, .notice { background: var(--glass); border: 1px solid var(--line); min-width: 0 }
 .notice, .empty { padding: 9px var(--inset) }
 .notice { border-left: 3px solid var(--accent); margin-bottom: 9px }
+.stack > .notice { margin: 0 }
+.panel > .notice { margin: 0; border-width: 0 0 0 3px; background: transparent }
 .notice.warning { border-left-color: currentColor }
 .empty p, .notice p { margin-top: 3px }
 .stack { display: grid; gap: var(--space); min-width: 0; grid-template-columns: minmax(0, 1fr) }
