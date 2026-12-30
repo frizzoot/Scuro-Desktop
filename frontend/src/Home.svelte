@@ -162,7 +162,7 @@
       {/if}
     {/each}
     {#if anyHidden}
-      <p class="home-customize">Some Home panels are hidden. <button class="text-button" onclick={() => navigate('Settings')}>Customize Home</button></p>
+      <p class="home-customize">Some Home panels are hidden. <button class="text-button" onclick={() => navigate('Settings', 'Home Panels')}>Customize Home</button></p>
     {/if}
   </div>
 {/if}

@@ -351,6 +351,7 @@ export const tabs = {
   Assets: lists('Assets'),
   Access: ['Machine Rules', ...lists('Access')],
   Host: ['Host Checks', 'Upgrades', ...lists('Host')],
+  Settings: ['Display', 'Home Panels', 'Host', 'Shortcuts', 'About'],
 }
 export const tabsOf = (page: Page): string[] => page in tabs ? tabs[page as keyof typeof tabs] : []
 

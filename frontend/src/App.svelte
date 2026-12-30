@@ -742,7 +742,7 @@
     </nav>
     <article bind:this={content} tabindex="-1" aria-busy={loading}>
       {#if page === 'Settings'}
-        <Settings bind:settings {saved} {data} pending={working} chooseHost={() => choosing = true} />
+        <Settings bind:settings {saved} {data} pending={working} chooseHost={() => choosing = true} initial={section} turned={to => tab = to} />
       {:else if failure}
         <p role="alert">{failure}</p>
       {:else if !data}

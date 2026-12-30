@@ -1,12 +1,21 @@
 <script lang="ts">
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import { applyPreset, defaultPreferences, detectPreset, homeSectionLabels, moveHomeSection, normalizeHomeOrder, samePreferences, withFlag, type HideableHomeSection, type HomeSection, type NamedPreset, type Preferences } from './preferences'
-  import { desktop, type About, type Overview } from './desktop'
+  import { desktop, tabs, type About, type Overview } from './desktop'
 
-  let { settings = $bindable(), saved, data, pending, chooseHost }: {
-    settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void
+  let { settings = $bindable(), saved, data, pending, chooseHost, initial = '', turned }: {
+    settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void,
+    initial?: string, turned?: (tab: string) => void,
   } = $props()
+  const sections = tabs.Settings
+  const pick = (name: string) => sections.includes(name) ? name : sections[0]
+  let active = $state(untrack(() => pick(initial)))
+  $effect(() => { active = pick(initial) })
+  function selectTab(next: string) {
+    active = next
+    turned?.(next)
+  }
   let about = $state<About>()
   let asking = $state(false)
   let button = $state<HTMLElement>()
@@ -37,8 +46,13 @@
 <div class="title">
   <h1>Settings</h1>
 </div>
-<div class="settings-grid">
-  <div class="stack">
+<div class="tabs">
+  {#each sections as item}
+    <button aria-pressed={active === item} onclick={() => selectTab(item)}>{item}</button>
+  {/each}
+</div>
+<div class="settings-section">
+  {#if active === 'Display'}
     <section class="panel preferences">
       <div class="panel-heading"><h2>Display</h2></div>
       <label>Theme<select bind:value={settings.theme} onchange={() => { if (settings.theme === 'dark' || settings.theme === 'soft') settings.night = settings.theme }}>
@@ -68,6 +82,7 @@
         {#if !asking}<button bind:this={button} aria-disabled={!changed} onclick={() => asking = changed}><Icon name="Restart" size={16}/>Reset Display Settings</button>{/if}
       </div>
     </section>
+  {:else if active === 'Home Panels'}
     <section class="panel preferences">
       <div class="panel-heading"><h2>Home Panels</h2></div>
       <label>Layout Preset<select value={preset} onchange={e => choosePreset(e.currentTarget.value)}>
@@ -97,16 +112,7 @@
       </div>
       <p class="hint">Machines stays on Home and can be collapsed from its heading.</p>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><h2>About</h2></div>
-      <dl>
-        <dt>Desktop Version</dt><dd>{about?.version || 'Unavailable'}</dd>
-        <dt>Revision</dt><dd>{about?.revision || 'Unavailable'}</dd>
-        <dt>License</dt><dd>Apache License 2.0</dd>
-      </dl>
-    </section>
-  </div>
-  <div class="stack">
+  {:else if active === 'Host'}
     <section class="panel">
       <div class="panel-heading">
         <h2>Host</h2>
@@ -120,6 +126,7 @@
         <dt>Scuro Version</dt><dd>{data?.version || 'Unavailable'}</dd>
       </dl>
     </section>
+  {:else if active === 'Shortcuts'}
     <section class="panel">
       <div class="panel-heading"><h2>Keyboard Shortcuts</h2></div>
       <dl>
@@ -133,5 +140,14 @@
         <dt>Esc</dt><dd>Go back or close a dialog</dd>
       </dl>
     </section>
-  </div>
+  {:else}
+    <section class="panel">
+      <div class="panel-heading"><h2>About</h2></div>
+      <dl>
+        <dt>Desktop Version</dt><dd>{about?.version || 'Unavailable'}</dd>
+        <dt>Revision</dt><dd>{about?.revision || 'Unavailable'}</dd>
+        <dt>License</dt><dd>Apache License 2.0</dd>
+      </dl>
+    </section>
+  {/if}
 </div>

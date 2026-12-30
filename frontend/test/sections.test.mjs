@@ -87,13 +87,16 @@ test('Home panels and Machine detail sections collapse and persist', async t => 
 test('Home panels can be hidden in Settings, skip Home activity read, and reset cleanly', async t => {
   const { page, errors } = await desktop(t)
   const button = name => page.getByRole('button', { name, exact: true })
+  const tab = name => page.locator('article').getByRole('button', { name, exact: true })
 
   await page.keyboard.press('7')
   const reset = button('Reset Display Settings')
   assert.ok(await reset.isDisabled())
 
+  await tab('Home Panels').click()
   await page.getByLabel('Show Projects').uncheck()
   await page.getByLabel('Show Network Activity').uncheck()
+  await tab('Display').click()
   assert.equal(await reset.isDisabled(), false)
 
   // Go to Home: hidden panels are omitted and Customize Home link appears.
@@ -122,17 +125,21 @@ test('Home panels can be hidden in Settings, skip Home activity read, and reset 
   await page.keyboard.press('3')
   await page.waitForFunction(() => window.activityCalls > 0)
 
-  // Return to Home, use Customize Home to reach Settings, and reset display settings.
+  // Return to Home, use Customize Home to jump straight to Home Panels in Settings, then reset.
   await page.keyboard.press('1')
   await button('Customize Home').click()
   await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor()
+  await page.locator('article').getByRole('button', { name: 'Home Panels', pressed: true }).waitFor()
+  assert.equal(await page.getByLabel('Show Projects').isChecked(), false)
+  await tab('Display').click()
   await reset.click()
   await button('Reset').click()
   assert.ok(await reset.isDisabled())
+  await tab('Home Panels').click()
   assert.equal(await page.getByLabel('Show Projects').isChecked(), true)
   assert.equal(await page.getByLabel('Show Network Activity').isChecked(), true)
 
-  await page.keyboard.press('1')
+  await page.locator('nav').getByRole('button', { name: 'Home' }).click()
   await page.locator('[data-section=projects]').waitFor({ state: 'visible' })
   assert.equal(await button('Customize Home').count(), 0)
   assert.deepEqual(errors, [])
@@ -142,8 +149,10 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
   const { page, errors } = await desktop(t)
   const button = name => page.getByRole('button', { name, exact: true })
   const nav = name => page.locator('nav').getByRole('button', { name })
+  const tab = name => page.locator('article').getByRole('button', { name, exact: true })
 
   await nav('Settings').click()
+  await tab('Home Panels').click()
   const preset = page.getByLabel('Layout Preset')
   assert.equal(await preset.inputValue(), 'overview')
   assert.equal(await button('Move Machines up').isDisabled(), true)
@@ -169,6 +178,7 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
 
   // Focus preset hides secondary panels and restores default order.
   await nav('Settings').click()
+  await tab('Home Panels').click()
   await preset.selectOption('focus')
   assert.equal(await preset.inputValue(), 'focus')
   await nav('Home').click()
@@ -176,6 +186,7 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
 
   // Compact preset enables compact mode, shows all panels, and collapses secondary panels.
   await nav('Settings').click()
+  await tab('Home Panels').click()
   await preset.selectOption('compact')
   assert.equal(await preset.inputValue(), 'compact')
   await page.locator('.shell.compact').waitFor()
@@ -188,11 +199,13 @@ test('Home panels reorder cleanly and derived presets reflect manual tweaks', as
   // Expanding Projects flips derived preset to Custom.
   await button('Expand Projects').click()
   await nav('Settings').click()
+  await tab('Home Panels').click()
   assert.equal(await preset.inputValue(), 'custom')
 
   // Selecting Overview restores defaults cleanly.
   await preset.selectOption('overview')
   assert.equal(await preset.inputValue(), 'overview')
+  await tab('Display').click()
   assert.ok(await button('Reset Display Settings').isDisabled())
   assert.deepEqual(errors, [])
 })
