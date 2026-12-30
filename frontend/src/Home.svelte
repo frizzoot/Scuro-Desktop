@@ -7,14 +7,14 @@
   import Projects from './Projects.svelte'
   import type { Anchor } from './Menu.svelte'
   import { byAttention, endName, matchesMachine, listed, routeKey, stateTone, summary, type ActivityRow, type ActivityView, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
-  import type { CollapsibleSection, HideableHomeSection, SectionFlags } from './preferences'
+  import { normalizeHomeOrder, type CollapsibleSection, type HideableHomeSection, type HomeSection, type SectionFlags } from './preferences'
 
-  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity, collapsed, hidden, toggleSection }: {
+  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity, collapsed, hidden, order, toggleSection }: {
     activity: ActivityView, updating: boolean, loading: boolean, openActivity: (row: ActivityRow) => void,
     busy: boolean, control: (action: ControlAction) => void,
     limit: number, openRoute: (r: Route) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
     data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void,
-    collapsed: SectionFlags<CollapsibleSection>, hidden: SectionFlags<HideableHomeSection>, toggleSection: (id: CollapsibleSection) => void,
+    collapsed: SectionFlags<CollapsibleSection>, hidden: SectionFlags<HideableHomeSection>, order: readonly HomeSection[], toggleSection: (id: CollapsibleSection) => void,
   } = $props()
   const machines = $derived(data.machines ?? [])
   let query = $state('')
@@ -28,6 +28,23 @@
   const machinesCollapsed = $derived(Boolean(collapsed.machines))
   const routesCollapsed = $derived(Boolean(collapsed.routes))
   const anyHidden = $derived(Boolean(hidden.projects || hidden.routes || hidden.activity))
+  type NarrowSection = 'routes' | 'activity'
+  type HomeSlot = { kind: 'single', id: HomeSection } | { kind: 'pair', items: readonly [NarrowSection, NarrowSection] }
+  const isNarrow = (id: HomeSection): id is NarrowSection => id === 'routes' || id === 'activity'
+  const slots = $derived.by((): HomeSlot[] => {
+    const shown = normalizeHomeOrder(order).filter(id => id === 'machines' || !hidden[id])
+    const out: HomeSlot[] = []
+    for (let i = 0; i < shown.length; i++) {
+      const first = shown[i], second = shown[i + 1]
+      if (isNarrow(first) && second && isNarrow(second)) {
+        out.push({ kind: 'pair', items: [first, second] })
+        i++
+      } else {
+        out.push({ kind: 'single', id: first })
+      }
+    }
+    return out
+  })
   function toggleMachines() {
     if (!machinesCollapsed) query = ''
     toggleSection('machines')
@@ -56,7 +73,8 @@
     </div>
   </div>
 {:else}
-  <div class="stack overview">
+{#snippet renderSection(id: HomeSection)}
+  {#if id === 'machines'}
     {#if data.machineError}
       <div class="notice error" role="alert"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div>
     {:else}
@@ -93,52 +111,58 @@
         {/if}
       </section>
     {/if}
-    {#if !hidden.projects}
-      <Projects {data} open={openProject} create={newProject} collapsed={Boolean(collapsed.projects)} toggle={() => toggleSection('projects')} />
+  {:else if id === 'projects'}
+    <Projects {data} open={openProject} create={newProject} collapsed={Boolean(collapsed.projects)} toggle={() => toggleSection('projects')} />
+  {:else if id === 'routes'}
+    {#if routes}
+      <section class={['panel', { collapsed: routesCollapsed }]}>
+        <div class="panel-heading">
+          <h2 data-section="routes">Connections</h2>
+          <small class="value">{listed(data, 'Routes') ? connections.length + ' of ' + routes.length : 'Incomplete list'}</small>
+          <button class="text-button" onclick={() => navigate('Network', 'Routes')}>View All Routes <Icon name="Arrow" size={14}/></button>
+          <button type="button" class="section-toggle" aria-expanded={!routesCollapsed} aria-controls="home-routes-body"
+            aria-label={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} title={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} onclick={() => toggleSection('routes')}>
+            <Icon name={routesCollapsed ? 'Next' : 'Down'} size={14}/>
+          </button>
+        </div>
+        <div id="home-routes-body" hidden={routesCollapsed}>
+          {#each connections as route}
+            <button class="route-link" data-focus={'routes ' + routeKey(route)} onclick={() => openRoute(route)}>
+              <span>{endName(route.from)}</span><Icon name="Arrow" size={14}/>
+              <span>{endName(route.to)}<code>:{route.port}</code></span>
+              <span class={'state ' + stateTone(route.status)}>{route.status || 'Unknown'}</span>
+              <Icon name="Next" size={14}/>
+            </button>
+          {:else}
+            <p class="empty">{listed(data, 'Routes') ? 'No routes on this host.' : 'No routes were returned.'}</p>
+          {/each}
+          {#if connections.length}<p class="route-note">Route status comes from Scuro. Connectivity has not been tested.</p>{/if}
+        </div>
+      </section>
+    {:else if data.inventory}
+      <section class="panel">
+        <div class="panel-heading"><h2>Connections</h2></div>
+        <div class="notice warning"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
+      </section>
     {/if}
-    <!-- Side by side only where both fit. -->
-    {#if !hidden.routes || !hidden.activity}
-      <div class="both"><div class="pair">
-      {#if !hidden.routes}
-        {#if routes}
-          <section class={['panel', { collapsed: routesCollapsed }]}>
-            <div class="panel-heading">
-              <h2 data-section="routes">Connections</h2>
-              <small class="value">{listed(data, 'Routes') ? connections.length + ' of ' + routes.length : 'Incomplete list'}</small>
-              <button class="text-button" onclick={() => navigate('Network', 'Routes')}>View All Routes <Icon name="Arrow" size={14}/></button>
-              <button type="button" class="section-toggle" aria-expanded={!routesCollapsed} aria-controls="home-routes-body"
-                aria-label={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} title={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} onclick={() => toggleSection('routes')}>
-                <Icon name={routesCollapsed ? 'Next' : 'Down'} size={14}/>
-              </button>
-            </div>
-            <div id="home-routes-body" hidden={routesCollapsed}>
-              {#each connections as route}
-                <button class="route-link" data-focus={'routes ' + routeKey(route)} onclick={() => openRoute(route)}>
-                  <span>{endName(route.from)}</span><Icon name="Arrow" size={14}/>
-                  <span>{endName(route.to)}<code>:{route.port}</code></span>
-                  <span class={'state ' + stateTone(route.status)}>{route.status || 'Unknown'}</span>
-                  <Icon name="Next" size={14}/>
-                </button>
-              {:else}
-                <p class="empty">{listed(data, 'Routes') ? 'No routes on this host.' : 'No routes were returned.'}</p>
-              {/each}
-              {#if connections.length}<p class="route-note">Route status comes from Scuro. Connectivity has not been tested.</p>{/if}
-            </div>
-          </section>
-        {:else if data.inventory}
-          <section class="panel">
-            <div class="panel-heading"><h2>Connections</h2></div>
-            <div class="notice warning"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
-          </section>
-        {/if}
+  {:else}
+    <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} collapsed={Boolean(collapsed.activity)} toggle={() => toggleSection('activity')} />
+  {/if}
+{/snippet}
+
+  <div class="stack overview">
+    {#each slots as slot (slot.kind === 'pair' ? slot.items.join('-') : slot.id)}
+      {#if slot.kind === 'pair'}
+        <!-- Side by side only where both fit. -->
+        <div class="both"><div class="pair">
+          {#each slot.items as id (id)}{@render renderSection(id)}{/each}
+        </div></div>
+      {:else}
+        {@render renderSection(slot.id)}
       {/if}
-      {#if !hidden.activity}
-        <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} collapsed={Boolean(collapsed.activity)} toggle={() => toggleSection('activity')} />
-      {/if}
-      </div></div>
-    {/if}
+    {/each}
     {#if anyHidden}
-      <p class="home-customize">Some Home panels are hidden. <button class="text-button" onclick={() => navigate('Settings')}>Customize Home</button></p>
+      <p class="home-customize">Some Home panels are hidden. <button class="text-button" onclick={() => navigate('Settings', 'Home Panels')}>Customize Home</button></p>
     {/if}
   </div>
 {/if}

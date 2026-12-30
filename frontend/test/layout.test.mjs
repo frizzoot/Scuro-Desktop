@@ -349,6 +349,7 @@ test('Settings names the build, and the bottom bar shows a long system name', as
   await page.getByRole('button', { name: 'Refresh' }).click()
   await page.getByText('Fedora Linux 45 (Forty Five)').waitFor()
   await page.keyboard.press('7')
+  await page.locator('article').getByRole('button', { name: 'About', exact: true }).click()
   const about = page.locator('.panel', { has: page.getByRole('heading', { name: 'About' }) })
   await about.getByText('v1.2.0').waitFor()
   await about.getByText('Unavailable').waitFor()

@@ -1,20 +1,39 @@
 <script lang="ts">
-  import { tick } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
-  import { defaultPreferences, samePreferences, withFlag, type HideableHomeSection, type Preferences } from './preferences'
-  import { desktop, type About, type Overview } from './desktop'
+  import { applyPreset, defaultPreferences, detectPreset, homeSectionLabels, moveHomeSection, normalizeHomeOrder, samePreferences, withFlag, type HideableHomeSection, type HomeSection, type NamedPreset, type Preferences } from './preferences'
+  import { desktop, tabs, type About, type Overview } from './desktop'
 
-  let { settings = $bindable(), saved, data, pending, chooseHost }: {
-    settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void
+  let { settings = $bindable(), saved, data, pending, chooseHost, initial = '', turned }: {
+    settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void,
+    initial?: string, turned?: (tab: string) => void,
   } = $props()
+  const sections = tabs.Settings
+  const pick = (name: string) => sections.includes(name) ? name : sections[0]
+  let active = $state(untrack(() => pick(initial)))
+  $effect(() => { active = pick(initial) })
+  function selectTab(next: string) {
+    active = next
+    turned?.(next)
+  }
   let about = $state<About>()
   let asking = $state(false)
   let button = $state<HTMLElement>()
   // The open screen is saved with the settings, but it is not one of them.
   const reset = $derived({ ...defaultPreferences(), page: settings.page, tab: settings.tab })
   const changed = $derived(!samePreferences(settings, reset))
+  const preset = $derived(detectPreset(settings))
+  const order = $derived(normalizeHomeOrder(settings.homeOrder))
   function setHidden(id: HideableHomeSection, hide: boolean) {
     settings.hidden = withFlag(settings.hidden, id, hide)
+  }
+  function move(id: HomeSection, delta: -1 | 1) {
+    settings.homeOrder = moveHomeSection(order, id, delta)
+  }
+  function choosePreset(value: string) {
+    if (value === 'overview' || value === 'focus' || value === 'compact') {
+      settings = applyPreset(settings, value as NamedPreset)
+    }
   }
   function answer(yes: boolean) {
     if (yes) settings = reset
@@ -27,8 +46,13 @@
 <div class="title">
   <h1>Settings</h1>
 </div>
-<div class="settings-grid">
-  <div class="stack">
+<div class="tabs">
+  {#each sections as item}
+    <button aria-pressed={active === item} onclick={() => selectTab(item)}>{item}</button>
+  {/each}
+</div>
+<div class="settings-section">
+  {#if active === 'Display'}
     <section class="panel preferences">
       <div class="panel-heading"><h2>Display</h2></div>
       <label>Theme<select bind:value={settings.theme} onchange={() => { if (settings.theme === 'dark' || settings.theme === 'soft') settings.night = settings.theme }}>
@@ -58,23 +82,37 @@
         {#if !asking}<button bind:this={button} aria-disabled={!changed} onclick={() => asking = changed}><Icon name="Restart" size={16}/>Reset Display Settings</button>{/if}
       </div>
     </section>
+  {:else if active === 'Home Panels'}
     <section class="panel preferences">
       <div class="panel-heading"><h2>Home Panels</h2></div>
-      <label>Show Projects<input type="checkbox" checked={!settings.hidden.projects} onchange={e => setHidden('projects', !e.currentTarget.checked)}></label>
-      <label>Show Connections<input type="checkbox" checked={!settings.hidden.routes} onchange={e => setHidden('routes', !e.currentTarget.checked)}></label>
-      <label>Show Network Activity<input type="checkbox" checked={!settings.hidden.activity} onchange={e => setHidden('activity', !e.currentTarget.checked)}></label>
+      <label>Layout Preset<select value={preset} onchange={e => choosePreset(e.currentTarget.value)}>
+        <option value="overview">Overview</option>
+        <option value="focus">Focus</option>
+        <option value="compact">Compact</option>
+        {#if preset === 'custom'}<option value="custom">Custom</option>{/if}
+      </select></label>
+      <div class="panel-order" role="list" aria-label="Home panel order">
+        {#each order as id, i (id)}
+          <div class="panel-order-row" role="listitem">
+            <span class="panel-order-name">{homeSectionLabels[id]}</span>
+            {#if id === 'machines'}
+              <span class="panel-order-fixed">Always shown</span>
+            {:else}
+              <label class="panel-order-show">
+                <input type="checkbox" aria-label={'Show ' + homeSectionLabels[id]} checked={!settings.hidden[id]} onchange={e => setHidden(id, !e.currentTarget.checked)}>
+                <span>Show</span>
+              </label>
+            {/if}
+            <div class="panel-order-move">
+              <button type="button" class="section-toggle" disabled={i === 0} aria-label={'Move ' + homeSectionLabels[id] + ' up'} title={'Move ' + homeSectionLabels[id] + ' up'} onclick={() => move(id, -1)}><Icon name="Ascending" size={14}/></button>
+              <button type="button" class="section-toggle" disabled={i === order.length - 1} aria-label={'Move ' + homeSectionLabels[id] + ' down'} title={'Move ' + homeSectionLabels[id] + ' down'} onclick={() => move(id, 1)}><Icon name="Down" size={14}/></button>
+            </div>
+          </div>
+        {/each}
+      </div>
       <p class="hint">Machines stays on Home and can be collapsed from its heading.</p>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><h2>About</h2></div>
-      <dl>
-        <dt>Desktop Version</dt><dd>{about?.version || 'Unavailable'}</dd>
-        <dt>Revision</dt><dd>{about?.revision || 'Unavailable'}</dd>
-        <dt>License</dt><dd>Apache License 2.0</dd>
-      </dl>
-    </section>
-  </div>
-  <div class="stack">
+  {:else if active === 'Host'}
     <section class="panel">
       <div class="panel-heading">
         <h2>Host</h2>
@@ -88,6 +126,7 @@
         <dt>Scuro Version</dt><dd>{data?.version || 'Unavailable'}</dd>
       </dl>
     </section>
+  {:else if active === 'Shortcuts'}
     <section class="panel">
       <div class="panel-heading"><h2>Keyboard Shortcuts</h2></div>
       <dl>
@@ -101,5 +140,14 @@
         <dt>Esc</dt><dd>Go back or close a dialog</dd>
       </dl>
     </section>
-  </div>
+  {:else}
+    <section class="panel">
+      <div class="panel-heading"><h2>About</h2></div>
+      <dl>
+        <dt>Desktop Version</dt><dd>{about?.version || 'Unavailable'}</dd>
+        <dt>Revision</dt><dd>{about?.revision || 'Unavailable'}</dd>
+        <dt>License</dt><dd>Apache License 2.0</dd>
+      </dl>
+    </section>
+  {/if}
 </div>
