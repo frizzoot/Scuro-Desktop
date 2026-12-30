@@ -321,7 +321,7 @@ test('Vault verification explains a wrong key and confirms a matching one', asyn
 test('Build Image handles rebuild identity, capacity re-check, and missing kernel', async t => {
   const { page, errors } = await desktop(t, 'linux', { can_build: true })
   await page.keyboard.press('4')
-  await page.getByRole('button', { name: 'Images' }).click()
+  await page.getByRole('button', { name: 'Images', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Build Image' })
 
   await page.evaluate(() => {
