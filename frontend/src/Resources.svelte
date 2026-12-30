@@ -31,10 +31,13 @@
     return [...counts]
   })
   // A row keeps its reference when the search hides other rows.
-  const rows = $derived(table.rows?.map((cells, i) => ({ cells, ref: table.refs?.[i] })).filter(row =>
-    (!from || lines.get(row.ref!)?.machine.ref === from.ref) &&
-    (!status || (table.status !== undefined && (row.cells[table.status] || 'Unknown') === status)) &&
-    [...row.cells, hostname(row)].join(' ').toLowerCase().includes(query.trim().toLowerCase())))
+  const rows = $derived.by(() => {
+    const term = query.trim().toLowerCase()
+    return table.rows?.map((cells, i) => ({ cells, ref: table.refs?.[i] })).filter(row =>
+      (!from || lines.get(row.ref!)?.machine.ref === from.ref) &&
+      (!status || (table.status !== undefined && (row.cells[table.status] || 'Unknown') === status)) &&
+      (!term || [...row.cells, hostname(row)].join(' ').toLowerCase().includes(term)))
+  })
   // A machine with a label also needs its hostname, because rules use it.
   const hostname = (row: { cells: (string | number)[], ref?: string }) =>
     watching ? lines.get(row.ref!)?.machine.name ?? ''

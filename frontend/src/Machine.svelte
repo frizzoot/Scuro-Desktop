@@ -161,7 +161,19 @@
         return
       }
       ssh = { state: 'waiting', detail: r.detail }
-      await new Promise(next => setTimeout(next, 4000))
+      await new Promise<void>(next => {
+        if (!document.hidden) {
+          setTimeout(next, 4000)
+          return
+        }
+        const wake = () => {
+          if (!document.hidden) {
+            document.removeEventListener('visibilitychange', wake)
+            next()
+          }
+        }
+        document.addEventListener('visibilitychange', wake)
+      })
       if (!alive || mine !== checks) return
     }
     ssh = { state: 'timeout', detail: '' }

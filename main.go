@@ -324,6 +324,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	app := &Desktop{session: scuro.NewSession(ctx)}
+	app.session.Prefetch()
 	app.file, _ = preferences.DefaultWindow() // an empty path keeps nothing
 	app.place, _ = app.file.Load()
 	settings := &options.App{

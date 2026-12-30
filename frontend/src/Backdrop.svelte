@@ -58,11 +58,10 @@
     ...lights.map(([x, y, w, h, color]) => `radial-gradient(${w}% ${h}% at ${x}% ${y}%, color-mix(in srgb, ${color} 90%, transparent), transparent)`),
     base,
   ].join(', ')
+  const painted = Object.fromEntries(Object.entries(scenes).map(([k, v]) => [k, paint(v)])) as Record<Page, string>
   let { page }: { page: Page } = $props()
 </script>
 
 <div class="backdrop" aria-hidden="true">
-  {#each Object.entries(scenes) as [name, scene]}
-    <div class={{ shown: name === page }} style:background={paint(scene)}></div>
-  {/each}
+  <div class="shown" style:background={painted[page]}></div>
 </div>

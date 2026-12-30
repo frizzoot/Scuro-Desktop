@@ -48,44 +48,46 @@ type Session struct {
 
 	saving sync.Mutex // for the file with the selection
 
-	mu           sync.Mutex
-	gen          int
-	ctx          context.Context
-	cancel       context.CancelFunc
-	wanted       string // the distribution selected in this session, if any
-	target       *Target
-	kept         bool // a command keeps the distribution of target running
-	reading      *reading
-	seq          int // the last read started
-	shown        int // the read that supplied ids
-	ids          map[string]identity
-	files        map[string]string  // policy paths of the last read, by reference
-	storage      map[string]storage // vaults, disks and images of the last read, by reference
-	forwards     map[string]forward // the forwards of the last read, by reference
-	images       []Image            // usable images of the last read
-	gpus         []GPU              // the cards of the last read
-	limits       *Limits            // host resource limits of the last read
-	buildRecipes []string
-	spec         *SpecFile
-	building     *BuildPreview
-	sites        map[string]site    // the destinations of the last network activity
-	reads        int                // the network activity that was asked for last
-	features     []string           // what this Scuro can do, from the last read
-	projects     map[string]Project // the projects of the last read, by reference
-	peers        map[string]string  // the names of the paired hosts, by reference
-	picked       string             // the policy path that the user picked last
-	recipe       *Recipe
-	plan         *Plan
-	cloning      *Clone
-	removing     *Removal
-	deleting     *Deletion
-	vaultDraft   *vaultDraft
-	vaultRun     string // token of the operation that can be cancelled
-	stopVault    context.CancelFunc
-	draft        *Draft
-	grouping     *ProjectReview
-	review       *Comparison
-	writing      string // what a command is changing: the label of a VM, its storage, an image or a project
+	mu         sync.Mutex
+	gen        int
+	ctx        context.Context
+	cancel     context.CancelFunc
+	wanted     string // the distribution selected in this session, if any
+	target     *Target
+	kept       bool // a command keeps the distribution of target running
+	reading    *reading
+	seq        int // the last read started
+	shown      int // the read that supplied ids
+	ids        map[string]identity
+	files      map[string]string  // policy paths of the last read, by reference
+	storage    map[string]storage // vaults, disks and images of the last read, by reference
+	forwards   map[string]forward // the forwards of the last read, by reference
+	images     []Image            // usable images of the last read
+	gpus       []GPU              // the cards of the last read
+	limits     *Limits            // host resource limits of the last read
+	spec       *SpecFile
+	building   *BuildPreview
+	tempHost   string // cached host path of s.temp for this gen
+	lastSweep  time.Time
+	prefetched *Overview          // one-shot startup prefetch, cleared on read or reset
+	sites      map[string]site    // the destinations of the last network activity
+	reads      int                // the network activity that was asked for last
+	features   []string           // what this Scuro can do, from the last read
+	projects   map[string]Project // the projects of the last read, by reference
+	peers      map[string]string  // the names of the paired hosts, by reference
+	picked     string             // the policy path that the user picked last
+	recipe     *Recipe
+	plan       *Plan
+	cloning    *Clone
+	removing   *Removal
+	deleting   *Deletion
+	vaultDraft *vaultDraft
+	vaultRun   string // token of the operation that can be cancelled
+	stopVault  context.CancelFunc
+	draft      *Draft
+	grouping   *ProjectReview
+	review     *Comparison
+	writing    string // what a command is changing: the label of a VM, its storage, an image or a project
 
 	copying  string // the label of the machine that a copy runs with
 	stopCopy context.CancelFunc
@@ -117,12 +119,13 @@ func NewSession(ctx context.Context) *Session {
 func (s *Session) reset() {
 	s.cancel()
 	s.gen++
+	s.vaultDraft = nil
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
-	s.images, s.gpus, s.limits, s.buildRecipes, s.spec, s.building = nil, nil, nil, nil, nil, nil
+	s.images, s.gpus, s.limits, s.spec, s.building = nil, nil, nil, nil, nil
+	s.tempHost, s.prefetched = "", nil
 	s.features, s.sites, s.picked, s.received = nil, nil, "", ""
-	s.vaultDraft = nil
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 
@@ -181,10 +184,41 @@ func (c scope) unavailable() string {
 	return "Desktop could not run Scuro in " + c.target.Distribution + ". Check that Scuro is installed for the account " + c.target.User + "."
 }
 
+// Prefetch starts one background Overview read while the window initializes.
+// Its result is consumed at most once by the initial Overview call and is
+// discarded on any host switch.
+func (s *Session) Prefetch() {
+	go func() {
+		s.mu.Lock()
+		gen := s.gen
+		if s.reading != nil || s.shown > 0 || s.prefetched != nil {
+			s.mu.Unlock()
+			return
+		}
+		s.mu.Unlock()
+		view := s.Overview()
+		if view.Stale {
+			return
+		}
+		s.mu.Lock()
+		if s.gen == gen && s.reading == nil && s.prefetched == nil {
+			v := view
+			s.prefetched = &v
+		}
+		s.mu.Unlock()
+	}()
+}
+
 // Overview reads the selected host. Requests that arrive during a read share
 // its result.
 func (s *Session) Overview() Overview {
 	s.mu.Lock()
+	if s.prefetched != nil {
+		view := *s.prefetched
+		s.prefetched = nil
+		s.mu.Unlock()
+		return view
+	}
 	if r := s.reading; r != nil {
 		s.mu.Unlock()
 		<-r.done
@@ -194,6 +228,12 @@ func (s *Session) Overview() Overview {
 	s.reading = r
 	s.seq++
 	seq, gen, ctx, target, wanted := s.seq, s.gen, s.ctx, s.target, s.wanted
+	// The capabilities of the last read of this host. A new host has none, so
+	// its first read checks the CLI before anything else.
+	var known []string
+	if target != nil {
+		known = s.features
+	}
 	s.mu.Unlock()
 
 	var ids []identity
@@ -204,7 +244,7 @@ func (s *Session) Overview() Overview {
 	}
 	if problem == nil {
 		c := scope{s, gen, ctx, *target, nil}
-		r.view, ids = read(c.read, c.unavailable())
+		r.view, ids = read(c.read, c.unavailable(), known)
 		if inv := r.view.Inventory; inv != nil && inv.UID != nil && *inv.UID != target.UID {
 			r.view, ids, target, other = Overview{}, nil, nil, true
 			problem = &Problem{kindChoose, "Scuro answered as a different Linux account. Select the host again."}

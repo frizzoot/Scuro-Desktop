@@ -429,9 +429,14 @@ export const activityState = (r: NetworkActivityRow) => ({ ok: 'Allowed', warnin
 export const activityReason = (r: NetworkActivityRow) => (r.request && r.result !== 'Request blocked' ? 'Request blocked: ' : '') + r.result
 
 // A time of today needs no date.
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' })
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium' })
+
 export function clock(seconds: number) {
   const at = new Date(seconds * 1000)
-  return at.toLocaleString(undefined, { dateStyle: at.toDateString() === new Date().toDateString() ? undefined : 'short', timeStyle: 'medium' })
+  const now = new Date()
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate()
+  return (sameDay ? timeFormat : dateTimeFormat).format(at)
 }
 
 export const machineName = (m: Machine) => m.label || m.name
