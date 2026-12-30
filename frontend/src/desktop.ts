@@ -756,6 +756,7 @@ export interface BuildPreview {
   builder_vm: BuilderVMResources | null
   warnings: string[]
   shortfall: string[]
+  kernel_problem?: string
   command: string
 }
 

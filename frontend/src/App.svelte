@@ -109,7 +109,7 @@
   const working = $derived(pending || copying) // the host cannot change now
   const read = $derived(classify(data, failure))
   const system = $derived(data?.doctor?.os ?? (data?.target ? hostName(data.target) : ''))
-  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building ? op : undefined)
+  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building && !vaultJob ? op : undefined)
   const copyNotice = $derived(transfer?.name !== machine?.name ? transfer : undefined)
   // The bottom bar has one line. A new message replaces the ones before it. Only
   // what still runs comes back when the user dismisses that message.
@@ -399,7 +399,8 @@
     op = transfer = owner = policy = undefined
     activity = []
     cleaning = vaultJob = undefined
-    creating = naming = forwarding = choosing = false
+    creating = naming = forwarding = choosing = building = false
+    creatingImage = ''
     trail = []
     network = watched = seek = made = undefined
     visit++ // the filters of a list are for one host
@@ -831,7 +832,7 @@
     {const links = $derived({ frame: top, parent: trail.at(-2), note, back, close: leave })}
     {#key top.id}
       {#if vault || disk || image}
-        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} backupVault={data.can_backup_vault && vault?.mode === 'sealed' && !vault.keep ? () => { if (vault) vaultJob = { ref: vault.ref } } : undefined} />
+        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} backupVault={!working && data.can_backup_vault && vault?.mode === 'sealed' && !vault.keep ? () => { if (vault) vaultJob = { ref: vault.ref } } : undefined} />
       {:else if project}
         <ProjectDialog {project} trail={links} {data} {relations} {op} apply={changeProject} rename={renameProject} {inspect} {openRoute} />
       {:else if route}

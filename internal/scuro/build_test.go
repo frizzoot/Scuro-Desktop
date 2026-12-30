@@ -76,11 +76,26 @@ func TestBuildRequiresCapability(t *testing.T) {
 	}
 }
 
+func limitsJSON(vcpuLimit, memLimit, vcpuUsed, memUsed uint64) []byte {
+	raw, _ := json.Marshal(map[string]any{
+		"schema_version":       1,
+		"vcpu_limit":           vcpuLimit,
+		"memory_mib_limit":     memLimit,
+		"vcpus_allocated":      vcpuUsed,
+		"memory_mib_allocated": memUsed,
+		"vms":                  1,
+	})
+	return raw
+}
+
 func TestBuildPreviewAndTerminalLaunch(t *testing.T) {
-	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
-	s, opened := buildSession(t, features, &Limits{VCPULimit: 8, MemoryMiBLimit: 8192, VCPUsAllocated: 2, MemoryMiBAllocated: 2048}, func(args []string) result {
-		if len(args) >= 2 && args[0] == "build" && args[1] == "-dry-run" {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, hostLimits}
+	s, opened := buildSession(t, features, nil, func(args []string) result {
+		switch {
+		case len(args) >= 2 && args[0] == "build" && args[1] == "-dry-run":
 			return result{stdout: previewJSON("workbench", true, true, 2, 2048)}
+		case len(args) >= 2 && args[0] == "limits" && args[1] == "show":
+			return result{stdout: limitsJSON(8, 8192, 2, 2048)}
 		}
 		t.Fatalf("unexpected CLI args: %v", args)
 		return result{}
@@ -90,13 +105,13 @@ func TestBuildPreviewAndTerminalLaunch(t *testing.T) {
 	if p.Error != "" || !p.CanRun || p.Token == "" || len(p.Shortfall) != 0 || p.BuilderVM == nil || len(p.BuilderVM.Egress) != 2 {
 		t.Fatalf("unexpected build preview: %+v", p)
 	}
-	if !strings.Contains(string(p.Command), "-policy-from /usr/share/scuro/images/workbench/policy.json") {
-		t.Fatalf("expected template policy-from in command, got %q", p.Command)
+	if !strings.Contains(string(p.Command), "-backend builder") || !strings.Contains(string(p.Command), "-policy-from /usr/share/scuro/images/workbench/policy.json") {
+		t.Fatalf("expected pinned backend and template policy-from in command, got %q", p.Command)
 	}
 	if l := s.OpenBuild(p.Token); l.Error != "" {
 		t.Fatalf("OpenBuild failed: %+v", l)
 	}
-	if len(*opened) != 1 || !slices.Contains((*opened)[0], "-policy-from") || !slices.Contains((*opened)[0], "workbench") {
+	if len(*opened) != 1 || !slices.Contains((*opened)[0], "-backend") || !slices.Contains((*opened)[0], "builder") || !slices.Contains((*opened)[0], "-policy-from") || !slices.Contains((*opened)[0], "workbench") {
 		t.Fatalf("unexpected terminal launch args: %v", *opened)
 	}
 	// Single-use token: second OpenBuild with same token must be refused.
@@ -106,12 +121,14 @@ func TestBuildPreviewAndTerminalLaunch(t *testing.T) {
 }
 
 func TestBuildKeySetupAndShortfallBlockLaunch(t *testing.T) {
-	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, hostLimits}
 	keyState := "untrusted"
-	s, opened := buildSession(t, features, &Limits{VCPULimit: 4, MemoryMiBLimit: 4096, VCPUsAllocated: 3, MemoryMiBAllocated: 3072}, func(args []string) result {
+	s, opened := buildSession(t, features, nil, func(args []string) result {
 		switch {
 		case args[0] == "build":
 			return result{stdout: previewJSON("workbench", false, true, 2, 2048)}
+		case args[0] == "limits" && args[1] == "show":
+			return result{stdout: limitsJSON(4, 4096, 3, 3072)}
 		case args[0] == "image" && args[1] == "key-status":
 			raw, _ := json.Marshal(map[string]any{
 				"schema_version": 1,
@@ -218,5 +235,210 @@ func TestBuildCustomSpecFileBytesPinned(t *testing.T) {
 	launchedBytes, err := os.ReadFile(resolveLocal((*opened)[0][idx+1]))
 	if err != nil || string(launchedBytes) != orig {
 		t.Fatalf("launched spec mismatch: err=%v got=%q", err, string(launchedBytes))
+	}
+}
+
+func TestBuildOpenBuildSingleLaunchAndReplacement(t *testing.T) {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	s, _ := buildSession(t, features, nil, func(args []string) result {
+		if args[0] == "build" {
+			return result{stdout: previewJSON("workbench", true, true, 2, 2048)}
+		}
+		t.Fatalf("unexpected CLI args: %v", args)
+		return result{}
+	})
+
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	var launches int
+	var failOpen bool
+	s.open = func(argv []string) error {
+		launches++
+		started <- struct{}{}
+		<-release
+		if failOpen {
+			return os.ErrPermission
+		}
+		return nil
+	}
+
+	p1 := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if !p1.CanRun || p1.Token == "" {
+		t.Fatalf("p1: %+v", p1)
+	}
+
+	// Two overlapping OpenBuild calls with the same token must launch only once.
+	res1 := make(chan Launch, 1)
+	go func() { res1 <- s.OpenBuild(p1.Token) }()
+	<-started
+
+	r2 := s.OpenBuild(p1.Token)
+	if r2.Error == "" {
+		t.Fatal("overlapping OpenBuild with same token succeeded")
+	}
+
+	// A new PreviewBuild while the first launch is in flight gets a fresh token
+	// and must not be cleared when the first OpenBuild finishes.
+	p2 := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if p2.Token == "" || p2.Token == p1.Token {
+		t.Fatalf("expected distinct token for replacement review: %q vs %q", p1.Token, p2.Token)
+	}
+	close(release)
+	if r1 := <-res1; r1.Error != "" {
+		t.Fatalf("first launch failed: %+v", r1)
+	}
+	if launches != 1 {
+		t.Fatalf("expected exactly 1 terminal launch, got %d", launches)
+	}
+
+	// Launch failure still consumes the review token; deliberate retry requires a new preview.
+	release = make(chan struct{})
+	close(release)
+	failOpen = true
+	if r := s.OpenBuild(p2.Token); r.Error == "" {
+		t.Fatal("expected OpenBuild error when terminal fails")
+	}
+	failOpen = false
+	if r := s.OpenBuild(p2.Token); r.Error == "" {
+		t.Fatal("failed launch must require a new review before retrying")
+	}
+	p3 := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if r := s.OpenBuild(p3.Token); r.Error != "" {
+		t.Fatalf("fresh review retry failed: %+v", r)
+	}
+}
+
+func TestBuildPreviewRefreshesHostLimits(t *testing.T) {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, hostLimits}
+	var limitsCalls int
+	var limitsReply result
+	vcpusReq, memReq := 8, 2048
+	s, _ := buildSession(t, features, &Limits{VCPULimit: 24, MemoryMiBLimit: 32768}, func(args []string) result {
+		switch args[0] {
+		case "build":
+			return result{stdout: previewJSON("workbench", true, true, vcpusReq, memReq)}
+		case "limits":
+			limitsCalls++
+			return limitsReply
+		}
+		t.Fatalf("unexpected CLI args: %v", args)
+		return result{}
+	})
+
+	// Flat limits reply overrides stale cached s.limits (24 vCPUs) and blocks 6+8 > 12.
+	limitsReply = result{stdout: limitsJSON(12, 16384, 6, 6144)}
+	p := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if limitsCalls != 1 || p.CanRun || len(p.Shortfall) != 1 || !strings.Contains(string(p.Shortfall[0]), "vCPU") {
+		t.Fatalf("expected vCPU shortfall from fresh limits: calls=%d %+v", limitsCalls, p)
+	}
+
+	// Memory-only shortfall.
+	vcpusReq, memReq = 2, 12000
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if limitsCalls != 2 || p.CanRun || len(p.Shortfall) != 1 || !strings.Contains(string(p.Shortfall[0]), "memory") {
+		t.Fatalf("expected memory-only shortfall: %+v", p)
+	}
+
+	// Exact fit succeeds.
+	vcpusReq, memReq = 6, 10240
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if !p.CanRun || len(p.Shortfall) != 0 {
+		t.Fatalf("expected exact fit to succeed: %+v", p)
+	}
+
+	// Explicitly unlimited (0, 0) succeeds with no warning.
+	limitsReply = result{stdout: limitsJSON(0, 0, 6, 6144)}
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if !p.CanRun || len(p.Shortfall) != 0 || len(p.Warnings) != 0 {
+		t.Fatalf("expected unlimited host to succeed cleanly: %+v", p)
+	}
+
+	// Malformed limits response surfaces a warning instead of silently passing as unlimited.
+	limitsReply = result{stdout: []byte(`{"schema_version":1,"vcpu_limit":12}`)}
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if len(p.Warnings) == 0 {
+		t.Fatalf("expected warning on malformed limits response: %+v", p)
+	}
+
+	// Older host without host.limits capability makes no limits call.
+	prevCalls := limitsCalls
+	s.features = []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if limitsCalls != prevCalls || !p.CanRun {
+		t.Fatalf("older host should skip limits show: calls=%d->%d %+v", prevCalls, limitsCalls, p)
+	}
+}
+
+func TestBuildPreviewPromotesMissingKernel(t *testing.T) {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	raw, _ := json.Marshal(map[string]any{
+		"schema_version": 1, "name": "workbench", "backend": "builder", "backend_available": true,
+		"architecture": "amd64", "release": "trixie", "packages": []string{"git"},
+		"kernel":         map[string]any{"kind": "cpu", "sha256": ""},
+		"signing":        map[string]any{"key_present": true, "trusted_for_name": true},
+		"workload":       map[string]any{"uid": 1000, "gid": 1000},
+		"policy_preview": map[string]any{"action": "none"},
+		"warnings":       []string{"no installed cpu kernel found; run scuro upgrade", "another note"},
+	})
+	s, _ := buildSession(t, features, nil, func([]string) result { return result{stdout: raw} })
+	p := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if p.CanRun || p.KernelProblem == "" || !strings.Contains(string(p.KernelProblem), "kernel") {
+		t.Fatalf("expected promoted KernelProblem and CanRun=false: %+v", p)
+	}
+	if len(p.Warnings) != 1 || string(p.Warnings[0]) != "another note" {
+		t.Fatalf("kernel warning should not be duplicated in Warnings: %+v", p.Warnings)
+	}
+}
+
+func TestBuildBackendArgs(t *testing.T) {
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}
+	for _, tc := range []struct {
+		name        string
+		backend     string
+		wantFlag    bool
+		wantBackend string
+	}{
+		{name: "workbench", backend: "builder", wantFlag: true, wantBackend: "builder"},
+		{name: "workbench", backend: "mkosi", wantFlag: true, wantBackend: "mkosi"},
+		{name: "debian", backend: "debootstrap", wantFlag: false},
+	} {
+		t.Run(tc.backend, func(t *testing.T) {
+			raw, _ := json.Marshal(map[string]any{
+				"schema_version": 1, "name": tc.name, "backend": tc.backend, "backend_available": true,
+				"architecture": "amd64", "release": "trixie", "packages": []string{"git"},
+				"kernel":         map[string]any{"kind": "cpu", "version": "6.18.71-scuro-cpu", "release": 3, "sha256": strings.Repeat("a", 64)},
+				"signing":        map[string]any{"key_present": true, "trusted_for_name": true},
+				"workload":       map[string]any{"uid": 1000, "gid": 1000},
+				"policy_preview": map[string]any{"action": "none"},
+				"warnings":       []string{},
+			})
+			s, opened := buildSession(t, features, nil, func([]string) result { return result{stdout: raw} })
+			p := s.PreviewBuild(BuildRequest{Recipe: tc.name, NoPolicy: true})
+			if p.Error != "" || !p.CanRun {
+				t.Fatalf("preview: %+v", p)
+			}
+			hasCmdFlag := strings.Contains(string(p.Command), "-backend "+tc.wantBackend)
+			if tc.wantFlag && !hasCmdFlag {
+				t.Fatalf("expected -backend %s in command, got %q", tc.wantBackend, p.Command)
+			}
+			if !tc.wantFlag && strings.Contains(string(p.Command), "-backend") {
+				t.Fatalf("unexpected -backend in command for %s: %q", tc.backend, p.Command)
+			}
+			if l := s.OpenBuild(p.Token); l.Error != "" {
+				t.Fatalf("OpenBuild: %+v", l)
+			}
+			if len(*opened) != 1 {
+				t.Fatalf("expected 1 launch, got %v", *opened)
+			}
+			launched := (*opened)[0]
+			idx := slices.Index(launched, "-backend")
+			if tc.wantFlag {
+				if idx < 0 || idx+1 >= len(launched) || launched[idx+1] != tc.wantBackend {
+					t.Fatalf("expected -backend %s in launched args, got %v", tc.wantBackend, launched)
+				}
+			} else if idx >= 0 {
+				t.Fatalf("unexpected -backend flag for %s in launched args: %v", tc.backend, launched)
+			}
+		})
 	}
 }

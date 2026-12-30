@@ -317,3 +317,86 @@ test('Vault verification explains a wrong key and confirms a matching one', asyn
   ])
   assert.deepEqual(errors, [])
 })
+
+test('Build Image handles rebuild identity, capacity re-check, and missing kernel', async t => {
+  const { page, errors } = await desktop(t, 'linux', { can_build: true })
+  await page.keyboard.press('4')
+  await page.getByRole('button', { name: 'Images', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+
+  await page.evaluate(() => {
+    // Pre-existing workbench image installed before rebuild.
+    window.reply.inventory.images.push({ ref: 'image-old', keep: '', name: 'workbench', tier: 'native', release: 1, error: '', owner: 'dev', stored_bytes: 120 * 1048576 })
+    window.shortfall = ['Host vCPU limit would be exceeded: the builder VM needs 2 vCPUs, and 4 of 4 vCPUs are already in use.']
+    window.kernelMissing = false
+    window.seq = 0
+    window.answers.BuildRecipes = () => ({
+      error: '', can_build: true, can_trust: true,
+      recipes: [{ name: 'workbench', description: 'Immutable developer workbench' }],
+    })
+    window.answers.PreviewBuild = () => ({
+      error: '',
+      token: 'tok-' + (++window.seq),
+      name: 'workbench',
+      backend: 'builder',
+      backend_available: true,
+      can_build: true,
+      can_run: window.shortfall.length === 0 && !window.kernelMissing,
+      architecture: 'amd64',
+      release: 'trixie',
+      snapshot: '20261227T000000Z',
+      source_date_epoch: 1798329600,
+      packages: ['git'],
+      kernel: { kind: 'cpu', version: window.kernelMissing ? '' : '6.18.71-scuro-cpu', release: window.kernelMissing ? 0 : 3, architecture: 'amd64', sha256: window.kernelMissing ? '' : 'a'.repeat(64), erofs_zip: ['lz4'] },
+      compression: 'lz4',
+      compression_requested: 'lz4',
+      signing: { key_present: true, trusted_for_name: true, signer_id: 'b'.repeat(64), enroll_hint: '' },
+      key_status: null,
+      workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
+      policy_preview: { action: 'keep', path: '' },
+      builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
+      builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)'] },
+      warnings: [],
+      shortfall: window.shortfall,
+      kernel_problem: window.kernelMissing ? 'no installed cpu kernel' : '',
+      command: 'scuro build -y -backend builder workbench',
+    })
+  })
+
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await page.getByRole('row', { name: /workbench/ }).waitFor()
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Recipe' }).selectOption('workbench')
+  await dialog.getByRole('button', { name: 'Review Build' }).click()
+
+  // Trusted key but capacity shortfall: Re-check must be available.
+  await dialog.getByText('Host limits block the builder VM').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
+
+  // Missing kernel notice is promoted when kernel is missing.
+  await page.evaluate(() => { window.shortfall = []; window.kernelMissing = true })
+  await dialog.getByRole('button', { name: 'Re-check' }).click()
+  await dialog.getByText('CPU guest kernel unavailable').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
+
+  // Resolve and re-check without reopening.
+  await page.evaluate(() => { window.kernelMissing = false })
+  await dialog.getByRole('button', { name: 'Re-check' }).click()
+  await dialog.getByText('Ready to build in a terminal.').waitFor()
+  await dialog.getByRole('button', { name: 'Build in Terminal' }).click()
+
+  // Existing image must NOT be presented as the new build.
+  await dialog.getByText('An image with this name is already installed. Check the terminal for the rebuild result.').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'New Machine with workbench' }).count(), 0)
+
+  // Once a newer build replaces it, Desktop shows the updated message and New Machine button.
+  await page.evaluate(() => {
+    const img = window.reply.inventory.images.find(x => x.name === 'workbench')
+    img.ref = 'image-new'
+    img.release = 2
+  })
+  await dialog.getByRole('button', { name: 'Refresh Images' }).click()
+  await dialog.getByText('Image workbench was updated').waitFor()
+  await dialog.getByRole('button', { name: 'New Machine with workbench' }).waitFor()
+  assert.deepEqual(errors, [])
+})
