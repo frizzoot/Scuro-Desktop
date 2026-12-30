@@ -14,9 +14,10 @@
   import ReviewRule from './ReviewRule.svelte'
   import { asks, commands, icons, slots, waits, type Command } from './finder'
   import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import type { CollapsibleSection, SectionFlags } from './preferences'
 
   // Everything here belongs to one reference. Another boot gets a new component.
-  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, seek, made, openCopied, children }: {
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, seek, made, openCopied, collapsed = {}, toggleSection, children }: {
     m: Machine, op?: Operation, busy: boolean, connect: boolean,
     replaced: boolean, // outside Desktop, while this window was open
     transfer?: Operation, // the latest copy, which can be with another machine
@@ -33,6 +34,7 @@
     form: string, // the action that a list asked for
     seek?: Seek, // the row of the network activity that a list asked for
     made: string, openCopied: () => void, // the hostname of the copy that the last clone saved
+    collapsed?: SectionFlags<CollapsibleSection>, toggleSection?: (id: CollapsibleSection) => void,
     children: Snippet, // the related items
   } = $props()
   const name = $derived(m.label || m.name)
@@ -383,7 +385,16 @@
 {/if}
 <div class="columns">
 <div>
-<h3>Machine</h3>
+<div class="section-heading">
+  <h3>Machine</h3>
+  {#if toggleSection}
+    <button type="button" class="section-toggle" aria-expanded={!collapsed.machine} aria-controls="machine-section-machine"
+      aria-label={(collapsed.machine ? 'Expand ' : 'Collapse ') + 'Machine'} title={(collapsed.machine ? 'Expand ' : 'Collapse ') + 'Machine'} onclick={() => toggleSection('machine')}>
+      <Icon name={collapsed.machine ? 'Next' : 'Down'} size={14}/>
+    </button>
+  {/if}
+</div>
+<div id="machine-section-machine" hidden={Boolean(collapsed.machine)}>
 <dl>
   <dt>Hostname</dt><dd>{#if m.ref}<CopyText text={m.name} what="Hostname" />{:else}{m.name}{/if}</dd>
   {#if m.actions.includes('terminal')}<dt>SSH Command</dt><dd><CopyText text={'scuro ssh @' + m.name} what="SSH Command" /></dd>{/if}
@@ -393,7 +404,17 @@
   {#if m.health}<dt>Guest Health</dt><dd>{m.health === 'ok' ? 'OK' : m.health === 'no-reply' ? 'No reply' : sentence(m.health)}</dd>{/if}
   {#if old}<dt>Scuro Versions</dt><dd><span class="state warning">{upgradeState.outdated}</span><small>{upgradeSteps(old, upgrades, machines).join(' ')}</small></dd>{/if}
 </dl>
-<h3>Resources</h3>
+</div>
+<div class="section-heading">
+  <h3>Resources</h3>
+  {#if toggleSection}
+    <button type="button" class="section-toggle" aria-expanded={!collapsed.resources} aria-controls="machine-section-resources"
+      aria-label={(collapsed.resources ? 'Expand ' : 'Collapse ') + 'Resources'} title={(collapsed.resources ? 'Expand ' : 'Collapse ') + 'Resources'} onclick={() => toggleSection('resources')}>
+      <Icon name={collapsed.resources ? 'Next' : 'Down'} size={14}/>
+    </button>
+  {/if}
+</div>
+<div id="machine-section-resources" hidden={Boolean(collapsed.resources)}>
 <dl>
   <dt>CPUs</dt><dd>{m.spec?.vcpus || '—'}</dd>
   <dt>Memory</dt><dd>{memory(m.spec?.memory_mib)}</dd>
@@ -411,10 +432,24 @@
   {#if details?.gpu_mode && details.gpu_mode !== 'none'}<dt>GPU</dt><dd>{sentence(details.gpu_mode)}</dd>{/if}
   {#if details?.volumes?.length}<dt>Volumes</dt><dd>{#each details.volumes as v}<div>{v}</div>{/each}</dd>{/if}
 </dl>
+</div>
 {@render children()}
 </div>
 <div>
-<h3>Access and Protections</h3>
+<div class="section-heading">
+  <h3>Access and Protections</h3>
+  {#if toggleSection}
+    <button type="button" class="section-toggle" aria-expanded={!collapsed.access} aria-controls="machine-section-access"
+      aria-label={(collapsed.access ? 'Expand ' : 'Collapse ') + 'Access and Protections'} title={(collapsed.access ? 'Expand ' : 'Collapse ') + 'Access and Protections'} onclick={() => toggleSection('access')}>
+      <Icon name={collapsed.access ? 'Next' : 'Down'} size={14}/>
+    </button>
+  {/if}
+</div>
+{#if details?.error}
+  <div class="empty"><strong>Policy unavailable</strong><p>{details.error.message}</p>
+    <button class="text-button" onclick={load}>Retry Details</button></div>
+{/if}
+<div id="machine-section-access" hidden={Boolean(collapsed.access)}>
 {#if m.channel || m.tpm}
   <dl>
     <dt>Channel Now</dt><dd>{sentence(m.channel) || '—'}</dd>
@@ -436,10 +471,7 @@
   <p class="empty">Scuro did not return a hostname that Desktop can use for details.</p>
 {:else if !details}
   <p class="empty" role="status" aria-busy="true">Reading the policy…</p>
-{:else if details.error}
-  <div class="empty"><strong>Policy unavailable</strong><p>{details.error.message}</p>
-    <button class="text-button" onclick={load}>Retry Details</button></div>
-{:else}
+{:else if !details.error}
   {#if live}<button class="text-button" onclick={() => select(1)}>Inspect Network Activity <Icon name="Arrow" size={14}/></button>{/if}
   <p class="empty">{details.live ? 'Rules of the running machine. A rule does not confirm that a service responds.' : 'Rules saved for the next start.'}</p>
   <Rules rules={{ egress: details.egress, full_internet: details.full_internet, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
@@ -471,6 +503,7 @@
     </details>
   {/if}
 {/if}
+</div>
 </div>
 </div>
 </div>

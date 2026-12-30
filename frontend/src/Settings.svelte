@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
-  import { defaults, type Preferences } from './preferences'
+  import { defaultPreferences, samePreferences, withFlag, type HideableHomeSection, type Preferences } from './preferences'
   import { desktop, type About, type Overview } from './desktop'
 
   let { settings = $bindable(), saved, data, pending, chooseHost }: {
@@ -11,8 +11,11 @@
   let asking = $state(false)
   let button = $state<HTMLElement>()
   // The open screen is saved with the settings, but it is not one of them.
-  const reset = $derived({ ...defaults, page: settings.page, tab: settings.tab })
-  const changed = $derived((Object.keys(reset) as (keyof Preferences)[]).some(k => settings[k] !== reset[k]))
+  const reset = $derived({ ...defaultPreferences(), page: settings.page, tab: settings.tab })
+  const changed = $derived(!samePreferences(settings, reset))
+  function setHidden(id: HideableHomeSection, hide: boolean) {
+    settings.hidden = withFlag(settings.hidden, id, hide)
+  }
   function answer(yes: boolean) {
     if (yes) settings = reset
     asking = false
@@ -54,6 +57,13 @@
         <small role="status">{saved ? 'Display settings are saved on this device.' : 'Local storage is unavailable. Changes apply until you close the window.'}</small>
         {#if !asking}<button bind:this={button} aria-disabled={!changed} onclick={() => asking = changed}><Icon name="Restart" size={16}/>Reset Display Settings</button>{/if}
       </div>
+    </section>
+    <section class="panel preferences">
+      <div class="panel-heading"><h2>Home Panels</h2></div>
+      <label>Show Projects<input type="checkbox" checked={!settings.hidden.projects} onchange={e => setHidden('projects', !e.currentTarget.checked)}></label>
+      <label>Show Connections<input type="checkbox" checked={!settings.hidden.routes} onchange={e => setHidden('routes', !e.currentTarget.checked)}></label>
+      <label>Show Network Activity<input type="checkbox" checked={!settings.hidden.activity} onchange={e => setHidden('activity', !e.currentTarget.checked)}></label>
+      <p class="hint">Machines stays on Home and can be collapsed from its heading.</p>
     </section>
     <section class="panel">
       <div class="panel-heading"><h2>About</h2></div>

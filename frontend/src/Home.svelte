@@ -7,12 +7,14 @@
   import Projects from './Projects.svelte'
   import type { Anchor } from './Menu.svelte'
   import { byAttention, endName, matchesMachine, listed, routeKey, stateTone, summary, type ActivityRow, type ActivityView, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
+  import type { CollapsibleSection, HideableHomeSection, SectionFlags } from './preferences'
 
-  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity }: {
+  let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity, collapsed, hidden, toggleSection }: {
     activity: ActivityView, updating: boolean, loading: boolean, openActivity: (row: ActivityRow) => void,
     busy: boolean, control: (action: ControlAction) => void,
     limit: number, openRoute: (r: Route) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
-    data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void
+    data: Overview, navigate: Navigate, inspect: (m: Machine) => void, openProject: (p: Project) => void, create: () => void, newProject: () => void, retry: () => void, chooseHost?: () => void,
+    collapsed: SectionFlags<CollapsibleSection>, hidden: SectionFlags<HideableHomeSection>, toggleSection: (id: CollapsibleSection) => void,
   } = $props()
   const machines = $derived(data.machines ?? [])
   let query = $state('')
@@ -23,6 +25,13 @@
   })).filter(g => g.state !== 'unknown' || g.count))
   const routes = $derived(data.inventory?.routes)
   const connections = $derived(byAttention(routes ?? []).slice(0, 3))
+  const machinesCollapsed = $derived(Boolean(collapsed.machines))
+  const routesCollapsed = $derived(Boolean(collapsed.routes))
+  const anyHidden = $derived(Boolean(hidden.projects || hidden.routes || hidden.activity))
+  function toggleMachines() {
+    if (!machinesCollapsed) query = ''
+    toggleSection('machines')
+  }
 </script>
 
 <div class="title">
@@ -51,58 +60,85 @@
     {#if data.machineError}
       <div class="notice error" role="alert"><strong>Machine list unavailable</strong><p>{data.machineError}</p></div>
     {:else}
-      <section class="panel fleet">
+      <section class={['panel', 'fleet', { collapsed: machinesCollapsed }]}>
         <div class="panel-heading">
           <h2 data-section="machines">Machines</h2>
           {#if machines.length}
             <small class="value">{query.trim() ? visible.length : Math.min(limit, machines.length)} of {machines.length}</small>
-            <div class="search"><Icon name="Search" size={15}/><input type="search" placeholder="Search by name or image" aria-label="Search Machines" bind:value={query}></div>
+            {#if !machinesCollapsed}
+              <div class="search"><Icon name="Search" size={15}/><input type="search" placeholder="Search by name or image" aria-label="Search Machines" bind:value={query}></div>
+            {/if}
           {/if}
           <button class="text-button" onclick={() => navigate('Machines')}>View All Machines <Icon name="Arrow" size={14}/></button>
+          <button type="button" class="section-toggle" aria-expanded={!machinesCollapsed} aria-controls="home-machines-body"
+            aria-label={(machinesCollapsed ? 'Expand ' : 'Collapse ') + 'Machines'} title={(machinesCollapsed ? 'Expand ' : 'Collapse ') + 'Machines'} onclick={toggleMachines}>
+            <Icon name={machinesCollapsed ? 'Next' : 'Down'} size={14}/>
+          </button>
+        </div>
+        <div id="home-machines-body" hidden={machinesCollapsed}>
+          {#if machines.length}
+            <MachineTable rows={visible} {inspect} {menu} limit={query.trim() ? undefined : limit} overview/>
+          {:else}
+            <div class="empty"><strong>No machines on this host</strong>
+              {#if data.doctor?.ok}
+                <p>Create a Debian machine with the Scuro defaults. You can review it before anything is saved.</p>
+              {:else}
+                <button class="text-button" onclick={() => navigate('Host')}>Review Host Checks <Icon name="Arrow"/></button>
+              {/if}
+            </div>
+          {/if}
         </div>
         {#if machines.length}
-          <MachineTable rows={visible} {inspect} {menu} limit={query.trim() ? undefined : limit} overview/>
           <div class="strip"><Allocation {data} /><Controls {data} part="quick" {busy} {loading} ask={control} {retry} /></div>
-        {:else}
-          <div class="empty"><strong>No machines on this host</strong>
-            {#if data.doctor?.ok}
-              <p>Create a Debian machine with the Scuro defaults. You can review it before anything is saved.</p>
-            {:else}
-              <button class="text-button" onclick={() => navigate('Host')}>Review Host Checks <Icon name="Arrow"/></button>
-            {/if}
-          </div>
         {/if}
       </section>
     {/if}
-    <Projects {data} open={openProject} create={newProject} />
-    <!-- Side by side only where both fit. -->
-    <div class="both"><div class="pair">
-    {#if routes}
-      <section class="panel">
-        <div class="panel-heading">
-          <h2 data-section="routes">Connections</h2>
-          <small class="value">{listed(data, 'Routes') ? connections.length + ' of ' + routes.length : 'Incomplete list'}</small>
-          <button class="text-button" onclick={() => navigate('Network', 'Routes')}>View All Routes <Icon name="Arrow" size={14}/></button>
-        </div>
-        {#each connections as route}
-          <button class="route-link" data-focus={'routes ' + routeKey(route)} onclick={() => openRoute(route)}>
-            <span>{endName(route.from)}</span><Icon name="Arrow" size={14}/>
-            <span>{endName(route.to)}<code>:{route.port}</code></span>
-            <span class={'state ' + stateTone(route.status)}>{route.status || 'Unknown'}</span>
-            <Icon name="Next" size={14}/>
-          </button>
-        {:else}
-          <p class="empty">{listed(data, 'Routes') ? 'No routes on this host.' : 'No routes were returned.'}</p>
-        {/each}
-        {#if connections.length}<p class="route-note">Route status comes from Scuro. Connectivity has not been tested.</p>{/if}
-      </section>
-    {:else if data.inventory}
-      <section class="panel">
-        <div class="panel-heading"><h2>Connections</h2></div>
-        <div class="notice warning"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
-      </section>
+    {#if !hidden.projects}
+      <Projects {data} open={openProject} create={newProject} collapsed={Boolean(collapsed.projects)} toggle={() => toggleSection('projects')} />
     {/if}
-    <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} />
-    </div></div>
+    <!-- Side by side only where both fit. -->
+    {#if !hidden.routes || !hidden.activity}
+      <div class="both"><div class="pair">
+      {#if !hidden.routes}
+        {#if routes}
+          <section class={['panel', { collapsed: routesCollapsed }]}>
+            <div class="panel-heading">
+              <h2 data-section="routes">Connections</h2>
+              <small class="value">{listed(data, 'Routes') ? connections.length + ' of ' + routes.length : 'Incomplete list'}</small>
+              <button class="text-button" onclick={() => navigate('Network', 'Routes')}>View All Routes <Icon name="Arrow" size={14}/></button>
+              <button type="button" class="section-toggle" aria-expanded={!routesCollapsed} aria-controls="home-routes-body"
+                aria-label={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} title={(routesCollapsed ? 'Expand ' : 'Collapse ') + 'Connections'} onclick={() => toggleSection('routes')}>
+                <Icon name={routesCollapsed ? 'Next' : 'Down'} size={14}/>
+              </button>
+            </div>
+            <div id="home-routes-body" hidden={routesCollapsed}>
+              {#each connections as route}
+                <button class="route-link" data-focus={'routes ' + routeKey(route)} onclick={() => openRoute(route)}>
+                  <span>{endName(route.from)}</span><Icon name="Arrow" size={14}/>
+                  <span>{endName(route.to)}<code>:{route.port}</code></span>
+                  <span class={'state ' + stateTone(route.status)}>{route.status || 'Unknown'}</span>
+                  <Icon name="Next" size={14}/>
+                </button>
+              {:else}
+                <p class="empty">{listed(data, 'Routes') ? 'No routes on this host.' : 'No routes were returned.'}</p>
+              {/each}
+              {#if connections.length}<p class="route-note">Route status comes from Scuro. Connectivity has not been tested.</p>{/if}
+            </div>
+          </section>
+        {:else if data.inventory}
+          <section class="panel">
+            <div class="panel-heading"><h2>Connections</h2></div>
+            <div class="notice warning"><strong>Routes unavailable</strong><p>{summary(data, 'Routes')?.problem || 'Scuro did not return this list.'}</p></div>
+          </section>
+        {/if}
+      {/if}
+      {#if !hidden.activity}
+        <ActivityCard view={activity} {updating} {navigate} open={openActivity} {retry} collapsed={Boolean(collapsed.activity)} toggle={() => toggleSection('activity')} />
+      {/if}
+      </div></div>
+    {/if}
+    {#if anyHidden}
+      <p class="home-customize">Some Home panels are hidden. <button class="text-button" onclick={() => navigate('Settings')}>Customize Home</button></p>
+    {/if}
   </div>
 {/if}
