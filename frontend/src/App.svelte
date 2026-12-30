@@ -25,6 +25,7 @@
   import ProjectDialog from './ProjectDialog.svelte'
   import RouteDialog from './RouteDialog.svelte'
   import StorageDialog from './StorageDialog.svelte'
+  import VaultBackup from './VaultBackup.svelte'
   import CleanImages from './CleanImages.svelte'
   import BuildImage from './BuildImage.svelte'
   import AddForward from './AddForward.svelte'
@@ -66,6 +67,7 @@
   let forwarding = $state(false) // a new forward
   let cleaning = $state.raw<{ images: Image[], epoch: number }>() // to delete, as they were when this opened
   let building = $state(false)
+  let vaultJob = $state<{ ref: string }>()
   let choosing = $state(false)
   let policy = $state<{ file: string, picked?: PolicyDocument }>()
   let picking = $state(false)
@@ -113,7 +115,7 @@
   // what still runs comes back when the user dismisses that message.
   const newest = $derived([notification, copyNotice].filter(o => !!o && (!o.outcome || o.at === news)).sort((a, b) => b!.at - a!.at)[0])
   const creatable = $derived(!!data?.version && !data.targetError)
-  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || building || choosing || picking || !!policy || finding || !!asking || !!controlling)
+  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || building || !!vaultJob || choosing || picking || !!policy || finding || !!asking || !!controlling)
 
   function navigate(next: Page, to = '') {
     page = next
@@ -170,6 +172,16 @@
   // The control that had the focus can go away with a change.
   function keepFocus() {
     tick().then(() => { if (!modal && document.activeElement === document.body) content.focus({ preventScroll: true }) })
+  }
+  function closeVaultJob() {
+    const ref = vaultJob?.ref
+    vaultJob = undefined
+    tick().then(() => {
+      const focus = ref ? 'backup vault' : 'verify vault'
+      const button = document.querySelector<HTMLButtonElement>('[data-focus="' + focus + '"]')
+      if (button) button.focus({ preventScroll: true })
+      else keepFocus()
+    })
   }
   function back() {
     const parent = nearest(trail.slice(0, -1), data)
@@ -386,7 +398,7 @@
     epoch++
     op = transfer = owner = policy = undefined
     activity = []
-    cleaning = undefined
+    cleaning = vaultJob = undefined
     creating = naming = forwarding = choosing = false
     trail = []
     network = watched = seek = made = undefined
@@ -747,7 +759,7 @@
         {#key visit}<Checks {data} {navigate} initial={section} />{/key}
       {:else}
         {#key page + section + visit}
-          <Resources {page} {data} activity={seen!} {updating} {loading} {openActivity} retry={refresh} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} build={data?.can_build ? () => building = true : undefined} {picking} />
+          <Resources {page} {data} activity={seen!} {updating} {loading} {openActivity} retry={refresh} {navigate} initial={section} turned={to => tab = to} {open} {checkFile} addForward={reachable.length ? () => forwarding = true : undefined} clean={unusable.length ? () => cleaning = { images: unusable, epoch } : undefined} build={data?.can_build ? () => building = true : undefined} verifyVault={data?.can_backup_vault && !working ? () => vaultJob = { ref: '' } : undefined} {picking} />
         {/key}
       {/if}
     </article>
@@ -809,6 +821,8 @@
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
   {:else if building && data}
     <BuildImage {data} {refresh} createWithImage={name => { building = false; creatingImage = name; creating = true }} close={() => { building = false; keepFocus() }} />
+  {:else if vaultJob}
+    <VaultBackup ref={vaultJob.ref} close={closeVaultJob} />
   {:else if choosing}
     <HostDialog target={data?.target} select={selectHost} close={() => choosing = false} />
   {:else if policy}
@@ -817,7 +831,7 @@
     {const links = $derived({ frame: top, parent: trail.at(-2), note, back, close: leave })}
     {#key top.id}
       {#if vault || disk || image}
-        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} />
+        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} backupVault={data.can_backup_vault && vault?.mode === 'sealed' && !vault.keep ? () => { if (vault) vaultJob = { ref: vault.ref } } : undefined} />
       {:else if project}
         <ProjectDialog {project} trail={links} {data} {relations} {op} apply={changeProject} rename={renameProject} {inspect} {openRoute} />
       {:else if route}

@@ -277,6 +277,28 @@ The review says for each policy if the change takes effect now or at the next
 start of the machine. If a project or a policy changed after the review, nothing
 is sent and you see the new review.
 
+## Back up and verify a sealed vault
+
+1. Stop the machine, then open **Assets › Vaults** and select its sealed vault.
+2. Select **Back Up Vault**. Choose a new destination and the public recovery
+   key (`recipient.pub` from `scuro vault keygen -dir <new-directory>`).
+3. Optionally save the matching image build alongside the backup as a separate
+   `.image` file. Choose **Save Backup**. If the image export fails after the
+   vault is saved, Desktop reports both outcomes. Keep the vault archive. Save
+   a copy of the original machine policy separately.
+4. To check an archive, select **Verify Backup** on the Vaults screen. Choose
+   the archive and the matching private recovery key (`identity.key`).
+   The key must have no group or other permissions. On Windows, browse through
+   `\\wsl.localhost\<distribution>\home` to a key on the selected WSL2
+   distribution's Linux filesystem. Set its permissions in Linux with
+   `chmod 600 /path/to/identity.key`.
+
+You can cancel either operation while it runs. Keep the private key separate
+from the backup. Verification checks the archive and recovery key. To test
+unlocking, restore with `scuro vault restore` in a terminal and start the vault.
+A sealed vault still needs the original image build, kernel and policy. Image
+and kernel `min-release` requirements still apply.
+
 ## Delete a vault or a disk
 
 Open **Assets**, then **Vaults** or **Disks**, and select a row to see its

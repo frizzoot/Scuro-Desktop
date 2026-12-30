@@ -4,10 +4,10 @@
   import CopyText from './CopyText.svelte'
   import { activityName, activityReason, activityState, machineName, bytes, clock, diskState, endName, forwardState, imageState, listed, peerOf, resources, stateTone, summary, tabs, memory, routeKey, sentence, vaultState, visible, type ActivityRow, type ActivityView, type Overview, type Navigate } from './desktop'
 
-  let { data, page, initial, navigate, turned, open, checkFile, addForward, clean, build, picking, activity, updating, loading, openActivity, retry }: {
+  let { data, page, initial, navigate, turned, open, checkFile, addForward, clean, build, verifyVault, picking, activity, updating, loading, openActivity, retry }: {
     activity: ActivityView, updating: boolean, loading: boolean, openActivity: (row: ActivityRow) => void, retry: () => void,
     data: Overview, page: 'Assets' | 'Network' | 'Access' | 'Host', initial: string, navigate: Navigate, turned: (tab: string) => void,
-    open: (section: string, ref: string) => void, checkFile: () => void, addForward?: () => void, clean?: () => void, build?: () => void, picking: boolean,
+    open: (section: string, ref: string) => void, checkFile: () => void, addForward?: () => void, clean?: () => void, build?: () => void, verifyVault?: () => void, picking: boolean,
   } = $props()
 
   let active = $state('')
@@ -157,6 +157,7 @@
   {#if section === 'Policies' && data.version}<button disabled={picking} onclick={checkFile}><Icon name="Policies" size={16}/>Check Policy File</button>{/if}
   {#if section === 'Images' && build}<button class="primary" onclick={build}><Icon name="Add" size={16}/>Build Image</button>{/if}
   {#if section === 'Images' && clean}<button data-action="remove" onclick={clean}><Icon name="Remove" size={16}/>Delete Unusable Images</button>{/if}
+  {#if section === 'Vaults' && verifyVault}<button data-focus="verify vault" onclick={verifyVault}>Verify Backup</button>{/if}
   {#if section === 'Forwards' && rows}<button aria-disabled={!addForward} title={addForward ? undefined : 'No running machine opens a port other than 22 to this host.'} onclick={() => addForward?.()}><Icon name="Forwards" size={16}/>Add Forward</button>{/if}
 </div>
 <div class="tabs">

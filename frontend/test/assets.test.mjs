@@ -175,3 +175,145 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
   await dialog.getByRole('heading', { name: 'New Machine' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+const vaultLayout = dialog => dialog.evaluate(el => Array.from(
+  el.querySelectorAll('.dialog-title, .file-row, .file-row button, .check, .notification, .footer'),
+  part => part.getBoundingClientRect().toJSON(),
+))
+
+async function assertVaultFits(dialog) {
+  const overflow = await dialog.evaluate(el => [el, el.querySelector('.dialog-body'), el.querySelector('.notification'), el.querySelector('.footer')]
+    .filter(part => part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1 ||
+      part.getBoundingClientRect().bottom > window.innerHeight)
+    .map(part => part.className))
+  assert.deepEqual(overflow, [], 'The dialog, file controls, notification, and actions all fit without scrolling')
+}
+
+test('Vault backup reports a failed image export without shifting its controls', async t => {
+  const { page, errors } = await desktop(t, 'linux', { can_backup_vault: true })
+  page.setDefaultTimeout(8000)
+  await page.setViewportSize({ width: 465, height: 390 })
+  const button = name => page.getByRole('button', { name, exact: true })
+  await page.evaluate(() => {
+    Object.assign(window.reply.inventory.vaults[0], { keep: '', in_use: false })
+    window.answers.PrepareVaultJob = () => ({ token: 'job', name: 'dev', distribution: '', error: '' })
+    window.answers.PickVaultFile = (_, key) => ({
+      name: key ? 'recipient.pub' : '/home/operator/backup archives/' + 'long destination directory/'.repeat(5) + 'dev backup.scuro-vault',
+      error: '',
+    })
+    window.answers.RunVaultJob = () => new Promise(done => window.finishVault = done)
+    window.answers.CancelVaultJob = () => {
+      window.imageExportError = 'Scuro stopped copying the image. The vault archive stays at the destination. ' +
+        'To include the image with a future backup, retry using a new destination. '.repeat(5)
+      window.finishVault?.({ status: 'partial', message: window.imageExportError })
+    }
+  })
+  await button('Refresh').click()
+  await page.keyboard.press('4')
+  await button('Vaults').click()
+  await page.getByRole('row', { name: /dev.*Detached/ }).waitFor()
+  await button('dev').click()
+  await button('Back Up Vault').click()
+  assert.ok(await button('Save Backup').isDisabled())
+  await button('Choose Destination').click()
+  await button('Choose Public Key').click()
+  await page.getByText('recipient.pub').waitFor()
+  await page.getByRole('checkbox', { name: /matching image/ }).check()
+  const dialog = page.getByRole('dialog', { name: /Back Up Vault/ })
+  const before = await vaultLayout(dialog)
+  await assertVaultFits(dialog)
+  await button('Save Backup').click()
+  await dialog.getByRole('status').getByText('Backing up vault…').waitFor()
+  assert.deepEqual(await vaultLayout(dialog), before)
+  await assertVaultFits(dialog)
+  await button('Cancel').click()
+  await dialog.getByRole('status').getByText('Vault backup saved · image export failed', { exact: true }).waitFor()
+  assert.deepEqual(await vaultLayout(dialog), before)
+  await assertVaultFits(dialog)
+  await button('Copy details').click()
+  await page.waitForFunction(() => window.actions.includes('copy ' + window.imageExportError))
+  await assertVaultFits(dialog)
+  assert.deepEqual(await vaultLayout(dialog), before)
+  assert.ok((await calls(page)).includes('RunVaultJob job true'))
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click()
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-focus') === 'backup vault')
+  assert.deepEqual(errors, [])
+})
+
+test('Vault verification explains a wrong key and confirms a matching one', async t => {
+  const { page, errors } = await desktop(t, 'windows', { can_backup_vault: true })
+  page.setDefaultTimeout(8000)
+  await page.setViewportSize({ width: 465, height: 390 })
+  const button = name => page.getByRole('button', { name, exact: true })
+  await page.keyboard.press('4')
+  await button('Vaults').click()
+  await page.evaluate(() => {
+    window.answers.PrepareVaultJob = () => ({ token: 'verify', name: '', distribution: 'Debian', error: '' })
+    window.answers.PickVaultFile = (_, key) => {
+      if (key && !window.triedVaultKey) {
+        window.triedVaultKey = true
+        return { error: 'Choose the private key through the selected WSL distribution’s Linux filesystem.' }
+      }
+      return {
+        name: key ? 'identity.key' : 'C:/Users/Operator/Downloads/Recovery archives/desktop-test.scuro-vault',
+        error: '',
+      }
+    }
+    window.answers.RunVaultJob = () => ({
+      status: 'rejected',
+      message: 'This backup was made for the public recovery key with fingerprint 49bf92f542a2fbb654406eb9b3d8dc81',
+    })
+  })
+  await button('Verify Backup').click()
+  const dialog = page.getByRole('dialog', { name: 'Verify Backup' })
+  await dialog.getByText('\\\\wsl.localhost\\Debian\\home', { exact: true }).waitFor()
+  await dialog.getByRole('button', { name: 'Copy WSL folder path' }).waitFor()
+  const chooseArchive = dialog.getByRole('button', { name: 'Choose Archive' })
+  const chooseKey = dialog.getByRole('button', { name: 'Choose Private Key' })
+  const verify = dialog.getByRole('button', { name: 'Verify Backup' })
+  assert.ok(await verify.isDisabled())
+  await chooseArchive.click()
+  await dialog.getByText('desktop-test.scuro-vault', { exact: true }).waitFor()
+  const beforePickerError = await vaultLayout(dialog)
+  await chooseKey.click()
+  await dialog.getByRole('alert').getByText(/selected WSL distribution/).waitFor()
+  assert.deepEqual(await vaultLayout(dialog), beforePickerError)
+  await assertVaultFits(dialog)
+  await chooseKey.click()
+  await dialog.getByText('identity.key', { exact: true }).waitFor()
+
+  const archiveButton = await chooseArchive.boundingBox()
+  const keyButton = await chooseKey.boundingBox()
+  assert.equal(archiveButton.x, keyButton.x)
+  assert.equal(archiveButton.width, keyButton.width)
+  await assertVaultFits(dialog)
+
+  const beforeVerification = await vaultLayout(dialog)
+  await verify.click()
+  const failed = dialog.getByRole('alert')
+  await failed.getByText('Verification failed', { exact: true }).waitFor()
+  await failed.getByText('This backup requires a different private recovery key.', { exact: false }).waitFor()
+  await failed.getByText('49bf92f542a2fbb654406eb9b3d8dc81', { exact: true }).waitFor()
+  assert.deepEqual(await vaultLayout(dialog), beforeVerification)
+  await assertVaultFits(dialog)
+
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await dialog.waitFor({ state: 'detached' })
+  await page.evaluate(() => {
+    window.answers.RunVaultJob = () => ({ status: 'done', message: 'Scuro verified the vault archive and recovery key.' })
+  })
+  await button('Verify Backup').click()
+  await chooseArchive.click()
+  await chooseKey.click()
+  const beforeSuccess = await vaultLayout(dialog)
+  await verify.click()
+  await dialog.getByText('Backup verified', { exact: true }).waitFor()
+  await dialog.getByText('The archive and key match. Restore in a terminal to test unlock.').waitFor()
+  assert.deepEqual(await vaultLayout(dialog), beforeSuccess)
+  await assertVaultFits(dialog)
+  assert.deepEqual((await calls(page)).filter(call => call.startsWith('RunVaultJob')), [
+    'RunVaultJob verify false',
+    'RunVaultJob verify false',
+  ])
+  assert.deepEqual(errors, [])
+})

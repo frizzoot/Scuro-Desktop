@@ -81,6 +81,9 @@ type Session struct {
 	cloning    *Clone
 	removing   *Removal
 	deleting   *Deletion
+	vaultDraft *vaultDraft
+	vaultRun   string // token of the operation that can be cancelled
+	stopVault  context.CancelFunc
 	draft      *Draft
 	grouping   *ProjectReview
 	review     *Comparison
@@ -116,6 +119,7 @@ func NewSession(ctx context.Context) *Session {
 func (s *Session) reset() {
 	s.cancel()
 	s.gen++
+	s.vaultDraft = nil
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil

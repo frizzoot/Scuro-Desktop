@@ -59,17 +59,20 @@ type Ending struct {
 }
 
 // Closing is what a closed window does to the work that is still running. A
-// change continues without the window. A copy ends, and so can the machines in
-// WSL.
+// change continues without the window. Copies and vault jobs stop, and so
+// can the machines in WSL.
 type Closing struct {
 	Change       string   `json:"change"`
 	Copying      string   `json:"copying"`
+	VaultJob     string   `json:"vault_job"`
 	Distribution string   `json:"distribution"`
 	Machines     []Ending `json:"machines"`
 }
 
 // Empty reports whether nothing speaks against closing.
-func (c Closing) Empty() bool { return c.Change == "" && c.Copying == "" && len(c.Machines) == 0 }
+func (c Closing) Empty() bool {
+	return c.Change == "" && c.Copying == "" && c.VaultJob == "" && len(c.Machines) == 0
+}
 
 // CanEnd reports, without a read, whether Closing can have something to say.
 func (s *Session) CanEnd() bool {
@@ -83,6 +86,9 @@ func (s *Session) CanEnd() bool {
 func (s *Session) Closing() Closing {
 	s.mu.Lock()
 	c := Closing{Change: s.writing, Copying: s.copying, Machines: []Ending{}}
+	if s.vaultRun != "" {
+		c.VaultJob, c.Change = c.Change, ""
+	}
 	if !s.wsl || !s.kept || s.target == nil {
 		s.mu.Unlock()
 		return c

@@ -278,6 +278,7 @@ export interface Overview {
   controls?: Controls | null // missing for an older Scuro
   controlError?: string
   can_build?: boolean // this Scuro supports build recipe discovery and previews
+  can_backup_vault?: boolean
 }
 
 // The holds on all running machines of this account.
@@ -709,11 +710,19 @@ export interface About { version: string, revision: string }
 export interface Closing {
   change: string
   copying: string
+  vault_job?: string
   distribution: string
   machines: { ref: string, name: string, label: string }[]
 }
 
 export interface BuildRecipe { name: string, description: string }
+export interface VaultJob { token: string, name: string, distribution: string, error: string }
+export interface VaultFile { name: string, error: string }
+export interface VaultJobResult {
+  status: 'done' | 'partial' | 'cancelled' | 'rejected' | 'unknown'
+  message: string
+}
+
 export interface BuildRecipes { error: string, can_build: boolean, can_trust: boolean, recipes: BuildRecipe[] }
 export interface SpecFile { error: string, cancelled: boolean, ref: string, file: string }
 export interface BuildRequest { recipe: string, spec_ref: string, name: string, no_policy: boolean }
@@ -794,6 +803,10 @@ interface Bridge {
   CloneMachine(token: string): Promise<Outcome>
   PreviewRemove(ref: string): Promise<Removal>
   RemoveMachine(token: string): Promise<Outcome>
+  PrepareVaultJob(ref: string): Promise<VaultJob>
+  PickVaultFile(token: string, key: boolean): Promise<VaultFile>
+  RunVaultJob(token: string, withImage: boolean): Promise<VaultJobResult>
+  CancelVaultJob(token: string): Promise<void>
   PreviewDelete(ref: string): Promise<Deletion>
   DeleteStorage(token: string): Promise<Outcome>
   BuildRecipes(): Promise<BuildRecipes>

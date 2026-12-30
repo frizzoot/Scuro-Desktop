@@ -9,6 +9,10 @@
   a host terminal without sudo prompts in the WebView, and launch **New Machine**
   directly with the newly built image.
 
+- **Assets › Vaults** can save and verify sealed vault backups with a
+  compatible Scuro CLI. Both operations can be cancelled. Backups can also
+  include a separate copy of the matching image build.
+
 ## v0.1.0-alpha.3
 
 - The details of a running machine have the tab **Network Activity**: the sites that its
