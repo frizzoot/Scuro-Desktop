@@ -20,8 +20,10 @@ experimental. The programs are not signed yet. The
 - **Group machines into projects.** Connect two members, and check that their
   policies still allow what the project needs.
 - **Copy files** to and from a running machine.
-- **Manage storage.** Inspect vaults, disks and images, and delete storage after
-  a review.
+- **Manage storage.** Inspect vaults, disks and images, back up a sealed vault,
+  and delete storage after a review.
+- **Build images.** Review the packages, archives and kernel of an image, then
+  build it in a terminal.
 - **Show what is outdated.** After an upgrade of Scuro, see which kernels, images
   and machines still use old versions, and open the upgrade in a terminal.
 - **Find anything** with Ctrl+K.
