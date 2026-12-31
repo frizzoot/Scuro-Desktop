@@ -13,6 +13,12 @@
   compatible Scuro CLI. Both operations can be cancelled. Backups can also
   include a separate copy of the matching image build.
 
+- **Settings › Home Panels** changes the order of the panels on Home, hides them or
+  applies a layout preset. The sections of Home and other screens can be collapsed.
+
+- The window opens and refreshes faster, because the desktop reads Scuro in parallel and
+  prepares the first view early.
+
 ## v0.1.0-alpha.3
 
 - The details of a running machine have the tab **Network Activity**: the sites that its

@@ -98,8 +98,9 @@ type Session struct {
 }
 
 type reading struct {
-	done chan struct{}
-	view Overview
+	done   chan struct{}
+	view   Overview
+	shared bool // another call waits for the view
 }
 
 // NewSession uses the CLI on Linux and WSL on Windows. The context ends every
@@ -187,26 +188,16 @@ func (c scope) unavailable() string {
 
 // Prefetch starts one background Overview read while the window initializes.
 // Its result is consumed at most once by the initial Overview call and is
-// discarded on any host switch.
+// discarded on any host switch. If that call arrives during the read, it
+// shares the result and nothing is kept, so a later refresh always reads again.
 func (s *Session) Prefetch() {
 	go func() {
 		s.mu.Lock()
-		gen := s.gen
 		if s.reading != nil || s.shown > 0 || s.prefetched != nil {
 			s.mu.Unlock()
 			return
 		}
-		s.mu.Unlock()
-		view := s.Overview()
-		if view.Stale {
-			return
-		}
-		s.mu.Lock()
-		if s.gen == gen && s.reading == nil && s.prefetched == nil {
-			v := view
-			s.prefetched = &v
-		}
-		s.mu.Unlock()
+		s.overview(true)
 	}()
 }
 
@@ -221,10 +212,18 @@ func (s *Session) Overview() Overview {
 		return view
 	}
 	if r := s.reading; r != nil {
+		r.shared = true
 		s.mu.Unlock()
 		<-r.done
 		return r.view
 	}
+	return s.overview(false)
+}
+
+// overview starts a read. The caller holds the lock, which overview releases.
+// It keeps the view for the next Overview call only if keep is set and no call
+// shared the read.
+func (s *Session) overview(keep bool) Overview {
 	r := &reading{done: make(chan struct{})}
 	s.reading = r
 	s.seq++
@@ -296,6 +295,10 @@ func (s *Session) Overview() Overview {
 	}
 	if s.reading == r {
 		s.reading = nil
+		if keep && !r.shared && !r.view.Stale {
+			view := r.view
+			s.prefetched = &view
+		}
 	}
 	s.mu.Unlock()
 	close(r.done)
