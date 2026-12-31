@@ -320,8 +320,8 @@ file once so later changes on disk cannot alter the reviewed build.
 
 Select **Review Build** to see the full image plan from `scuro build -dry-run`:
 image name, Debian release and snapshot, package list, guest kernel, EROFS
-compression, workload user, isolated builder VM resources and egress, policy
-action, host resource limits, and local signing-key status.
+compression, workload user, isolated builder VM resources and egress, the Debian
+archives, policy action, host resource limits, and local signing-key status.
 
 - If your local signing key is not yet trusted for the image name, Desktop
   blocks the launch and provides **Open Key Setup in Terminal** along with the
@@ -439,13 +439,35 @@ window moves to one that is there.
 | 4 | Assets | Inspect images, guest kernels, vaults and disks. Select an image, a vault or a disk to see its details or delete it. |
 | 5 | Access | Compare the rule counts under **Machine Rules** and select a machine to see its rules. Select a policy file to review it, compare it with a machine and apply it. |
 | 6 | Host | Inspect host checks and GPUs. Machines cannot use a GPU that is **Unsupported**. Filter checks to show only warnings and errors. Select **Open Dashboard** for the read-only terminal dashboard. **Upgrades** lists the [outdated components](#upgrade-scuro) of Scuro. |
-| 7 | Settings | Adjust theme, spacing, sidebar and host panel, background, animations, the Home row limit and the refresh on return. Check the host and Linux account. |
+| 7 | Settings | Adjust theme, spacing, sidebar and host panel, background, animations, the Home row limit, the [Home panels](#arrange-home) and the refresh on return. Check the host and Linux account. |
 
 Home shows five machines by default. Choose three, five or ten in Settings.
 Search covers all machines, and sorting applies before the row limit.
 State counts cover the whole host. The CPU and memory totals include
 running and paused machines. **CPU Use** and **Guest RAM** show the latest
 guest readings. A dash means a value is unavailable.
+
+### Arrange Home
+
+Open **Settings**, then **Home Panels**. Use the arrows to change the order of
+**Machines**, **Projects**, **Connections** and **Network Activity**. Clear
+**Show** to hide a panel. Machines always stays on Home.
+
+**Layout Preset** sets the order, the panels and the table spacing together:
+
+| Preset | Home shows |
+| --- | --- |
+| Overview | All panels. This is the default |
+| Focus | Machines only |
+| Compact | All panels with compact tables. Only Machines is open, the others are collapsed |
+
+The preset shows **Custom** after you change one of these yourself.
+
+Select the arrow in the heading of a panel to collapse or expand it. The
+sections in the details of a machine have the same arrow. Desktop keeps these
+choices. **Reset Display Settings** restores the defaults.
+
+### Find what you need
 
 Select a connection on Home to see the route details. Blocked routes
 appear first. Use the status filter on Network to narrow both the table

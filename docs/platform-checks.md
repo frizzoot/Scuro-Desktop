@@ -15,16 +15,17 @@ works. The [release steps](release.md#what-a-release-needs) use these results.
 
 ## Cases
 
-The cases ran on 2026-12-23 with the development versions of Desktop and Scuro of
-that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of
-a candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux distribution ran again.
-N16 to N19 are new in v0.1.0-alpha.2 and ran on 2026-12-27 with development
-versions of it: N16 to N18 with Desktop 1ea05eb, and N19 with 8ca19d4. The ZIP
-file of the release, which has a small later change to N19, then ran the main
-steps of these four cases on Windows 11 on the same day. The
-other cases were not repeated for v0.1.0-alpha.2. N20 to N23 are new in
-v0.1.0-alpha.3. The files of a release exist only after its tag, so the results
-with them are added on `main` after the release.
+The cases ran on 2026-12-23 with the development versions of Desktop and Scuro
+of that day, and N14 on 2026-12-24. N15 ran on 2026-12-25 with the ZIP file of a
+candidate for v0.1.0-alpha.1. After a fix, the affected cases and every Linux
+distribution ran again. N16 to N19 are new in v0.1.0-alpha.2 and ran on
+2026-12-27 with development versions of it: N16 to N18 with Desktop 1ea05eb, and
+N19 with 8ca19d4. The ZIP file of the release, which has a small later change to
+N19, then ran the main steps of these four cases on Windows 11 on the same day.
+The other cases were not repeated for v0.1.0-alpha.2. N20 to N23 are new in
+v0.1.0-alpha.3, and N24 to N26 are new in v0.1.0-alpha.4. The files of a release
+exist only after its tag, so the results with them are added on `main` after the
+release.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -51,6 +52,9 @@ with them are added on `main` after the release.
 | N21. Block the networking of all machines and pause them all, then undo it, also while the administrator holds it | Tests | Tests |
 | N22. **Clone Machine**: the review, the copy is stopped with empty storage, and it starts | Tests | Tests |
 | N23. The administrator sets a limit for all machines: Home and Machines show its use, and a start over it is refused | Tests | Tests |
+| N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Tests |
+| N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Tests |
+| N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Tests |
 
 ### Notes for Linux
 

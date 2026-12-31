@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.0-alpha.4 (in development)
+## v0.1.0-alpha.4
 
 - Added a review-first **Build Image** dialog in **Assets › Images** (gated on
   `image.build.json` and `image.build.builder`): discover built-in recipes or
