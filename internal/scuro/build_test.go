@@ -60,6 +60,33 @@ func previewJSON(name string, trusted, available bool, vcpus, mem int) []byte {
 	return raw
 }
 
+// A Debian release without security updates, and an older Scuro, name only the main archive.
+func TestBuildPreviewSecurityArchive(t *testing.T) {
+	const main = "https://snapshot.debian.org/archive/debian/20261227T000000Z/"
+	const security = "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/"
+	source := ""
+	s, _ := buildSession(t, []string{imageBuildJSON, imageBuildBuilder}, nil, func([]string) result {
+		var plan map[string]any
+		if err := json.Unmarshal(previewJSON("workbench", true, true, 2, 2048), &plan); err != nil {
+			t.Fatal(err)
+		}
+		if source != "" {
+			plan["builder_security_source"] = source
+		}
+		raw, _ := json.Marshal(plan)
+		return result{stdout: raw}
+	})
+	without := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if without.Error != "" || without.BuilderSource != main || without.BuilderSecurity != "" {
+		t.Errorf("without a security archive: %+v", without)
+	}
+	source = security
+	with := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if with.Error != "" || with.BuilderSource != main || with.BuilderSecurity != security {
+		t.Errorf("with a security archive: %+v", with)
+	}
+}
+
 func TestBuildRequiresCapability(t *testing.T) {
 	s, _ := buildSession(t, nil, nil, func([]string) result {
 		t.Fatal("should not call CLI without image.build.json")

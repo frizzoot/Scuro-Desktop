@@ -96,3 +96,44 @@ func TestPrefetchConsumedOnce(t *testing.T) {
 		t.Fatalf("second overview should refresh: reads=%d view=%+v", reads.Load(), v2)
 	}
 }
+
+// The window usually asks for its first view while the read is still running.
+// It then has that view, and the next refresh must not return it again.
+func TestPrefetchSharedIsNotKept(t *testing.T) {
+	var reads atomic.Int32
+	started, finish := make(chan struct{}), make(chan struct{})
+	s := NewSession(context.Background())
+	s.wsl = false
+	s.target = &Target{User: "dev", UID: 1000}
+	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
+		if slices.Contains(argv, "version") {
+			if reads.Add(1) == 1 {
+				close(started)
+				<-finish
+			}
+			return result{stdout: []byte(`{"version":"v0.1.0-alpha.4"}`)}
+		}
+		return result{exit: 1, stderr: "Error: unavailable"}
+	}
+
+	s.Prefetch()
+	<-started
+	first := make(chan Overview)
+	go func() { first <- s.Overview() }()
+	for {
+		s.mu.Lock()
+		waiting := s.reading.shared
+		s.mu.Unlock()
+		if waiting {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(finish)
+	if v := <-first; v.Version != "v0.1.0-alpha.4" || reads.Load() != 1 {
+		t.Fatalf("first overview: reads=%d view=%+v", reads.Load(), v)
+	}
+	if s.Overview(); reads.Load() != 2 {
+		t.Fatalf("the refresh returned the first view again: reads=%d", reads.Load())
+	}
+}

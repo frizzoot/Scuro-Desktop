@@ -121,6 +121,7 @@ type BuildPreview struct {
 	Workload             BuildWorkload       `json:"workload"`
 	Policy               BuildPolicyPreview  `json:"policy_preview"`
 	BuilderSource        displayText         `json:"builder_source"`
+	BuilderSecurity      displayText         `json:"builder_security_source"`
 	BuilderVM            *BuilderVMResources `json:"builder_vm"`
 	Warnings             []displayText       `json:"warnings"`
 	Shortfall            []displayText       `json:"shortfall"`
@@ -274,6 +275,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		Workload             BuildWorkload      `json:"workload"`
 		PolicyPreview        BuildPolicyPreview `json:"policy_preview"`
 		BuilderSource        displayText        `json:"builder_source"`
+		BuilderSecurity      displayText        `json:"builder_security_source"` // not in every release
 		BuilderPolicy        *struct {
 			Resources struct {
 				VCPUs     int `json:"vcpus"`
@@ -322,6 +324,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		Workload:             reply.Workload,
 		Policy:               reply.PolicyPreview,
 		BuilderSource:        reply.BuilderSource,
+		BuilderSecurity:      reply.BuilderSecurity,
 		Warnings:             reply.Warnings,
 		Shortfall:            []displayText{},
 		gen:                  c.gen,
@@ -423,7 +426,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		return BuildPreview{Error: "Another host was selected."}
 	}
 	s.buildSeq++
-	preview.Token = digest("build", fmt.Sprint(s.buildSeq), preview.Name, preview.Backend, q.Recipe, string(specText), fmt.Sprint(q.NoPolicy), string(preview.Snapshot), string(preview.BuilderSource))
+	preview.Token = digest("build", fmt.Sprint(s.buildSeq), preview.Name, preview.Backend, q.Recipe, string(specText), fmt.Sprint(q.NoPolicy), string(preview.Snapshot), string(preview.BuilderSource), string(preview.BuilderSecurity))
 	s.building = &preview
 	return preview
 }

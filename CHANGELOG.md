@@ -4,14 +4,20 @@
 
 - Added a review-first **Build Image** dialog in **Assets › Images** (gated on
   `image.build.json` and `image.build.builder`): discover built-in recipes or
-  pick a local `spec.json` file, review packages, kernel, compression, policy,
-  host limits and signing-key readiness, open signing-key setup or the build in
-  a host terminal without sudo prompts in the WebView, and launch **New Machine**
-  directly with the newly built image.
+  pick a local `spec.json` file, review packages, Debian archives, kernel,
+  compression, policy, host limits and signing-key readiness, open signing-key
+  setup or the build in a host terminal without sudo prompts in the WebView, and
+  launch **New Machine** directly with the newly built image.
 
 - **Assets › Vaults** can save and verify sealed vault backups with a
   compatible Scuro CLI. Both operations can be cancelled. Backups can also
   include a separate copy of the matching image build.
+
+- **Settings › Home Panels** changes the order of the panels on Home, hides them or
+  applies a layout preset. The sections of Home and other screens can be collapsed.
+
+- The window opens and refreshes faster, because the desktop reads Scuro in parallel and
+  prepares the first view early.
 
 ## v0.1.0-alpha.3
 
