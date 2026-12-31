@@ -307,6 +307,7 @@
             <dt>Resources</dt><dd>{review.builder_vm.vcpus} vCPUs · {memory(review.builder_vm.memory_mib)} RAM · {memory(review.builder_vm.vault_mib)} encrypted vault</dd>
             <dt>Network</dt><dd>{#each review.builder_vm.egress as rule}<div>{rule}</div>{:else}None{/each}</dd>
             {#if review.builder_source}<dt>Archive</dt><dd><small>{review.builder_source}</small></dd>{/if}
+            {#if review.builder_security_source}<dt>Security Archive</dt><dd><small>{review.builder_security_source}</small></dd>{/if}
           </dl>
         {/if}
 

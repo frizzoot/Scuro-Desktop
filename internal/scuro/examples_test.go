@@ -275,7 +275,9 @@ func TestReadScuro(t *testing.T) {
 	buildPrev := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
 	if buildPrev.Error != "" || buildPrev.Name != "workbench" || buildPrev.Backend != "builder" || !buildPrev.BackendAvailable ||
 		!buildPrev.CanBuild || buildPrev.CanRun || buildPrev.KeyStatus == nil || buildPrev.KeyStatus.State != "missing" || !buildPrev.KeyStatus.CanOpen ||
-		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 {
+		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 ||
+		buildPrev.BuilderSource != "https://snapshot.debian.org/archive/debian/20261227T000000Z/" ||
+		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" {
 		t.Errorf("build preview: %+v", buildPrev)
 	}
 	// Verify direct limits-show.json parsing through PreviewBuild with empty and stale cached limits.

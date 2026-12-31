@@ -58,6 +58,7 @@
         "tpm": "required"
       }
     },
+    "builder_security_source": "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/",
     "builder_source": "https://snapshot.debian.org/archive/debian/20261227T000000Z/",
     "compression": "none",
     "compression_requested": "lz4",

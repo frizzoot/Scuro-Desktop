@@ -141,6 +141,7 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
       workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
       policy_preview: { action: req.no_policy ? 'none' : 'template', path: req.no_policy ? '' : '/usr/share/scuro/images/workbench/policy.json' },
       builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
+      builder_security_source: 'https://snapshot.debian.org/archive/debian-security/20261227T000000Z/',
       builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)', 'snapshot.debian.org:443 (read-only)'] },
       warnings: [],
       shortfall: [],
@@ -152,6 +153,10 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
   await dialog.getByRole('combobox', { name: 'Recipe' }).selectOption('workbench')
   await dialog.getByRole('button', { name: 'Review Build' }).click()
   await dialog.getByText('Signing key is not trusted for workbench').waitFor()
+  assert.deepEqual(await archives(dialog), [
+    ['Archive', 'https://snapshot.debian.org/archive/debian/20261227T000000Z/'],
+    ['Security Archive', 'https://snapshot.debian.org/archive/debian-security/20261227T000000Z/'],
+  ])
   assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
 
   await dialog.getByRole('button', { name: 'Open Key Setup in Terminal' }).click()
@@ -175,6 +180,11 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
   await dialog.getByRole('heading', { name: 'New Machine' }).waitFor()
   assert.deepEqual(errors, [])
 })
+
+// The archives that the review of a build names, with their labels.
+const archives = dialog => dialog.locator('dt').evaluateAll(terms => terms
+  .filter(term => term.textContent.endsWith('Archive'))
+  .map(term => [term.textContent, term.nextElementSibling.textContent.trim()]))
 
 const vaultLayout = dialog => dialog.evaluate(el => Array.from(
   el.querySelectorAll('.dialog-title, .file-row, .file-row button, .check, .notification, .footer'),
@@ -355,6 +365,7 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
       workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
       policy_preview: { action: 'keep', path: '' },
       builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
+      builder_security_source: '',
       builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)'] },
       warnings: [],
       shortfall: window.shortfall,
@@ -371,6 +382,8 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
 
   // Trusted key but capacity shortfall: Re-check must be available.
   await dialog.getByText('Host limits block the builder VM').waitFor()
+  // This plan has no security archive, so there is no row for it.
+  assert.deepEqual(await archives(dialog), [['Archive', 'https://snapshot.debian.org/archive/debian/20261227T000000Z/']])
   assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
 
   // Missing kernel notice is promoted when kernel is missing.

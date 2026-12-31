@@ -4,10 +4,10 @@
 
 - Added a review-first **Build Image** dialog in **Assets › Images** (gated on
   `image.build.json` and `image.build.builder`): discover built-in recipes or
-  pick a local `spec.json` file, review packages, kernel, compression, policy,
-  host limits and signing-key readiness, open signing-key setup or the build in
-  a host terminal without sudo prompts in the WebView, and launch **New Machine**
-  directly with the newly built image.
+  pick a local `spec.json` file, review packages, Debian archives, kernel,
+  compression, policy, host limits and signing-key readiness, open signing-key
+  setup or the build in a host terminal without sudo prompts in the WebView, and
+  launch **New Machine** directly with the newly built image.
 
 - **Assets › Vaults** can save and verify sealed vault backups with a
   compatible Scuro CLI. Both operations can be cancelled. Backups can also

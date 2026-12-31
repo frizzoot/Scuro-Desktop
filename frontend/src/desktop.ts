@@ -754,6 +754,7 @@ export interface BuildPreview {
   workload: BuildWorkload
   policy_preview: BuildPolicyPreview
   builder_source: string
+  builder_security_source: string
   builder_vm: BuilderVMResources | null
   warnings: string[]
   shortfall: string[]
