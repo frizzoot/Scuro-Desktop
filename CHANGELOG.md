@@ -1,5 +1,7 @@
 # Changelog
 
+## v0.1.0-alpha.5 (in development)
+
 ## v0.1.0-alpha.4
 
 - Added a review-first **Build Image** dialog in **Assets › Images** (gated on
