@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
+  import Rules from './Rules.svelte'
   import { desktop, memory, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
 
   let { data, refresh, rebuild = '', restart, createWithImage, close }: {
@@ -176,9 +177,8 @@
 
   function policyText(p: BuildPreview['policy_preview']) {
     switch (p.action) {
-      case 'reuse': return 'Reuses existing policy'
-      case 'template': return 'Writes recipe policy'
-      case 'write': return 'Writes default policy'
+      case 'reuse': return 'Keeps the existing policy'
+      case 'write': return 'Writes a new policy'
       default: return 'No policy will be written'
     }
   }
@@ -277,11 +277,19 @@
           <dt>Backend</dt><dd>{sentence(review.backend)} <span class={['state', review.backend_available ? 'ok' : 'warning']}>{review.backend_available ? 'Available' : 'Unavailable'}</span></dd>
           <dt>Debian</dt><dd>{review.release || '—'}{review.snapshot ? ' · ' + review.snapshot : ''}</dd>
           <dt>Architecture</dt><dd>{review.architecture || '—'}</dd>
-          <dt>Kernel</dt><dd>{review.kernel.version || sentence(review.kernel.kind) || '—'}{#if review.kernel.release} (release {review.kernel.release}){/if}</dd>
-          <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested} (requested {review.compression_requested}){/if}</dd>
-          <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home} · {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
+          <dt>Kernel</dt><dd>{review.kernel.version || sentence(review.kernel.kind) || '—'}{#if review.kernel.release}{' '}(release {review.kernel.release}){/if}</dd>
+          <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested}{' '}(requested {review.compression_requested}){/if}</dd>
+          <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home}{' '}· {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
           <dt>Packages ({review.packages.length})</dt><dd>{review.packages.length ? review.packages.join(', ') : '—'}</dd>
         </dl>
+
+        <h3>Machines from This Image</h3>
+        <dl>
+          <dt>Policy</dt><dd>{policyText(review.policy_preview)}{#if review.policy_preview.path}<br><small>{review.policy_preview.path}</small>{/if}</dd>
+        </dl>
+        {#if review.policy_preview.rules}
+          <Rules rules={review.policy_preview.rules} />
+        {/if}
 
         {#if kernelProblem}
           <div class="notice error" role="alert">
@@ -317,9 +325,8 @@
           </dl>
         {/if}
 
-        <h3>Policy and Signing</h3>
+        <h3>Signing</h3>
         <dl>
-          <dt>Policy</dt><dd>{policyText(review.policy_preview)}{#if review.policy_preview.path}<br><small>{review.policy_preview.path}</small>{/if}</dd>
           <dt>Signing Key</dt><dd><span class={['state', review.signing.trusted_for_name ? 'ok' : 'warning']}>{review.signing.trusted_for_name ? 'Trusted' : 'Setup Required'}</span>{#if review.signing.signer_id}<br><small>{review.signing.signer_id.slice(0, 16)}…</small>{/if}</dd>
         </dl>
 

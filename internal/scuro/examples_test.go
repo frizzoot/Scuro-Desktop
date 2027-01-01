@@ -58,6 +58,10 @@ func exampleName(args []string) string {
 		if slices.Contains(args, "-list") {
 			return "build-list"
 		}
+		if slices.Contains(args, "-y") {
+			// Scuro 1663d32 wrote this one too, but has no example of it yet.
+			return "../build-with-policy"
+		}
 		return "build-preview"
 	case "limits":
 		return "limits-show"
@@ -277,7 +281,8 @@ func TestReadScuro(t *testing.T) {
 		!buildPrev.CanBuild || buildPrev.CanRun || buildPrev.KeyStatus == nil || buildPrev.KeyStatus.State != "missing" || !buildPrev.KeyStatus.CanOpen ||
 		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 ||
 		buildPrev.BuilderSource != "https://snapshot.debian.org/archive/debian/20261227T000000Z/" ||
-		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" {
+		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" ||
+		buildPrev.Policy.Action != "write" || buildPrev.Policy.Rules == nil || !buildPrev.Policy.Rules.HostExec {
 		t.Errorf("build preview: %+v", buildPrev)
 	}
 	// Verify direct limits-show.json parsing through PreviewBuild with empty and stale cached limits.

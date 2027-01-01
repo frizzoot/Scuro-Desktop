@@ -305,9 +305,9 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `DeleteStorage` | `scuro vault rm -y -id ID NAME`, `scuro disk rm -y -id ID NAME` or `scuro image rm -y -manifest DIGEST NAME` | Exit 0. The reply is only text. |
 | `BuildRecipes` | `scuro build -list -json` | Exit 0 and valid image names. Requires `image.build.json`. The list on screen leaves out `base`, which only checks a host. |
 | `OpenSpecFile` | Reads caller-picked `spec.json` once in Go (up to 64 KiB) | File bytes stay pinned in Go memory for the session generation. |
-| `PreviewBuild` | `scuro build -dry-run -json`, plus fresh `scuro limits show -json` (`host.limits`) and `scuro image key-status -json` (`image.trust.local`) when needed | Exit 0, valid schema, and a single-use review token with a unique ID. Nothing changes. |
+| `PreviewBuild` | `scuro build -dry-run -json -y` with the options of the build, plus fresh `scuro limits show -json` (`host.limits`) and `scuro image key-status -json` (`image.trust.local`) when needed | Exit 0, valid schema, and a single-use review token with a unique ID. Nothing changes. |
 | `OpenKeySetup` | Opens `scuro image keygen` or `scuro image trust-local -scope NAME` in a host terminal | Never prompts for `sudo` in the webview. |
-| `OpenBuild` | Reserves and consumes the single-use review token under lock, pins `-backend` for `builder`/`mkosi`, and opens `scuro build -y ...` in a host terminal | Exactly one terminal per accepted review; failed launches require a fresh preview. |
+| `OpenBuild` | Reserves and consumes the single-use review token under lock, pins `-backend` for `builder`/`mkosi`, asks for the plan again, and opens `scuro build -y ...` with the same options in a host terminal | The plan is byte for byte the reviewed one. Exactly one terminal per accepted review; failed launches require a fresh preview. |
 | `PrepareVaultJob` / `PickVaultFile` | Validates the selected sealed vault (`Assets › Vaults`) or verification mode and records system-dialog paths in Go | Paths never come from the webview; private keys on Windows must live on the selected WSL2 Linux filesystem. |
 | `RunVaultJob` / `CancelVaultJob` | `scuro vault backup -json ...` or `scuro vault verify ...` | Cancelable long-running job; distinguishes complete, partial (vault saved without image), cancelled, and rejected outcomes. |
 

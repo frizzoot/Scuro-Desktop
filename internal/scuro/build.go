@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -87,9 +88,12 @@ type BuildWorkload struct {
 	LoginHome displayText   `json:"login_home"`
 }
 
+// BuildPolicyPreview is what the build does about the policy of the machines that
+// start from the image. It has nothing to do with the access of the builder VM.
 type BuildPolicyPreview struct {
 	Action string      `json:"action"`
 	Path   displayText `json:"path"`
+	Rules  *Rules      `json:"rules"`
 }
 
 type BuilderVMResources struct {
@@ -128,13 +132,25 @@ type BuildPreview struct {
 	KernelProblem        displayText         `json:"kernel_problem"`
 	Command              displayText         `json:"command"`
 
-	gen        int
-	recipe     string
-	specText   []byte
-	noPolicy   bool
-	policyFrom string
-	keyArgs    []string
-	buildArgs  []string
+	gen      int
+	recipe   string
+	specText []byte
+	options  []string // of scuro build, the same for the review and the build
+	plan     string   // digest of the reply that was reviewed
+	keyArgs  []string
+}
+
+// buildSource is the source of a build on the host: a recipe or a shared spec file.
+func buildSource(recipe, spec string) []string {
+	if recipe != "" {
+		return []string{recipe}
+	}
+	return []string{"-spec", spec}
+}
+
+// planBuild asks Scuro what scuro build does with these options and this source.
+func (c scope) planBuild(options, source []string) result {
+	return c.plan(slices.Concat([]string{"build", "-dry-run", "-json"}, options, source)...)
 }
 
 // BuildRecipes reads the recipes available on the selected host via
@@ -230,15 +246,16 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	if nameOverride != "" && !validImageName.MatchString(nameOverride) {
 		return BuildPreview{Error: "Enter an image name of 1 to 63 lowercase letters, digits, hyphens and underscores, starting with a letter or digit."}
 	}
-	var specText []byte
-	var args []string
-	args = append(args, "build", "-dry-run", "-json")
+	// With -y, Scuro plans the build that runs without questions.
+	options := []string{"-y"}
 	if nameOverride != "" {
-		args = append(args, "-name", nameOverride)
+		options = append(options, "-name", nameOverride)
 	}
 	if q.NoPolicy {
-		args = append(args, "-no-policy")
+		options = append(options, "-no-policy")
 	}
+	var specText []byte
+	var from string
 	remove := func() {}
 	if q.SpecRef != "" {
 		if spec == nil || spec.Ref != q.SpecRef || spec.gen != c.gen {
@@ -249,38 +266,41 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		if reason != "" {
 			return BuildPreview{Error: reason}
 		}
-		remove = cleanup
-		args = append(args, "-spec", shared)
-	} else {
-		if !validImageName.MatchString(q.Recipe) {
-			return BuildPreview{Error: "Select a valid recipe."}
-		}
-		args = append(args, q.Recipe)
+		remove, from = cleanup, shared
+	} else if !validImageName.MatchString(q.Recipe) {
+		return BuildPreview{Error: "Select a valid recipe."}
 	}
-	r := c.plan(args...)
+	if q.Recipe != "" && !q.NoPolicy && !c.has(execTerminal) {
+		options = append(options, c.recipePolicy(options, q.Recipe)...)
+	}
+	r := c.planBuild(options, buildSource(q.Recipe, from))
 	remove()
 	if r.problem != "" || r.exit != 0 {
 		return BuildPreview{Error: r.failure()}
 	}
 	var reply struct {
-		Schema               int                `json:"schema_version"`
-		Name                 string             `json:"name"`
-		Backend              string             `json:"backend"`
-		BackendAvailable     bool               `json:"backend_available"`
-		Architecture         displayText        `json:"architecture"`
-		Release              displayText        `json:"release"`
-		Snapshot             displayText        `json:"snapshot"`
-		SourceDateEpoch      int64              `json:"source_date_epoch"`
-		Packages             []displayText      `json:"packages"`
-		Kernel               BuildKernel        `json:"kernel"`
-		Compression          displayText        `json:"compression"`
-		CompressionRequested displayText        `json:"compression_requested"`
-		Signing              BuildSigning       `json:"signing"`
-		Workload             BuildWorkload      `json:"workload"`
-		PolicyPreview        BuildPolicyPreview `json:"policy_preview"`
-		BuilderSource        displayText        `json:"builder_source"`
-		BuilderSecurity      displayText        `json:"builder_security_source"` // not in every release
-		BuilderPolicy        *struct {
+		Schema               int           `json:"schema_version"`
+		Name                 string        `json:"name"`
+		Backend              string        `json:"backend"`
+		BackendAvailable     bool          `json:"backend_available"`
+		Architecture         displayText   `json:"architecture"`
+		Release              displayText   `json:"release"`
+		Snapshot             displayText   `json:"snapshot"`
+		SourceDateEpoch      int64         `json:"source_date_epoch"`
+		Packages             []displayText `json:"packages"`
+		Kernel               BuildKernel   `json:"kernel"`
+		Compression          displayText   `json:"compression"`
+		CompressionRequested displayText   `json:"compression_requested"`
+		Signing              BuildSigning  `json:"signing"`
+		Workload             BuildWorkload `json:"workload"`
+		PolicyPreview        struct {
+			Action string          `json:"action"`
+			Path   displayText     `json:"path"`
+			Policy json.RawMessage `json:"policy"`
+		} `json:"policy_preview"`
+		BuilderSource   displayText `json:"builder_source"`
+		BuilderSecurity displayText `json:"builder_security_source"` // not in every release
+		BuilderPolicy   *struct {
 			Resources struct {
 				VCPUs     int `json:"vcpus"`
 				MemoryMiB int `json:"memory_mib"`
@@ -326,7 +346,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		CompressionRequested: reply.CompressionRequested,
 		Signing:              reply.Signing,
 		Workload:             reply.Workload,
-		Policy:               reply.PolicyPreview,
+		Policy:               BuildPolicyPreview{Action: reply.PolicyPreview.Action, Path: reply.PolicyPreview.Path},
 		BuilderSource:        reply.BuilderSource,
 		BuilderSecurity:      reply.BuilderSecurity,
 		Warnings:             reply.Warnings,
@@ -334,7 +354,14 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		gen:                  c.gen,
 		recipe:               q.Recipe,
 		specText:             specText,
-		noPolicy:             q.NoPolicy,
+		plan:                 digest(string(r.stdout)),
+	}
+	if text := reply.PolicyPreview.Policy; len(text) > 0 && string(text) != "null" {
+		rules, _, ok := readPolicy(text)
+		if !ok {
+			return BuildPreview{Error: incompatible}
+		}
+		preview.Policy.Rules = &rules
 	}
 
 	if bp := reply.BuilderPolicy; bp != nil {
@@ -385,27 +412,9 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		preview.Shortfall = builderShortfall(limits, preview.BuilderVM)
 	}
 
-	// Build the exact CLI args that OpenBuild will run in a terminal.
-	buildArgs := append([]string{"build", "-y"}, buildBackendArgs(preview.Backend)...)
-	if q.NoPolicy {
-		buildArgs = append(buildArgs, "-no-policy")
-	} else if q.Recipe != "" && preview.Policy.Action == "template" {
-		if p := string(preview.Policy.Path); p != "" && validOperand(p) {
-			preview.policyFrom = p
-			buildArgs = append(buildArgs, "-policy-from", p)
-		}
-	}
-	if nameOverride != "" {
-		buildArgs = append(buildArgs, "-name", nameOverride)
-	}
-	if q.Recipe != "" {
-		buildArgs = append(buildArgs, q.Recipe)
-	} else {
-		// Placeholder for display; OpenBuild writes specText to a private temp file.
-		buildArgs = append(buildArgs, "-spec", "<spec.json>")
-	}
-	preview.buildArgs = buildArgs
-	preview.Command = displayText("scuro " + shellWords(buildArgs))
+	preview.options = append(options, buildBackendArgs(preview.Backend)...)
+	// OpenBuild writes specText to a private file.
+	preview.Command = displayText("scuro " + shellWords(slices.Concat([]string{"build"}, preview.options, buildSource(q.Recipe, "<spec.json>"))))
 
 	kernelMissing := string(preview.Kernel.Kind) == "cpu" && string(preview.Kernel.SHA256) == ""
 	if kernelMissing {
@@ -430,7 +439,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		return BuildPreview{Error: "Another host was selected."}
 	}
 	s.buildSeq++
-	preview.Token = digest("build", fmt.Sprint(s.buildSeq), preview.Name, preview.Backend, q.Recipe, string(specText), fmt.Sprint(q.NoPolicy), string(preview.Snapshot), string(preview.BuilderSource), string(preview.BuilderSecurity))
+	preview.Token = digest("build", fmt.Sprint(s.buildSeq), preview.Name, preview.Backend, q.Recipe, string(specText), preview.plan)
 	s.building = &preview
 	return preview
 }
@@ -542,28 +551,51 @@ func (s *Session) OpenBuild(token string) Launch {
 	c := scope{s, s.gen, s.ctx, *s.target, s.features}
 	s.mu.Unlock()
 
-	args := append([]string{"build", "-y"}, buildBackendArgs(reviewed.Backend)...)
-	if reviewed.noPolicy {
-		args = append(args, "-no-policy")
-	} else if reviewed.policyFrom != "" {
-		args = append(args, "-policy-from", reviewed.policyFrom)
-	}
-	if reviewed.recipe != "" {
-		if reviewed.Name != reviewed.recipe {
-			args = append(args, "-name", reviewed.Name)
-		}
-		args = append(args, reviewed.recipe)
-	} else {
-		path, problem := c.shareSpec(reviewed.specText)
-		if problem != "" {
+	var spec string
+	remove := func() {}
+	if reviewed.recipe == "" {
+		var problem string
+		if spec, remove, problem = c.shareSpec(reviewed.specText); problem != "" {
 			return Launch{Error: problem}
 		}
-		args = append(args, "-name", reviewed.Name, "-spec", path)
 	}
+	source := buildSource(reviewed.recipe, spec)
+	launch := c.openReviewed(reviewed, source)
+	if launch.Error != "" && launch.Command == "" {
+		remove() // no build reads it
+	}
+	return launch
+}
+
+// openReviewed starts the build if it still is the reviewed one: a policy, a recipe
+// or a kernel can change while the review is on the screen.
+func (c scope) openReviewed(reviewed BuildPreview, source []string) Launch {
+	now := c.planBuild(reviewed.options, source)
+	if now.problem != "" || now.exit != 0 {
+		return Launch{Error: now.failure()}
+	}
+	if digest(string(now.stdout)) != reviewed.plan {
+		return Launch{Error: "The plan of this build changed after the review. Review it again."}
+	}
+	args := slices.Concat([]string{"build"}, reviewed.options, source)
 	if hasSpace(args) {
 		return c.launch(args...)
 	}
 	return c.opened(c.target.staying(args...), args)
+}
+
+// recipePolicy is the option that gives an image the policy of its recipe. A Scuro
+// without a terminal in scuro exec does not take that policy by itself.
+func (c scope) recipePolicy(options []string, recipe string) []string {
+	var plan struct {
+		Policy struct{ Action, Path string } `json:"policy_preview"`
+	}
+	r := c.planBuild(slices.DeleteFunc(slices.Clone(options), func(o string) bool { return o == "-y" }), []string{recipe})
+	if r.problem != "" || r.exit != 0 || json.Unmarshal(r.stdout, &plan) != nil ||
+		plan.Policy.Action != "template" || !validOperand(plan.Policy.Path) {
+		return nil
+	}
+	return []string{"-policy-from", plan.Policy.Path}
 }
 
 func buildBackendArgs(backend string) []string {
@@ -590,26 +622,27 @@ func hasSpace(args []string) bool {
 // launched terminal build. sweep removes files older than specTTL.
 const specTTL = 2 * time.Hour
 
-func (c scope) shareSpec(text []byte) (string, string) {
+func (c scope) shareSpec(text []byte) (path string, remove func(), problem string) {
 	const failed = "Desktop could not hand the spec file to Scuro. "
 	dir := c.s.temp
 	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
-		return "", failed + "Check that your account can write to its cache folder."
+		return "", nil, failed + "Check that your account can write to its cache folder."
 	}
 	c.sweepTemp(dir)
 	f, err := os.CreateTemp(dir, "spec-*.json")
 	if err != nil {
-		return "", failed + "Check that your account can write to its cache folder."
+		return "", nil, failed + "Check that your account can write to its cache folder."
 	}
 	_, err = f.Write(text)
 	if closed := f.Close(); err != nil || closed != nil {
 		os.Remove(f.Name())
-		return "", failed + "Check the free disk space."
+		return "", nil, failed + "Check the free disk space."
 	}
+	remove = func() { os.Remove(f.Name()) }
 	path, ok := c.tempHostPath(f.Name())
 	if !ok {
-		os.Remove(f.Name())
-		return "", failed + "Its path cannot be used on this host."
+		remove()
+		return "", nil, failed + "Its path cannot be used on this host."
 	}
-	return path, ""
+	return path, remove, ""
 }

@@ -55,7 +55,11 @@ func TestOpenShell(t *testing.T) {
 	var opened []string
 	s.open = func(argv []string) error { opened = argv; return nil }
 	answer := reply(object{"schema_version": 1, "name": "dev", "ready": true})
+	version := reply(object{"version": "v0.1.0", "agent_sha256": "new", "capabilities": []string{execTerminal}})
 	h.before = func(args []string) *result {
+		if args[0] == "version" {
+			return &version
+		}
 		if args[0] != "exec" {
 			return nil
 		}
@@ -71,12 +75,18 @@ func TestOpenShell(t *testing.T) {
 	// Scuro cannot open it, so no window opens.
 	opened = nil
 	for reason, says := range map[string]string{"unsupported": "The Scuro agent in the image workbench is too old", "not_allowed": "turn on host commands",
-		"stopped": "Refresh, then try again.", "not_ready": "Wait until it has started", "later": "Scuro cannot open a shell in Tools. Because of this"} {
+		"stopped": "Refresh, then try again.", "not_ready": "Could not verify that Tools can open a shell. If the machine still starts, wait, then try again. Because of this", "later": "Could not verify that Tools can open a shell. Because of this"} {
 		answer = reply(object{"schema_version": 1, "name": "dev", "ready": false, "reason": reason})
 		answer.exit, answer.stderr = 1, "Error: Because of this\n"
 		if l := s.OpenShell(r); !strings.Contains(l.Error, says) || l.Command != "" || (l.Rebuild == "workbench") != (reason == "unsupported") {
 			t.Errorf("%s: %+v", reason, l)
 		}
+	}
+	// A lost reply says nothing about the age of the agent.
+	answer = reply(object{"schema_version": 1, "name": "dev", "ready": false, "reason": "not_ready"})
+	answer.exit, answer.stderr = 1, "Error: commands not ready in dev: Scuro lost contact with the VM before it could confirm that the VM takes commands\n"
+	if l := s.OpenShell(r); l.Rebuild != "" || l.Restart || !strings.Contains(l.Error, "Could not verify that Tools can open a shell.") || strings.Contains(l.Error, "too old") {
+		t.Errorf("a lost reply: %+v", l)
 	}
 	// A reply that does not fit its exit status is no permission.
 	for name, other := range map[string]result{"ready and failed": {exit: 1, stdout: reply(object{"schema_version": 1, "name": "dev", "ready": true}).stdout},
@@ -95,7 +105,7 @@ func TestOpenShell(t *testing.T) {
 	if l := s.OpenShell(r); l.Error == "" || l.Command != "scuro exec -tty -instance boot-a @dev" {
 		t.Fatalf("%+v", l)
 	}
-	h.set(func() { h.features = nil })
+	h.set(func() { h.features, h.before = nil, nil })
 	if l := s.OpenShell(ref(t, s, "dev")); !strings.Contains(l.Error, "not available for Tools") {
 		t.Fatalf("an older Scuro: %+v", l)
 	}
@@ -121,8 +131,8 @@ func TestShellNeedsNewBuild(t *testing.T) {
 		"plain vault":                {agent: own, vault: "plain", saved: true, says: "Restart Tools", restart: true},
 		"sealed vault":               {agent: own, vault: "sealed", saved: true, says: "the encrypted vault of Tools opens only with the old one. Stop Tools, then select Open Upgrade"},
 		"machine that is not saved":  {agent: own, says: "Restart Tools"},
-		"no version":                 {agent: own, saved: true, broken: "version", says: "Build the image again", rebuild: true},
-		"no images":                  {agent: own, saved: true, broken: "image", says: "Build the image again", rebuild: true},
+		"no version":                 {agent: own, saved: true, broken: "version", says: "Could not verify if the image workbench has a newer one"},
+		"no images":                  {agent: own, saved: true, broken: "image", says: "Could not verify if the image workbench has a newer one"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			vm := workbench("ready")

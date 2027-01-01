@@ -15,6 +15,12 @@
   minutes for a `workbench` machine. For an image that does not declare a server, it waits two
   minutes and says that Scuro cannot confirm the server. Copies to a `workbench` machine use the
   commands from the host, also if its policy opens port 22.
+- The review of **Build Image** shows the policy of the machines from the image: the sites,
+  the connections and the commands from the host. The access of the builder VM has a
+  section of its own. Desktop asks Scuro for the plan with the same options that the build
+  uses, and asks again before the build starts. If the plan changed, you review it again.
+- If Scuro cannot verify that a machine can open a shell, Desktop says so and does not ask
+  for a rebuild.
 - **Build Image** no longer lists `base`, because its machine only checks the host and powers off.
   **New Machine** says this if you select an installed `base` image.
 

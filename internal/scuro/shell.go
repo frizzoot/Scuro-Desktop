@@ -3,7 +3,6 @@ package scuro
 import (
 	"encoding/json"
 	"slices"
-	"strings"
 )
 
 // execTerminal is the feature of a Scuro that can give a host command a terminal.
@@ -66,15 +65,19 @@ func (s *Session) OpenShell(ref string) ShellLaunch {
 	case "stopped":
 		return refused(id.label + " stopped or restarted. Refresh, then try again.")
 	case "not_ready":
-		return refused(id.label + " does not take commands yet. Wait until it has started, then try again.")
+		return refused("Could not verify that " + id.label + " can open a shell. If the machine still starts, wait, then try again. " + r.failure())
 	}
-	return refused(strings.TrimSpace("Scuro cannot open a shell in " + id.label + ". " + r.failure()))
+	return refused("Could not verify that " + id.label + " can open a shell. " + r.failure())
 }
 
 // tooOld says how a machine gets an agent that can open a shell. A machine keeps
 // the build that it started with, so a new build of its image can be there.
 func (c scope) tooOld(id identity) ShellLaunch {
-	if !c.newAgent(id.image) {
+	current, known := c.newAgent(id.image)
+	if !known {
+		return ShellLaunch{Launch: Launch{Error: "The Scuro agent in " + id.label + " is too old to open a shell. Could not verify if the image " + id.image + " has a newer one. Try again."}}
+	}
+	if !current {
 		next := "restart "
 		if id.sealed {
 			next = "upgrade "
@@ -88,8 +91,9 @@ func (c scope) tooOld(id identity) ShellLaunch {
 	return ShellLaunch{Launch: Launch{Error: built + id.label + " still runs the old one. Restart " + id.label + ", then open the shell."}, Restart: slices.Contains(id.actions, Restart)}
 }
 
-// newAgent tells if the installed build of an image has the agent of this Scuro.
-func (c scope) newAgent(image string) bool {
+// newAgent tells if the installed build of an image has the agent of this Scuro, and
+// if Scuro could say it.
+func (c scope) newAgent(image string) (current, known bool) {
 	var own struct {
 		Agent string `json:"agent_sha256"`
 	}
@@ -104,12 +108,12 @@ func (c scope) newAgent(image string) bool {
 	version, images := c.read("version", "-json"), c.read("image", "ls", "-json")
 	if version.problem != "" || version.exit != 0 || json.Unmarshal(version.stdout, &own) != nil || own.Agent == "" ||
 		images.problem != "" || images.exit != 0 || json.Unmarshal(images.stdout, &list) != nil || list.Schema != 1 {
-		return false
+		return false, false
 	}
 	for _, i := range list.Images {
 		if string(i.Name) == image {
-			return i.Error == "" && i.Agent == own.Agent
+			return i.Error == "" && i.Agent == own.Agent, true
 		}
 	}
-	return false
+	return false, true
 }

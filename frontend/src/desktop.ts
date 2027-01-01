@@ -739,7 +739,8 @@ export interface BuildKernel { kind: string, version: string, release: number, a
 export interface BuildSigning { key_present: boolean, trusted_for_name: boolean, signer_id: string, enroll_hint: string }
 export interface BuildKeyStatus { state: string, action: string, next_command: string, can_open: boolean }
 export interface BuildWorkload { argv: string[], uid: number, gid: number, login_home: string }
-export interface BuildPolicyPreview { action: string, path: string }
+// What the build does about the policy of the machines that start from the image.
+export interface BuildPolicyPreview { action: string, path: string, rules?: Rules | null }
 export interface BuilderVMResources { vcpus: number, memory_mib: number, vault_mib: number, egress: string[] }
 export interface BuildPreview {
   error: string

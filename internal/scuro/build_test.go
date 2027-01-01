@@ -147,6 +147,129 @@ func TestBuildPreviewAndTerminalLaunch(t *testing.T) {
 	}
 }
 
+// The plan on the screen is the one of the command that runs. So it has the same
+// options, and a plan that changed in the meantime needs another review.
+func TestBuildRunsTheReviewedPlan(t *testing.T) {
+	_, example := readExample(t, "../build-with-policy")
+	var plan map[string]any
+	if err := json.Unmarshal(example.stdout, &plan); err != nil {
+		t.Fatal(err)
+	}
+	plan["signing"] = map[string]any{"key_present": true, "trusted_for_name": true}
+	answer := reply(plan)
+	var asked []string
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, execTerminal}
+	s, opened := buildSession(t, features, nil, func(args []string) result {
+		asked = append(asked, strings.Join(args, " "))
+		return answer
+	})
+	p := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if p.Error != "" || !p.CanRun || p.Policy.Action != "write" || p.Policy.Rules == nil || !p.Policy.Rules.HostExec || len(p.Policy.Rules.Egress) != 0 {
+		t.Fatalf("%+v", p)
+	}
+	if l := s.OpenBuild(p.Token); l.Error != "" || len(*opened) != 1 {
+		t.Fatalf("%+v %q", l, *opened)
+	}
+	want := []string{"build -dry-run -json -y workbench", "build -dry-run -json -y -backend builder workbench"}
+	if !slices.Equal(asked, want) {
+		t.Errorf("asked %q", asked)
+	}
+	if run := strings.Join((*opened)[0], " "); !strings.Contains(run, "build -y -backend builder workbench") || p.Command != "scuro build -y -backend builder workbench" {
+		t.Errorf("opened %q, shown %q", run, p.Command)
+	}
+
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	network := plan["policy_preview"].(map[string]any)["policy"].(map[string]any)["network"].(map[string]any)
+	network["egress"] = []any{map[string]any{"host": "example.com", "ports": []int{443}}}
+	answer = reply(plan)
+	if l := s.OpenBuild(p.Token); !strings.Contains(l.Error, "changed after the review") || len(*opened) != 1 {
+		t.Fatalf("another policy: %+v %q", l, *opened)
+	}
+	p = s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if len(p.Policy.Rules.Egress) != 1 {
+		t.Errorf("%+v", p.Policy.Rules)
+	}
+	answer = fail("The recipe is gone")
+	if l := s.OpenBuild(p.Token); !strings.Contains(l.Error, "The recipe is gone") || len(*opened) != 1 {
+		t.Fatalf("no plan: %+v %q", l, *opened)
+	}
+}
+
+// Scuro v0.1.0-alpha.4 does not take the policy of a recipe by itself.
+func TestBuildRecipePolicyOfOlderScuro(t *testing.T) {
+	const template = "/usr/share/scuro/images/workbench/policy.json"
+	var asked []string
+	s, opened := buildSession(t, []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}, nil, func(args []string) result {
+		asked = append(asked, strings.Join(args, " "))
+		var plan map[string]any
+		if err := json.Unmarshal(previewJSON("workbench", true, true, 2, 2048), &plan); err != nil {
+			t.Fatal(err)
+		}
+		policy := map[string]any{"resources": map[string]any{"vcpus": 2, "memory_mib": 1024}, "network": map[string]any{}}
+		switch {
+		case !slices.Contains(args, "-y"):
+			plan["policy_preview"] = map[string]any{"action": "template", "path": template}
+		case slices.Contains(args, "-policy-from"):
+			policy["network"] = map[string]any{"host_exec": true}
+			fallthrough
+		default:
+			plan["policy_preview"] = map[string]any{"action": "write", "path": "/home/dev/.config/scuro/policies/workbench.json", "policy": policy}
+		}
+		return reply(plan)
+	})
+	p := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
+	if p.Error != "" || p.Policy.Rules == nil || !p.Policy.Rules.HostExec {
+		t.Fatalf("%+v", p)
+	}
+	if l := s.OpenBuild(p.Token); l.Error != "" || len(*opened) != 1 || !strings.Contains(strings.Join((*opened)[0], " "), "build -y -policy-from "+template+" -backend builder workbench") {
+		t.Fatalf("%+v %q", l, *opened)
+	}
+	if want := []string{"build -dry-run -json workbench", "build -dry-run -json -y -policy-from " + template + " workbench",
+		"build -dry-run -json -y -policy-from " + template + " -backend builder workbench"}; !slices.Equal(asked, want) {
+		t.Errorf("asked %q", asked)
+	}
+	asked = nil
+	if p := s.PreviewBuild(BuildRequest{Recipe: "workbench", NoPolicy: true}); p.Error != "" || !slices.Equal(asked, []string{"build -dry-run -json -y -no-policy workbench"}) {
+		t.Errorf("without a policy: %+v %q", p, asked)
+	}
+}
+
+// A spec file stays only for a build that can read it.
+func TestBuildRemovesUnusedSpec(t *testing.T) {
+	if onWindows {
+		t.Skip("the paths of the host are not paths here")
+	}
+	answer := result{stdout: previewJSON("mytool", true, true, 2, 2048)}
+	s, _ := buildSession(t, []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal}, nil, func([]string) result { return answer })
+	path := filepath.Join(t.TempDir(), "my.spec.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"name":"mytool","kernel":"cpu"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	left := func() int {
+		files, _ := filepath.Glob(filepath.Join(s.temp, "spec-*.json"))
+		return len(files)
+	}
+	review := func() BuildPreview {
+		t.Helper()
+		p := s.PreviewBuild(BuildRequest{SpecRef: s.OpenSpecFile(path).Ref})
+		if p.Error != "" || left() != 0 {
+			t.Fatalf("%+v, %d files", p, left())
+		}
+		return p
+	}
+	p := review()
+	answer = fail("No space left")
+	if l := s.OpenBuild(p.Token); l.Error == "" || left() != 0 {
+		t.Errorf("a build that is not possible: %+v, %d files", l, left())
+	}
+	answer = result{stdout: previewJSON("mytool", true, true, 2, 2048)}
+	p = review()
+	s.open = func([]string) error { return os.ErrPermission }
+	if l := s.OpenBuild(p.Token); l.Command == "" || left() != 1 {
+		t.Errorf("the command on the screen needs the file: %+v, %d files", l, left())
+	}
+}
+
 func TestBuildKeySetupAndShortfallBlockLaunch(t *testing.T) {
 	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, hostLimits}
 	keyState := "untrusted"
