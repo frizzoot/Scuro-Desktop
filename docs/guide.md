@@ -318,6 +318,15 @@ built-in recipe (such as `workbench` or `base`) or choose a portable `spec.json`
 file, such as one downloaded from Scuro.io Recipes. Desktop reads the selected
 file once so later changes on disk cannot alter the reviewed build.
 
+**Build Image** needs Scuro from a package (`.deb`, `.rpm` or `.pkg.tar.zst`). With
+an install from source or from the release archive, run `scuro build` in the Scuro
+folder instead.
+
+The `base` recipe is a test of the host: its machine fetches one page and powers
+off. The `workbench` recipe has no SSH server, so **Open Terminal** cannot connect
+to its machine. Create it with the `workbench` policy and run commands with
+`scuro exec`.
+
 Select **Review Build** to see the full image plan from `scuro build -dry-run`:
 image name, Debian release and snapshot, package list, guest kernel, EROFS
 compression, workload user, isolated builder VM resources and egress, the Debian

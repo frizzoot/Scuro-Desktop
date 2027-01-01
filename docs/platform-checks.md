@@ -23,9 +23,10 @@ distribution ran again. N16 to N19 are new in v0.1.0-alpha.2 and ran on
 N19 with 8ca19d4. The ZIP file of the release, which has a small later change to
 N19, then ran the main steps of these four cases on Windows 11 on the same day.
 The other cases were not repeated for v0.1.0-alpha.2. N20 to N23 are new in
-v0.1.0-alpha.3, and N24 to N26 are new in v0.1.0-alpha.4. The files of a release
-exist only after its tag, so the results with them are added on `main` after the
-release.
+v0.1.0-alpha.3. N24 to N26 are new in v0.1.0-alpha.4 and ran on 2026-12-31 on
+Windows 11, with the ZIP file of the release and the `.deb` of Scuro
+v0.1.0-alpha.4 in Ubuntu in WSL2. The files of a release exist only after its tag,
+so the results with them are added on `main` after the release.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -52,9 +53,9 @@ release.
 | N21. Block the networking of all machines and pause them all, then undo it, also while the administrator holds it | Tests | Tests |
 | N22. **Clone Machine**: the review, the copy is stopped with empty storage, and it starts | Tests | Tests |
 | N23. The administrator sets a limit for all machines: Home and Machines show its use, and a start over it is refused | Tests | Tests |
-| N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Tests |
-| N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Tests |
-| N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Tests |
+| N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Part |
+| N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Pass |
+| N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Pass |
 
 ### Notes for Linux
 
@@ -119,6 +120,10 @@ release.
   open. After **Keep Running**, it stayed on without Desktop. After **Stop and
   Close**, WSL stopped it. With `instanceIdleTimeout=-1` in `.wslconfig`, Desktop
   closed without a question and the distribution stayed on.
+- **N24.** The `base` and `workbench` recipes were built in the terminal and
+  started. `base` fetches one page and powers off, and `workbench` ran a command
+  from the host. With Scuro installed from source, the dialog found no recipes. A
+  `spec.json` file is only in the automated tests.
 
 ## Linux distributions
 
