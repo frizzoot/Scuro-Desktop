@@ -189,7 +189,7 @@ for those.
 **Open Shell** opens a shell in a running machine, in a terminal window of its own. It
 uses `scuro exec -tty` and needs no SSH server in the image. For a machine with the
 `workbench` image, the action is **Open Workbench Shell**. Programs that fill the
-screen, such as `vim` and `less`, work in it and follow the size of the window.
+screen, such as `nano` and `less`, work in it and follow the size of the window.
 
 The policy must allow commands from this host. The `workbench` policy does. For
 another machine, select **Edit Policy** and turn on host commands. The shell has the
