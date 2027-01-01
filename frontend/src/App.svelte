@@ -67,6 +67,7 @@
   let forwarding = $state(false) // a new forward
   let cleaning = $state.raw<{ images: Image[], epoch: number }>() // to delete, as they were when this opened
   let building = $state(false)
+  let rebuilding = $state('') // the image that the build replaces
   let vaultJob = $state<{ ref: string }>()
   let choosing = $state(false)
   let policy = $state<{ file: string, picked?: PolicyDocument }>()
@@ -229,8 +230,16 @@
   }
   async function openTerminal(m: Machine, what: TerminalAction) {
     const mine = epoch
-    const { error, command } = await openIn(what, m.ref)
-    if (error && mine === epoch) tell(error + (command && ' ' + command))
+    const waiting = 'Opening a shell in ' + (m.label || m.name) + '…' // can take as long as the machine starts
+    if (what === 'shell') tell(waiting)
+    const { error, command, rebuild } = await openIn(what, m.ref)
+    if (mine !== epoch) return
+    if (message === waiting) message = ''
+    // The details offer the new build that the image needs.
+    if (rebuild && !modal) {
+      inspect(m)
+      form = what
+    } else if (error) tell(error + (command && ' ' + command))
   }
 
   async function save(m: Machine) {
@@ -401,7 +410,7 @@
     activity = []
     cleaning = vaultJob = undefined
     creating = naming = forwarding = choosing = building = false
-    creatingImage = ''
+    creatingImage = rebuilding = ''
     trail = []
     network = watched = seek = made = undefined
     visit++ // the filters of a list are for one host
@@ -826,7 +835,7 @@
   {:else if cleaning}
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
   {:else if building && data}
-    <BuildImage {data} {refresh} createWithImage={name => { building = false; creatingImage = name; creating = true }} close={() => { building = false; keepFocus() }} />
+    <BuildImage {data} {refresh} rebuild={rebuilding} createWithImage={name => { building = false; rebuilding = ''; creatingImage = name; creating = true }} close={() => { building = false; rebuilding = ''; keepFocus() }} />
   {:else if vaultJob}
     <VaultBackup ref={vaultJob.ref} close={closeVaultJob} />
   {:else if choosing}
@@ -847,7 +856,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} collapsed={settings.collapsed} {toggleSection} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? name => { form = connect = ''; rebuilding = name; building = true } : undefined} collapsed={settings.collapsed} {toggleSection} />
       {/if}
     {/key}
   {/if}

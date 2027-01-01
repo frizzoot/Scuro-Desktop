@@ -55,6 +55,16 @@ recipes on Scuro.io. The form then shows the settings of that policy. If the
 policy names no image, select an installed one. Settings that the form does not
 show stay as they are in the policy.
 
+If you select another image, the form also changes to the policy with the name of
+that image, and says so. It does not replace a policy that you selected under **Start
+From**. If that policy is for another image, the form names both and offers the
+policy of the image.
+
+SSH needs an SSH server in the image. The `debian` image has one, and the `workbench`
+image has none. To work in such a machine, [open its shell](#open-a-shell-without-ssh).
+Scuro cannot tell if an imported image or an image of your own has an SSH server. The
+form then says so, and Desktop waits two minutes for SSH, not 15.
+
 A policy file installs nothing. For a recipe, copy the command for the machine
 from the website and run it in the terminal of the new machine. When the tools
 are installed, **Edit Policy** can remove access that you no longer need.
@@ -174,9 +184,29 @@ Some sites have no button. A site that failed is allowed already, and a blocked 
 need more than one rule, for example when a stored secret is for it. Use **Edit Policy**
 for those.
 
+### Open a shell without SSH
+
+**Open Shell** opens a shell in a running machine, in a terminal window of its own. It
+uses `scuro exec -tty` and needs no SSH server in the image. For a machine with the
+`workbench` image, the action is **Open Workbench Shell**. Programs that fill the
+screen, such as `vim` and `less`, work in it and follow the size of the window.
+
+The policy must allow commands from this host. The `workbench` policy does. For
+another machine, select **Edit Policy** and turn on host commands. The shell has the
+account of the workload. In a Debian machine, this can be root.
+
+To end the shell, enter `exit` or close the window. The programs that you started in it
+then end too. The machine keeps running. If a program does not respond, press Enter, and
+then type `~~.` to leave.
+
+The shell needs Scuro v0.1.0-alpha.5 and an image that was built with it or a later
+version. For an older image, Desktop says so and offers **Review Rebuild**. It opens the
+[review of a new build](#build-an-image) of the same recipe. After the build, restart
+the machine to use it.
+
 ### Logs and the console
 
-Two actions open a terminal.
+Two more actions open a terminal.
 
 - **Open Logs** shows the last 200 lines of the console in a terminal, and then
   new text until the machine stops. Close the window when you are done. The
@@ -314,18 +344,20 @@ details show the terminal command that deletes the vault or disk.
 ## Build an image
 
 Open **Assets**, then **Images**, and select **Build Image**. You can build a
-built-in recipe (such as `workbench` or `base`) or choose a portable `spec.json`
+built-in recipe (such as `workbench`) or choose a portable `spec.json`
 file, such as one downloaded from Scuro.io Recipes. Desktop reads the selected
 file once so later changes on disk cannot alter the reviewed build.
 
-**Build Image** needs Scuro from a package (`.deb`, `.rpm` or `.pkg.tar.zst`). With
-an install from source or from the release archive, run `scuro build` in the Scuro
-folder instead.
+Scuro v0.1.0-alpha.4 has the built-in recipes only if you installed it from a package
+(`.deb`, `.rpm` or `.pkg.tar.zst`). Later versions have them with every type of
+installation.
 
-The `base` recipe is a test of the host: its machine fetches one page and powers
-off. The `workbench` recipe has no SSH server, so **Open Terminal** cannot connect
-to its machine. Create it with the `workbench` policy and run commands with
-`scuro exec`.
+The `workbench` image has no SSH server. Use [**Open Workbench
+Shell**](#open-a-shell-without-ssh) to work in its machine.
+
+The list does not have the `base` recipe. It only checks a host: its machine makes one
+web request and powers off. To build it, run `scuro build base` in a terminal. If you
+select an installed `base` image, **New Machine** says what it does.
 
 Select **Review Build** to see the full image plan from `scuro build -dry-run`:
 image name, Debian release and snapshot, package list, guest kernel, EROFS

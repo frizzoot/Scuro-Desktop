@@ -64,6 +64,7 @@ func (d *Desktop) PreviewMachine(n scuro.NewMachine) scuro.Plan {
 }
 func (d *Desktop) CheckSSH(ref string) scuro.SSH              { return d.session.CheckSSH(ref) }
 func (d *Desktop) OpenTerminal(ref string) scuro.Launch       { return d.session.OpenTerminal(ref) }
+func (d *Desktop) OpenShell(ref string) scuro.ShellLaunch     { return d.session.OpenShell(ref) }
 func (d *Desktop) OpenDashboard() scuro.Launch                { return d.session.OpenDashboard() }
 func (d *Desktop) OpenUpgrade() scuro.Launch                  { return d.session.OpenUpgrade() }
 func (d *Desktop) CheckPeer(ref string) scuro.Check           { return d.session.CheckPeer(ref) }

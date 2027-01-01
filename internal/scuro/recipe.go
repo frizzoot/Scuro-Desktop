@@ -29,6 +29,8 @@ type Recipe struct {
 	HostSSH bool   `json:"host_ssh"` // the host can log in on port 22
 	// CanFull: this Scuro accepts full access to any site.
 	CanFull bool `json:"can_full_internet"`
+	// CanShell: this Scuro can open a shell in a machine without SSH.
+	CanShell bool `json:"can_shell"`
 	// Images and GPUs are the choices on this host. A GPU that Scuro does not
 	// support is not one of them.
 	Images []Image `json:"images"`
@@ -134,7 +136,7 @@ func (s *Session) OpenRecipe(file string) Recipe {
 // prepare keeps d for the previews of a new machine. For a policy that names no
 // image, Scuro uses the image with the name of the policy.
 func (s *Session) prepare(c scope, d Document, name string, standard bool) Recipe {
-	r := Recipe{Document: d, Images: []Image{}, GPUs: []GPU{}, CanFull: c.has(fullInternet), gen: c.gen, text: d.text, standard: standard}
+	r := Recipe{Document: d, Images: []Image{}, GPUs: []GPU{}, CanFull: c.has(fullInternet), CanShell: c.has(execTerminal), gen: c.gen, text: d.text, standard: standard}
 	if d.Error != "" || !d.Valid {
 		return r
 	}
@@ -212,6 +214,9 @@ func unmet(image Image, policy []byte) (out []string) {
 	}
 	if image.Login && !p.hostSSH() {
 		out = append(out, "SSH from this host is off, so you cannot open a terminal in this machine.")
+	}
+	if image.SSH == noSSH && !image.Ends && !p.Network.HostExec {
+		out = append(out, "The image "+string(image.Name)+" has no SSH server, and this policy does not allow commands from this host. You cannot open a shell in this machine or copy files.")
 	}
 	return out
 }

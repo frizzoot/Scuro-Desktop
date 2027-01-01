@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
-  import { commands, icons, menuOf, waits, type Command } from './finder'
+  import { commandOf, icons, menuOf, waits, type Command } from './finder'
   import type { Machine } from './desktop'
 
   // The actions of one machine, at the pointer or below the control that opened
@@ -51,7 +51,7 @@
     {#if i}<hr>{/if}
     {#each group as c (c)}
       {const off = $derived(busy && waits(c))}
-      <button role="menuitem" tabindex="-1" data-action={c} aria-disabled={off} title={off ? 'Wait for the change that is running' : undefined} onclick={() => { if (!off) run(c) }}><Icon name={icons[c]} size={15}/>{commands[c]}</button>
+      <button role="menuitem" tabindex="-1" data-action={c} aria-disabled={off} title={off ? 'Wait for the change that is running' : undefined} onclick={() => { if (!off) run(c) }}><Icon name={icons[c]} size={15}/>{commandOf(c, m)}</button>
     {/each}
   {/each}
 </div>

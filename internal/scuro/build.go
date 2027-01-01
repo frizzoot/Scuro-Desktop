@@ -163,7 +163,11 @@ func (s *Session) BuildRecipes() BuildRecipes {
 		if !validImageName.MatchString(rec.Name) {
 			return BuildRecipes{Error: incompatible, Recipes: []BuildRecipe{}}
 		}
-		out = append(out, rec)
+		// This one only checks a host, and its machine stops by itself. The list
+		// is for images to work in, so it stays a recipe of the command line.
+		if rec.Name != hostCheck {
+			out = append(out, rec)
+		}
 	}
 	return BuildRecipes{
 		CanBuild: c.has(imageBuildBuilder),

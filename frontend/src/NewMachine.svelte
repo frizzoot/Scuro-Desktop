@@ -18,6 +18,9 @@
   } = $props()
   let dialog: HTMLDialogElement
   let from = $state('') // a policy reference, 'file', or empty for the default
+  let read = '' // and the one behind the form
+  let picked = false // the user selected it, so another image does not replace it
+  let moved = $state('') // the image that replaced it
   let recipe = $state<Recipe>() // the policy behind the form
   let form = $state<MachineForm>({
     ref: '', label: '', hostname: '', project: '', image: '', vcpus: 0, memory_mib: 0, vault_mib: 0, scratch_mib: 0,
@@ -39,12 +42,18 @@
   const twice = (p: Policy) => listed.filter(x => x.name === p.name).length > 1
   const baseName = (path: string) => path.split(path.includes('\\') ? '\\' : '/').at(-1)!
   const sized = (mib: number) => mib ? memory(mib) : 'None'
+  const named = (ref: string) => ref === 'file' ? baseName(recipe?.file || 'Policy File') : ref ? listed.find(p => p.ref === ref)?.name ?? '' : 'Debian'
+  // The policy that Scuro uses for an image has its name. This is a reference, or
+  // undefined if the host has none.
+  const policyOf = (name: string) => name === 'debian' ? '' : (listed.find(p => p.file === name + '.json') ?? listed.find(p => p.name === name))?.ref
+  const own = $derived(policyOf(form.image))
+  // Does the policy lead to another image than the one in the form?
+  const misfit = $derived(!!recipe?.image && !!form.image && recipe.image !== form.image)
   const sourcesAsked = $derived(!!image?.needs_sources?.length && (form.internet === 'none' || form.internet === 'sites'))
 
   onMount(() => {
     dialog.showModal()
-    const match = initialImage ? listed.find(p => p.name === initialImage) : undefined
-    void start(match?.ref ?? '', initialImage && !match ? initialImage : '')
+    void start(policyOf(initialImage) ?? '', initialImage)
     return () => { alive = false; request++ }
   })
 
@@ -54,38 +63,69 @@
     dialog.scrollTop = 0
   })
 
+  async function pick(next: string) {
+    const before = picked
+    picked = true
+    moved = ''
+    await start(next)
+    if (from !== next) picked = before // it was not read, or the user picked no file
+  }
+  const reading = 'Reading the policy…'
   async function start(next: string, preferredImage = '') {
-    if (busy) return
+    if (busy && busy !== reading) return
     const mine = ++request
-    const before = from
     from = next
-    busy = 'Reading the policy…'
+    busy = reading
     problem = ''
     reasons = []
-    const read = await (next === 'file' ? desktop().OpenRecipe() : desktop().ReadRecipe(next))
+    const reply = await (next === 'file' ? desktop().OpenRecipe() : desktop().ReadRecipe(next))
       .catch(() => ({ error: 'Desktop could not read the policy. Try again.' }) as Recipe)
     if (mine !== request) return
     busy = ''
-    if (read.ref && !read.error) {
-      recipe = read
-      const chosenImage = preferredImage && read.images?.some(i => i.name === preferredImage) ? preferredImage : read.image
+    if (reply.ref && !reply.error) {
+      recipe = reply
+      read = next
+      const chosenImage = preferredImage && reply.images?.some(i => i.name === preferredImage) ? preferredImage : reply.image
       form = {
-        ...form, ref: read.ref, image: chosenImage, vcpus: read.vcpus, memory_mib: read.memory_mib, vault_mib: read.vault_mib, scratch_mib: read.scratch_mib,
-        internet: 'policy', sites: [], sources: true, host_ssh: read.host_ssh, gpu: 'policy',
+        ...form, ref: reply.ref, image: chosenImage, vcpus: reply.vcpus, memory_mib: reply.memory_mib, vault_mib: reply.vault_mib, scratch_mib: reply.scratch_mib,
+        internet: 'policy', sites: [], sources: true, host_ssh: reply.host_ssh, gpu: 'policy',
       }
-      use(chosenImage)
+      fit()
       return
     }
-    from = before
-    if (read.cancelled) return
-    problem = read.error || 'Scuro cannot use this policy.'
-    reasons = read.problems ?? []
+    from = read
+    moved = ''
+    if (reply.cancelled) return
+    problem = reply.error || 'Scuro cannot use this policy.'
+    reasons = reply.problems ?? []
   }
-  // An image can need storage that the policy does not have.
-  function use(name: string) {
-    form.image = name
+  // An image can need storage that the policy does not have, and SSH cannot work
+  // without a server.
+  function fit() {
     if (image?.needs_vault) form.vault_mib ||= 4096
     if (image?.needs_scratch) form.scratch_mib ||= 128
+    if (image?.ssh === 'no') form.host_ssh = false
+  }
+  // The policy follows the image until the user picks one.
+  function use(name: string) {
+    const without = image?.ssh === 'no'
+    form.image = name
+    if (without) form.host_ssh = recipe!.host_ssh
+    fit()
+    if (!picked && own !== undefined && own !== from) follow()
+    else if (!picked) {
+      moved = ''
+      if (busy === reading) { // the policy of the image before this one
+        request++
+        busy = ''
+        from = read
+      }
+    }
+  }
+  function follow() {
+    picked = false
+    moved = form.image
+    void start(own!, form.image)
   }
   function addSite() {
     if (!site.host.trim()) return
@@ -177,12 +217,12 @@
           <fieldset><legend>System</legend>
             <div class="fields">
               <label class="wide">Start From
-                <select bind:value={() => from, v => void start(v)} disabled={!!busy}>
+                <select bind:value={() => from, pick} disabled={!!busy}>
                   <option value="">Debian (Default)</option>
                   {#each listed as p}<option value={p.ref}>{p.name}{twice(p) ? ' (' + p.file + ')' : ''}</option>{/each}
                   {#if from === 'file'}<option value="file">{recipe ? baseName(recipe.file) : 'Policy File'}</option>{/if}
                 </select></label>
-              <button type="button" disabled={!!busy} onclick={() => start('file')}>Use Policy File</button>
+              <button type="button" disabled={!!busy} onclick={() => pick('file')}>Use Policy File</button>
             </div>
             {#if recipe}
               <div class="fields">
@@ -193,6 +233,19 @@
                     {#if recipe.image && !recipe.images?.some(i => i.name === recipe!.image)}<option value={recipe.image}>{recipe.image}</option>{/if}
                   </select></label>
               </div>
+              {#if image?.ends}
+                <div class="notice warning" role="status"><strong>{image.name} only checks a host</strong><p>Its machine makes one web request and powers off. To work in a machine, select another image.</p></div>
+              {/if}
+              {#if busy !== reading}
+                {#if moved && moved === form.image && !misfit}
+                  <small role="status">Start From is now {named(from)}, the policy of this image. It sets the resources and the access.</small>
+                {:else if misfit && own !== undefined && own !== from}
+                  <div class="notice warning" role="status"><p>The policy {named(from)} is for the image {recipe.image}. The image {form.image} has a policy of its own.</p>
+                    <div class="actions"><button type="button" onclick={follow}>Use Policy {named(own)}</button></div></div>
+                {:else if misfit}
+                  <div class="notice warning" role="status"><p>This host has no policy for the image {form.image}. The form has the settings of {named(from)}, which is for the image {recipe.image}. Check the resources and the access.</p></div>
+                {/if}
+              {/if}
             {/if}
             {#if from === 'file' && recipe}
               <small>The file sets resources and access. It installs no tools. For a recipe from Scuro.io, copy the command for the machine from the website and run it in the terminal of the new machine.</small>
@@ -233,8 +286,15 @@
               </fieldset>
             {/key}
             <fieldset><legend>This Host</legend>
-              <label class="check"><input type="checkbox" bind:checked={form.host_ssh}> Allow SSH from this host</label>
-              <small>Without SSH, you cannot open a terminal in the machine.</small>
+              {#if image?.ssh === 'no'}
+                <small>The image {image.name} has no SSH server, so port 22 stays closed.
+                  {#if image.ends}{:else if !recipe.host_exec}The policy does not allow commands from this host either, so you cannot open a shell in the machine or copy files.
+                  {:else if recipe.can_shell}To work in the machine, open its shell from its details.
+                  {:else}Update Scuro to open a shell in the machine.{/if}</small>
+              {:else}
+                <label class="check"><input type="checkbox" bind:checked={form.host_ssh}> Allow SSH from this host</label>
+                <small>{#if image?.ssh === 'unknown'}Scuro cannot confirm that this image has an SSH server. {/if}Without SSH, you cannot open a terminal in the machine.</small>
+              {/if}
             </fieldset>
             <fieldset><legend>Internet</legend>
               <div class="fields">

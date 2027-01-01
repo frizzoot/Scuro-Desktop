@@ -56,6 +56,7 @@ so the results with them are added on `main` after the release.
 | N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Part |
 | N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Pass |
 | N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Pass |
+| N27. Build `workbench`, create a machine and **Open Workbench Shell**: `vim`, another window size, `exit`. An image from alpha 4 gets **Review Rebuild**. A `debian` machine keeps **Open Terminal** | Tests | Tests |
 
 ### Notes for Linux
 

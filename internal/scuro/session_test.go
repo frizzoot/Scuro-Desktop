@@ -33,6 +33,7 @@ type fakeVM struct {
 	Image        string `json:"image,omitempty"`
 	TPM          string `json:"tpm,omitempty"`
 	Console      bool   `json:"console,omitempty"`
+	Exec         string `json:"exec_state,omitempty"`
 }
 
 type fakeHost struct {

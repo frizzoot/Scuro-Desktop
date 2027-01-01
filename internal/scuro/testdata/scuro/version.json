@@ -18,6 +18,7 @@
       "attest.json",
       "clone.review",
       "control.json",
+      "exec.pty",
       "host.limits",
       "image.build.builder",
       "image.build.json",

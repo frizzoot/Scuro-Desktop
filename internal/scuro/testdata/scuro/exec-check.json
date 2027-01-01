@@ -1,0 +1,20 @@
+{
+  "command": [
+    "scuro",
+    "exec",
+    "-check",
+    "-tty",
+    "-wait",
+    "30",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "name": "web",
+    "ready": true
+  }
+}

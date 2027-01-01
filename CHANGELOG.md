@@ -2,6 +2,19 @@
 
 ## v0.1.0-alpha.5 (in development)
 
+- **Open Workbench Shell** opens a shell in a machine without an SSH server, in a terminal
+  window of its own. For other machines whose policy allows commands from the host, the
+  action is **Open Shell**. If the image is too old, Desktop offers **Review Rebuild**. This
+  needs Scuro v0.1.0-alpha.5.
+- **New Machine** changes to the policy of the image that you select, and says so. It keeps
+  a policy that you selected, and says if it is for another image.
+- Desktop offers SSH only for an image that can have an SSH server. Before, it waited 15
+  minutes for a `workbench` machine. For an image that does not declare a server, it waits two
+  minutes and says that Scuro cannot confirm the server. Copies to a `workbench` machine use the
+  commands from the host, also if its policy opens port 22.
+- **Build Image** no longer lists `base`, because its machine only checks the host and powers off.
+  **New Machine** says this if you select an installed `base` image.
+
 ## v0.1.0-alpha.4
 
 - Added a review-first **Build Image** dialog in **Assets › Images** (gated on

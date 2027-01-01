@@ -56,6 +56,8 @@ type Machine struct {
 	State   string      `json:"state"`
 	Image   string      `json:"image"`
 	Spec    *Spec       `json:"spec"`
+	// SSH is the one of its image, or "" if the image is not in the list.
+	SSH string `json:"ssh"`
 }
 
 type Stats struct {
@@ -145,6 +147,11 @@ func read(call func(...string) result, unavailable string, known []string) (Over
 	if slices.Contains(features, cloneReview) {
 		clonable(view.Machines, ids)
 	}
+	var images []Image
+	if view.Inventory != nil {
+		images = view.Inventory.Images
+	}
+	reachable(view.Machines, ids, images, slices.Contains(features, execTerminal))
 	if view.Inventory != nil {
 		view.Inventory.addPeers(paired, unpaired)
 	}
@@ -247,7 +254,7 @@ func cleanMachines(records []machineRecord) ([]Machine, []identity, string) {
 		}
 		m.State = knownState(m.State)
 		m.Name, m.Label, m.Image = line(m.Name), line(m.Label), line(m.Image)
-		m.Ref, m.Actions = ids[i].ref, ids[i].actions
+		m.Ref, m.Actions, m.SSH = ids[i].ref, ids[i].actions, ""
 		vms[i] = *m
 	}
 	return vms, ids, ""

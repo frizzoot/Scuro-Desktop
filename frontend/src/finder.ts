@@ -4,27 +4,30 @@ import { endName, inTerminal, pages, resources, routeKey, type Action, type Mach
 // has. The words are the same as in its details.
 export type Command = 'open' | Exclude<Machine['actions'][number], 'boot'>
 export const commands: Record<Command, string> = {
-  open: 'Open Details', terminal: 'Open Terminal', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
+  open: 'Open Details', terminal: 'Open Terminal', shell: 'Open Shell', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Resume',
   edit: 'Edit Policy', save: 'Save Policy', label: 'Edit Label', clone: 'Clone Machine', remove: 'Remove Machine',
 }
+// The shell of the built-in Workbench has its name, because the guides use it.
+export const commandOf = (c: Command, m: Machine) => c === 'shell' && m.image === 'workbench' ? 'Open Workbench Shell' : commands[c]
 // The icon of each, in the details of a machine and in the menu of its row.
 export const icons = {
-  open: 'Machines', terminal: 'Terminal', console: 'Console', copy: 'Transfer', logs: 'Logs',
+  open: 'Machines', terminal: 'Terminal', shell: 'Terminal', console: 'Console', copy: 'Transfer', logs: 'Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Start',
   edit: 'Edit', save: 'Save', label: 'Label', clone: 'Clone', remove: 'Remove',
 } as const satisfies Record<Command, string>
-const groups: Command[][] = [['open', 'terminal', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause'], ['edit', 'save', 'label', 'clone'], ['remove']]
+const groups: Command[][] = [['open', 'terminal', 'shell', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause'], ['edit', 'save', 'label', 'clone'], ['remove']]
 export const menuOf = (m: Machine) => groups
   .map(group => group.filter(c => c === 'open' || (m.actions as string[]).includes(c)))
   .filter(group => group.length)
 // The details of a machine show each action in its own place, also one that is
-// not possible now. Start and Stop share a place, and so do Pause and Resume.
+// not possible now. Start and Stop share a place, and so do Pause and Resume. For
+// an image without an SSH server, the shell has the place of the terminal.
 export function slots(m: Machine): Command[][] {
   const has = (c: Command) => (m.actions as string[]).includes(c)
   if (!m.actions.length) return []
   return [
-    ['terminal', ...has('console') ? ['console' as const] : [], 'copy', 'logs'],
+    [...m.ssh === 'no' ? [] : ['terminal' as const], ...m.ssh === 'no' || has('shell') ? ['shell' as const] : [], ...has('console') ? ['console' as const] : [], 'copy', 'logs'],
     [has('stop') ? 'stop' : 'start', 'restart', has('resume') ? 'resume' : 'pause'],
     ['edit', 'save', 'label', ...has('clone') ? ['clone' as const] : []], ['remove'],
   ]
@@ -74,7 +77,7 @@ export function entries(data: Overview | undefined, shortcuts: { name: Shortcut,
     ...(data?.projects?.list ?? []).map((p): Entry => ({ id: 'p ' + p.ref, kind: 'Project', label: p.name, detail: p.status, goal: { to: 'project', key: p.ref } })),
     ...shortcuts.map((s): Entry => ({ id: 'a ' + s.name, kind: 'Action', label: s.label, detail: s.key ?? '', goal: { to: 'shortcut', name: s.name } })),
     ...machines.flatMap(m => menuOf(m).flat().filter(c => c !== 'open').map((c): Entry => ({
-      id: 'c ' + c + ' ' + m.name, kind: 'Action', label: commands[c], detail: name(m), late: true, waits: pending && waits(c),
+      id: 'c ' + c + ' ' + m.name, kind: 'Action', label: commandOf(c, m), detail: name(m), late: true, waits: pending && waits(c),
       goal: { to: 'machine', name: m.name, command: c },
     }))),
     ...places.map((s, i): Entry => ({

@@ -4,9 +4,10 @@
   import Icon from './Icon.svelte'
   import { desktop, memory, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
 
-  let { data, refresh, createWithImage, close }: {
+  let { data, refresh, rebuild = '', createWithImage, close }: {
     data: Overview,
     refresh: () => Promise<void>,
+    rebuild?: string, // an installed image that needs a new build
     createWithImage: (image: string) => void,
     close: () => void,
   } = $props()
@@ -74,8 +75,11 @@
       return
     }
     recipes = res.recipes ?? []
-    if (recipes.length && !selectedRecipe) selectedRecipe = recipes[0].name
-    if (!recipes.length) mode = 'spec'
+    const again = recipes.find(r => r.name === rebuild)
+    if (recipes.length && !selectedRecipe) selectedRecipe = (again ?? recipes[0]).name
+    if (!recipes.length || rebuild && !again) mode = 'spec'
+    if (again) void preview()
+    else if (rebuild) problem = 'Scuro has no recipe for the image ' + rebuild + '. Choose the spec file that it was built from.'
   }
 
   async function pickSpec() {
@@ -180,7 +184,7 @@
 
 <dialog class="wide" bind:this={dialog} aria-labelledby="build-title" aria-busy={!!busy || refreshing} onclose={close}>
   <div class="dialog-title">
-    <h2 id="build-title">{review ? 'Review Image Build: ' + review.name : 'Build Image'}</h2>
+    <h2 id="build-title">{(review ? rebuild ? 'Review Rebuild: ' : 'Review Image Build: ' : rebuild ? 'Rebuild Image: ' : 'Build Image') + (review?.name ?? rebuild)}</h2>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
 
@@ -345,7 +349,7 @@
             <p>{buildOutcome === 'installed'
               ? 'Scuro Desktop sees the new image. You can create a machine with it now.'
               : buildOutcome === 'updated'
-                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now.'
+                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now. A machine that runs keeps the old build until you restart it.'
                 : buildOutcome === 'existing'
                   ? 'An image with this name is already installed. Check the terminal for the rebuild result.'
                   : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
