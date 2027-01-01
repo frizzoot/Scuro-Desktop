@@ -183,3 +183,105 @@ test('New Machine recovers when Scuro cannot read the default policy', async t =
   assert.equal(await dialog.getByRole('alert').count(), 0)
   assert.deepEqual(errors, [])
 })
+
+// The images that New Machine offers, and the policies that belong to two of them.
+const shelf = () => {
+  window.reply.inventory.policies = [
+    { ref: 'f1', name: 'debian', file: 'debian.json', valid: true }, { ref: 'f2', name: 'workbench', file: 'workbench.json', valid: true },
+    { ref: 'f3', name: 'web', file: 'web.json', valid: true }, { ref: 'f4', name: 'base', file: 'base.json', valid: true },
+  ]
+  const images = [
+    { ...window.recipe.images[0], ssh: 'yes' }, { name: 'workbench', ssh: 'no' }, { name: 'web', ssh: 'unknown' },
+    { name: 'own', ssh: 'unknown' }, { name: 'base', ssh: 'no', ends: true },
+  ]
+  Object.assign(window.recipe, { images, can_shell: true })
+  const other = (ref, image, more) => ({ ...window.recipe, ref, image, name: image, needs: [], vault_mib: 0, scratch_mib: 4096, host_ssh: false, egress: [], ...more })
+  const files = {
+    '': window.recipe, f2: other('recipe-2', 'workbench', { host_exec: true, vcpus: 4 }), f3: other('recipe-3', 'web', { host_ssh: true, vcpus: 1 }),
+    f4: other('recipe-4', 'base', { vcpus: 1, memory_mib: 512 }),
+  }
+  window.answers.ReadRecipe = ref => files[ref]
+}
+
+test('New Machine takes the policy that belongs to the image', async t => {
+  const { page, errors, dialog, button, select, label, sent, count } = await open(t, shelf)
+  await label.fill('Box')
+  const from = () => select('Start From').locator('option:checked').innerText()
+  const ssh = dialog.getByRole('checkbox', { name: 'Allow SSH from this host' })
+  assert.ok(await ssh.isChecked())
+
+  // The form follows the image and says so.
+  await select('Image').selectOption('workbench')
+  await dialog.getByRole('status').getByText('Start From is now workbench, the policy of this image. It sets the resources and the access.').waitFor()
+  assert.deepEqual([await from(), await select('CPUs').inputValue(), await label.inputValue()], ['workbench', '4', 'Box'])
+  // There is nothing that SSH could reach.
+  assert.equal(await ssh.count(), 0)
+  await dialog.getByText('The image workbench has no SSH server, so port 22 stays closed. To work in the machine, open its shell from its details.').waitFor()
+  const form = await sent()
+  assert.deepEqual([form.ref, form.image, form.host_ssh], ['recipe-2', 'workbench', false])
+  await button('Back').click()
+
+  await select('Image').selectOption('debian')
+  await dialog.getByText('Start From is now Debian, the policy of this image.', { exact: false }).waitFor()
+  assert.ok(await ssh.isChecked())
+
+  // No policy has the name of this image. The form keeps its settings and says so.
+  await select('Image').selectOption('own')
+  await dialog.getByText('This host has no policy for the image own. The form has the settings of Debian, which is for the image debian. Check the resources and the access.').waitFor()
+  await dialog.getByText('Scuro cannot confirm that this image has an SSH server.', { exact: false }).waitFor()
+  assert.ok(await ssh.isChecked())
+
+  // A policy that arrives late does not take the image back.
+  await page.evaluate(() => {
+    const now = window.answers.ReadRecipe
+    window.answers.ReadRecipe = ref => ref === 'f2' ? new Promise(done => { window.late = () => done(now(ref)) }) : now(ref)
+  })
+  await select('Image').selectOption('workbench')
+  await select('Image').selectOption('own')
+  await page.evaluate(() => window.late())
+  await dialog.getByText('This host has no policy for the image own.', { exact: false }).waitFor()
+  assert.deepEqual([await from(), await select('Image').inputValue()], ['Debian (Default)', 'own'])
+  // A file dialog without a choice is no choice of a policy.
+  await page.evaluate(() => { window.answers.OpenRecipe = () => ({ cancelled: true, ref: '' }) })
+  await button('Use Policy File').click()
+  await button('Review').and(page.locator(':enabled')).waitFor()
+
+  // This one only checks a host.
+  await select('Image').selectOption('base')
+  await dialog.getByText('base only checks a host').waitFor()
+  await dialog.getByText('Its machine makes one web request and powers off.', { exact: false }).waitFor()
+  assert.equal(await from(), 'base')
+  await select('Image').selectOption('debian')
+  await dialog.getByText('Start From is now Debian', { exact: false }).waitFor()
+  assert.equal(await dialog.getByText('base only checks a host').count(), 0)
+  assert.equal(await count('CreateMachine'), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('New Machine keeps the policy that the user picked and names the conflict', async t => {
+  const { errors, dialog, button, select, label, sent } = await open(t, shelf)
+  await label.fill('Box')
+  const ssh = dialog.getByRole('checkbox', { name: 'Allow SSH from this host' })
+  await select('Start From').selectOption('f3')
+  await select('CPUs').and(dialog.locator(':enabled')).waitFor()
+  assert.equal(await select('Image').inputValue(), 'web')
+  assert.ok(await ssh.isChecked())
+  await select('Image').selectOption('workbench')
+  await dialog.getByText('The policy web is for the image web. The image workbench has a policy of its own.').waitFor()
+  assert.equal(await select('Start From').inputValue(), 'f3')
+  // This policy gives no way in, and the port for SSH stays closed.
+  await dialog.getByText(/has no SSH server, so port 22 stays closed\. The policy does not allow commands from this host either/).waitFor()
+  let form = await sent()
+  assert.deepEqual([form.ref, form.image, form.host_ssh], ['recipe-3', 'workbench', false])
+  await button('Back').click()
+  // The setting of the policy comes back for another image.
+  await select('Image').selectOption('own')
+  assert.ok(await ssh.isChecked())
+  await select('Image').selectOption('workbench')
+  await button('Use Policy workbench').click()
+  await dialog.getByText('Start From is now workbench', { exact: false }).waitFor()
+  assert.equal(await dialog.getByText('has a policy of its own', { exact: false }).count(), 0)
+  form = await sent()
+  assert.deepEqual([form.ref, form.image], ['recipe-2', 'workbench'])
+  assert.deepEqual(errors, [])
+})

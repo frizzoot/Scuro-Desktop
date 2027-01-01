@@ -26,7 +26,8 @@ The other cases were not repeated for v0.1.0-alpha.2. N20 to N23 are new in
 v0.1.0-alpha.3. N24 to N26 are new in v0.1.0-alpha.4 and ran on 2026-12-31 on
 Windows 11, with the ZIP file of the release and the `.deb` of Scuro
 v0.1.0-alpha.4 in Ubuntu in WSL2. The files of a release exist only after its tag,
-so the results with them are added on `main` after the release.
+so the results with them are added on `main` after the release. N27 is new in
+v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 
 | Case | Linux | Windows 11 |
 | --- | --- | --- |
@@ -56,6 +57,7 @@ so the results with them are added on `main` after the release.
 | N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Part |
 | N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Pass |
 | N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Pass |
+| N27. Build `workbench`, create a machine and **Open Workbench Shell**: `nano`, another window size, `exit`. An image from alpha 4 gets **Review Rebuild**. A `debian` machine keeps **Open Terminal** | Tests | Part |
 
 ### Notes for Linux
 
@@ -124,6 +126,9 @@ so the results with them are added on `main` after the release.
   started. `base` fetches one page and powers off, and `workbench` ran a command
   from the host. With Scuro installed from source, the dialog found no recipes. A
   `spec.json` file is only in the automated tests.
+- **N27.** A `workbench` image from alpha 4 got **Review Rebuild**. After the build, the
+  machine restarted from Desktop and its shell opened. The programs in the shell and a
+  `debian` machine are open.
 
 ## Linux distributions
 

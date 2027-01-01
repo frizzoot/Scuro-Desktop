@@ -139,7 +139,11 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
       signing: { key_present: true, trusted_for_name: window.trusted, signer_id: 'b'.repeat(64), enroll_hint: 'scuro image key-status -name workbench' },
       key_status: window.trusted ? null : { state: 'untrusted', action: 'Review a host-wide grant for workbench', next_command: 'scuro image trust-local -scope workbench', can_open: true },
       workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
-      policy_preview: { action: req.no_policy ? 'none' : 'template', path: req.no_policy ? '' : '/usr/share/scuro/images/workbench/policy.json' },
+      policy_preview: req.no_policy ? { action: 'none', path: '', rules: null } : {
+        action: 'write',
+        path: '/home/user/.config/scuro/policies/workbench.json',
+        rules: { vcpus: 2, memory_mib: 2048, egress: ['example.com port 443'], routes: [], listen: [], host_exec: true },
+      },
       builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
       builder_security_source: 'https://snapshot.debian.org/archive/debian-security/20261227T000000Z/',
       builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)', 'snapshot.debian.org:443 (read-only)'] },
@@ -158,6 +162,12 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
     ['Security Archive', 'https://snapshot.debian.org/archive/debian-security/20261227T000000Z/'],
   ])
   assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
+  // The access of the machines is not the access of the builder VM.
+  assert.deepEqual(await section(dialog, 'Machines from This Image'), [
+    ['Policy', 'Writes a new policy /home/user/.config/scuro/policies/workbench.json'],
+    ['Internet', 'example.com port 443'], ['Routes', 'None'], ['Accepts', 'No connections'], ['Host Commands', 'Allowed'],
+  ])
+  assert.deepEqual((await section(dialog, 'Isolated Builder VM'))[1], ['Network', 'deb.debian.org:443 (read-only) snapshot.debian.org:443 (read-only)'])
 
   await dialog.getByRole('button', { name: 'Open Key Setup in Terminal' }).click()
   await page.waitForFunction(() => window.calls.includes('OpenKeySetup tok-untrusted'))
@@ -179,6 +189,15 @@ test('Build Image previews a recipe, guides signing-key setup, and launches in a
   await dialog.getByRole('button', { name: 'New Machine with workbench' }).click()
   await dialog.getByRole('heading', { name: 'New Machine' }).waitFor()
   assert.deepEqual(errors, [])
+})
+
+// The rows under one heading of a review, up to the next heading.
+const section = (dialog, title) => dialog.getByRole('heading', { name: title }).evaluate(heading => {
+  const rows = []
+  for (let part = heading.nextElementSibling; part && part.tagName !== 'H3'; part = part.nextElementSibling) {
+    for (const term of part.querySelectorAll('dt')) rows.push([term.textContent, term.nextElementSibling.innerText.replace(/\s+/g, ' ').trim()])
+  }
+  return rows
 })
 
 // The archives that the review of a build names, with their labels.
@@ -363,7 +382,7 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
       signing: { key_present: true, trusted_for_name: true, signer_id: 'b'.repeat(64), enroll_hint: '' },
       key_status: null,
       workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
-      policy_preview: { action: 'keep', path: '' },
+      policy_preview: { action: 'reuse', path: '/home/user/.config/scuro/policies/workbench.json', rules: { vcpus: 2, memory_mib: 2048, egress: ['example.com port 443'], routes: [], listen: [], host_exec: false } },
       builder_source: 'https://snapshot.debian.org/archive/debian/20261227T000000Z/',
       builder_security_source: '',
       builder_vm: { vcpus: 2, memory_mib: 2048, vault_mib: 6144, egress: ['deb.debian.org:443 (read-only)'] },

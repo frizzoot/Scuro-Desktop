@@ -14,11 +14,12 @@ export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume'
 export interface Machine {
   // Names this boot or saved definition for a request. Empty if unavailable.
   ref: string
-  actions: (Action | 'terminal' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove')[]
+  actions: (Action | 'terminal' | 'shell' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove')[]
   name: string
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
   image: string
+  ssh?: Server // empty if the image is not in the list
   kernel: string
   health: string
   channel: string
@@ -35,6 +36,10 @@ interface Finding {
   hint: string
 }
 
+// If an image has an SSH server. Only the image of Debian declares one, and the
+// built-in images without one are known. Nobody can tell for another image.
+export type Server = 'yes' | 'no' | 'unknown' | ''
+
 interface Storage {
   ref: string // empty if Desktop cannot identify the row
   keep: string // why Desktop cannot delete it, or empty
@@ -48,6 +53,8 @@ export interface Image extends Storage {
   stored_bytes: number, // 0 if Scuro did not report it
   // What its machine must have.
   boot?: string, needs_vault?: boolean, needs_scratch?: boolean, needs_sources?: string[] | null, needs_login?: boolean,
+  ssh?: Server,
+  ends?: boolean, // its machine makes one web request and powers off
 }
 export type StorageKind = 'vault' | 'disk' | 'image'
 // An image has a name of its own. A vault or a disk has the name of its machine.
@@ -534,6 +541,7 @@ export interface Recipe extends PolicyDocument {
   image: string // empty if the policy leads to none
   host_ssh: boolean
   can_full_internet: boolean // this Scuro accepts full access to any site
+  can_shell?: boolean // this Scuro can open a shell in a machine without SSH
   images: Image[] | null
   gpus: Gpu[] | null
 }
@@ -731,7 +739,8 @@ export interface BuildKernel { kind: string, version: string, release: number, a
 export interface BuildSigning { key_present: boolean, trusted_for_name: boolean, signer_id: string, enroll_hint: string }
 export interface BuildKeyStatus { state: string, action: string, next_command: string, can_open: boolean }
 export interface BuildWorkload { argv: string[], uid: number, gid: number, login_home: string }
-export interface BuildPolicyPreview { action: string, path: string }
+// What the build does about the policy of the machines that start from the image.
+export interface BuildPolicyPreview { action: string, path: string, rules?: Rules | null }
 export interface BuilderVMResources { vcpus: number, memory_mib: number, vault_mib: number, egress: string[] }
 export interface BuildPreview {
   error: string
@@ -784,6 +793,8 @@ interface Bridge {
   ResumeMachine(ref: string): Promise<Outcome>
   CheckSSH(ref: string): Promise<{ ready: boolean, ended: boolean, detail: string }>
   OpenTerminal(ref: string): Promise<Launch>
+  OpenShell(ref: string): Promise<Launch>
+  Waking(refs: string[]): Promise<boolean>
   OpenConsole(ref: string): Promise<Launch>
   OpenLogs(ref: string): Promise<Launch>
   OpenDashboard(): Promise<Launch>
@@ -831,7 +842,11 @@ interface Bridge {
   KeepMachines(): Promise<string>
   Leave(): Promise<void>
 }
-export interface Launch { error: string, command: string }
+export interface Launch {
+  error: string, command: string
+  rebuild?: string // the image with an agent that is too old for a shell
+  restart?: boolean // the image has a new build, which the machine does not run yet
+}
 
 declare global {
   interface Window { go?: { main: { Desktop: Bridge } } }
@@ -851,7 +866,7 @@ export const changes: Record<Action, { label: string, text: string, run(ref: str
 }
 
 // The actions that open a terminal. Desktop does not see what happens there.
-const terminals = { terminal: 'OpenTerminal', console: 'OpenConsole', logs: 'OpenLogs' } as const
+const terminals = { terminal: 'OpenTerminal', shell: 'OpenShell', console: 'OpenConsole', logs: 'OpenLogs' } as const
 export type TerminalAction = keyof typeof terminals
 export const inTerminal = (action: string): action is TerminalAction => action in terminals
 export const openIn = (action: TerminalAction, ref: string): Promise<Launch> =>

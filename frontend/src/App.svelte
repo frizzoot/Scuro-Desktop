@@ -67,6 +67,7 @@
   let forwarding = $state(false) // a new forward
   let cleaning = $state.raw<{ images: Image[], epoch: number }>() // to delete, as they were when this opened
   let building = $state(false)
+  let rebuilding = $state('') // the image that the build replaces
   let vaultJob = $state<{ ref: string }>()
   let choosing = $state(false)
   let policy = $state<{ file: string, picked?: PolicyDocument }>()
@@ -95,6 +96,8 @@
   const relations = $derived(data && relate(data))
   const top = $derived(trail.at(-1))
   const machine = $derived(top?.kind === 'machine' ? data?.machines?.find(m => m.name === top.key) : undefined)
+  // The machine whose image gets a new build, if a restart is enough to run it.
+  const renewable = $derived(rebuilding && machine?.actions.includes('restart') && !inventory?.vaults?.some(v => v.name === machine.name && v.mode === 'sealed') ? machine : undefined)
   const vault = $derived(top?.kind === 'vault' ? inventory?.vaults?.find(v => v.ref === top.key) : undefined)
   const disk = $derived(top?.kind === 'disk' ? inventory?.disks?.find(d => d.ref === top.key) : undefined)
   const image = $derived(top?.kind === 'image' ? inventory?.images?.find(x => x.ref === top.key) : undefined)
@@ -115,7 +118,8 @@
   // what still runs comes back when the user dismisses that message.
   const newest = $derived([notification, copyNotice].filter(o => !!o && (!o.outcome || o.at === news)).sort((a, b) => b!.at - a!.at)[0])
   const creatable = $derived(!!data?.version && !data.targetError)
-  const modal = $derived(!!viewing || !!top || creating || naming || forwarding || !!cleaning || building || !!vaultJob || choosing || picking || !!policy || finding || !!asking || !!controlling)
+  const over = $derived(!!viewing || creating || naming || forwarding || !!cleaning || building || !!vaultJob || choosing || picking || !!policy || finding || !!asking || !!controlling)
+  const modal = $derived(over || !!top)
 
   function navigate(next: Page, to = '') {
     page = next
@@ -229,8 +233,16 @@
   }
   async function openTerminal(m: Machine, what: TerminalAction) {
     const mine = epoch
-    const { error, command } = await openIn(what, m.ref)
-    if (error && mine === epoch) tell(error + (command && ' ' + command))
+    const waiting = 'Opening a shell in ' + (m.label || m.name) + '…' // can take as long as the machine starts
+    if (what === 'shell') tell(waiting)
+    const { error, command, rebuild, restart } = await openIn(what, m.ref)
+    if (mine !== epoch) return
+    if (message === waiting) message = ''
+    // The details offer the new build or the restart that the shell needs.
+    if ((rebuild || restart) && !modal) {
+      inspect(m)
+      form = what
+    } else if (error) tell(error + (command && ' ' + command))
   }
 
   async function save(m: Machine) {
@@ -392,6 +404,31 @@
   }
   $effect(() => { if (due && !modal && !menu) untrack(() => void refresh()) })
 
+  // A machine first answers Scuro some seconds after its start, and the read of the
+  // host is then too old to show it. So ask about only that until it does. Scuro
+  // gives a machine 90 seconds, and then says that there is no reply.
+  const waking = $derived(data?.machines?.filter(m => m.ref && m.health === 'starting').map(m => m.ref).join(' ') ?? '')
+  $effect(() => {
+    if (!waking || loading || pending) return
+    const refs = waking.split(' ')
+    let left = 40, timer = setTimeout(ask, 3000)
+    async function ask() {
+      if (!document.hidden) {
+        left--
+        const still = await desktop().Waking(refs).catch(() => true)
+        if (!timer) return
+        if (!still) {
+          // The details of a machine show its health too. Other dialogs come first.
+          if (over || menu || top && top.kind !== 'machine') due = true
+          else void refresh()
+          return
+        }
+      }
+      if (left) timer = setTimeout(ask, 3000)
+    }
+    return () => { clearTimeout(timer); timer = 0 }
+  })
+
   // Another host or account makes everything from the last one invalid. A late
   // result then belongs to no operation on screen.
   function forget() {
@@ -401,7 +438,7 @@
     activity = []
     cleaning = vaultJob = undefined
     creating = naming = forwarding = choosing = building = false
-    creatingImage = ''
+    creatingImage = rebuilding = ''
     trail = []
     network = watched = seek = made = undefined
     visit++ // the filters of a list are for one host
@@ -826,7 +863,7 @@
   {:else if cleaning}
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
   {:else if building && data}
-    <BuildImage {data} {refresh} createWithImage={name => { building = false; creatingImage = name; creating = true }} close={() => { building = false; keepFocus() }} />
+    <BuildImage {data} {refresh} rebuild={rebuilding} restart={renewable && { label: renewable.label || renewable.name, run: () => { building = false; rebuilding = ''; form = 'restart' } }} createWithImage={name => { building = false; rebuilding = ''; creatingImage = name; creating = true }} close={() => { building = false; rebuilding = ''; keepFocus() }} />
   {:else if vaultJob}
     <VaultBackup ref={vaultJob.ref} close={closeVaultJob} />
   {:else if choosing}
@@ -847,7 +884,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} collapsed={settings.collapsed} {toggleSection} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? name => { form = connect = ''; rebuilding = name; building = true } : undefined} collapsed={settings.collapsed} {toggleSection} />
       {/if}
     {/key}
   {/if}

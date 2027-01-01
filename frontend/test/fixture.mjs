@@ -106,6 +106,8 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
       CheckPeer: () => ({ ok: true, message: 'lab answered with the key that this host trusts.' }),
       OpenTerminal: () => ({ error: '', command: '' }),
+      OpenShell: () => ({ error: '', command: '', rebuild: '', restart: false }),
+      Waking: () => true,
       OpenConsole: () => ({ error: '', command: '' }),
       OpenLogs: () => ({ error: '', command: '' }),
       CheckPort: () => ({ ok: true, message: 'A program in the machine accepted the connection.' }),
@@ -113,7 +115,6 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       OpenDashboard: () => ({ error: '', command: '' }),
       OpenUpgrade: () => ({ error: '', command: '' }),
       BuildRecipes: () => ({ error: '', can_build: true, can_trust: true, recipes: [
-        { name: 'base', description: 'Small Debian image that demonstrates scoped network access' },
         { name: 'workbench', description: 'Debian workspace with Python, Git and command-line tools' },
       ] }),
       OpenSpecFile: () => ({ error: '', cancelled: true, ref: '', file: '' }),

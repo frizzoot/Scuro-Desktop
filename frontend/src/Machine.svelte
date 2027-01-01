@@ -12,12 +12,12 @@
   import CopyText from './CopyText.svelte'
   import NetworkActivity from './NetworkActivity.svelte'
   import ReviewRule from './ReviewRule.svelte'
-  import { asks, commands, icons, slots, waits, type Command } from './finder'
+  import { asks, commandOf, icons, slots, waits, type Command } from './finder'
   import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
   import type { CollapsibleSection, SectionFlags } from './preferences'
 
   // Everything here belongs to one reference. Another boot gets a new component.
-  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, suggestion, form, seek, made, openCopied, collapsed = {}, toggleSection, children }: {
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, rebuild, suggestion, form, seek, made, openCopied, collapsed = {}, toggleSection, children }: {
     m: Machine, op?: Operation, busy: boolean, connect: boolean,
     replaced: boolean, // outside Desktop, while this window was open
     transfer?: Operation, // the latest copy, which can be with another machine
@@ -30,6 +30,7 @@
     machines: Machine[], // to find a label that is in use
     peers: Peer[],
     upgrades: Upgrade[], // the components of the host
+    rebuild?: (image: string) => void, // opens the review of a new build of an image
     suggestion: string, // opens the policy for an edit with this advice
     form: string, // the action that a list asked for
     seek?: Seek, // the row of the network activity that a list asked for
@@ -91,9 +92,9 @@
   let copying = $state(false) // the form is open
   let refused = $state(false)
   const noCopy = $derived(!details ? 'Reading the policy…' : details.error ? 'The policy is unavailable.' : details.copy ? ''
-    : 'The policy allows no copies. To allow them, select Edit Policy and add port 22 from this host, or turn on host commands.')
+    : 'The policy allows no copies. To allow them, select Edit Policy and ' + (m.ssh === 'no' ? '' : 'add port 22 from this host, or ') + 'turn on host commands.')
   let launch = $state<Launch>()
-  let launching = false
+  const launching = $state<Partial<Record<TerminalAction, boolean>>>({}) // a shell waits for the machine
   let saving = $state(false) // the system dialog is open
   let saved = $state<Saved>()
   let ssh = $state<{ state: 'checking' | 'waiting' | 'ready' | 'ended' | 'timeout', detail: string }>()
@@ -103,11 +104,13 @@
   // own place, so the list looks the same for every state of a machine.
   const groups = $derived(slots(m))
   const has = (c: Command) => (m.actions as string[]).includes(c)
-  const first = $derived((['terminal', 'console', 'start', 'resume'] as Command[]).find(has))
-  const why = (c: Command) => has(c) ? c === 'copy' && noCopy || undefined
+  const first = $derived((['terminal', 'shell', 'console', 'start', 'resume'] as Command[]).find(has))
+  const why = (c: Command) => has(c) ? c === 'copy' && noCopy || (c === 'shell' ? 'Opens in a terminal with scuro exec. It uses no SSH' : undefined)
     : c === 'remove' ? 'Stop the machine first'
     : m.state !== 'running' ? 'Available when the machine runs'
-    : c === 'terminal' ? 'The policy does not open SSH to this host' : 'Not available for this machine'
+    : c === 'terminal' ? 'The policy does not open SSH to this host'
+    : c !== 'shell' ? 'Not available for this machine'
+    : details && !details.error && !details.host_exec ? 'The policy does not allow commands from this host' : 'Update Scuro to open a shell in this machine'
   const buttons = $state<Partial<Record<Command, HTMLButtonElement>>>({})
   // Scuro can check the ports that the policy opens to this host.
   const ports = $derived(m.ref && m.state === 'running' ? (m.host_ports ?? []).filter(p => p !== 22 || !m.actions.includes('terminal')) : [])
@@ -146,12 +149,15 @@
     return true
   }
 
-  // The first start installs the system, which can take minutes. A machine that
-  // responds at once looks the same as in the other checks.
+  // The first start of Debian installs the system, which can take minutes. An
+  // image that does not declare a server can have none, so it gets less time. A
+  // machine that responds at once looks the same as in the other checks.
+  const patience = $derived(m.ssh === 'unknown' ? 2 : 15)
+  const unsure = $derived(m.ssh === 'unknown' ? 'Scuro cannot confirm that the image ' + m.image + ' has an SSH server.' : '')
   async function check(first = false) {
     if (ssh?.state === 'checking') return
     const mine = ++checks
-    const end = Date.now() + 15 * 60_000
+    const end = Date.now() + patience * 60_000
     ssh = { state: first ? 'waiting' : 'checking', detail: '' }
     tell('SSH', '')
     while (Date.now() < end) {
@@ -179,7 +185,7 @@
       if (!alive || mine !== checks) return
     }
     ssh = { state: 'timeout', detail: '' }
-    tell('SSH', 'No answer in 15 minutes. The machine keeps running.')
+    tell('SSH', ['No answer in ' + patience + ' minutes. The machine keeps running.', unsure].filter(Boolean).join(' '))
   }
   // Scuro v0.1.0-alpha.1 gives no parts, only a result.
   async function checkBoot() {
@@ -196,10 +202,11 @@
     ssh = undefined
   }
   async function terminal(action: TerminalAction) {
-    if (launching) return
-    launching = true
+    if (launching[action]) return
+    launching[action] = true
+    launch = undefined
     launch = await openIn(action, m.ref)
-    launching = false
+    launching[action] = false
   }
   async function save() {
     if (saving) return
@@ -313,7 +320,9 @@
     if (m.ref) void load().then(() => { if (!alive) return
       if (wanted === 'copy') openCopy()
     })
+    if (wanted === 'shell') void terminal('shell')
     if (wanted === 'remove') void review()
+    if (wanted === 'restart' && m.actions.includes('restart')) run('restart')
     if (connect && m.actions.includes('terminal')) void check(true)
     return () => { alive = false }
   })
@@ -346,7 +355,7 @@
         <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
           aria-disabled={has(c) && c === 'copy' && !!noCopy || undefined} title={why(c)}
           onclick={event => { if (event.detail < 2 || !inTerminal(c)) run(c) }}>
-          <Icon name={icons[c]} size={16}/>{c === 'remove' && reviewing ? 'Reviewing…' : commands[c]}</button>
+          <Icon name={icons[c]} size={16}/>{c === 'remove' && reviewing ? 'Reviewing…' : c === 'shell' && launching.shell ? commandOf(c, m).replace('Open', 'Opening') + '…' : commandOf(c, m)}</button>
       {/each}
     {/each}
   </div>
@@ -397,7 +406,8 @@
 <div id="machine-section-machine" hidden={Boolean(collapsed.machine)}>
 <dl>
   <dt>Hostname</dt><dd>{#if m.ref}<CopyText text={m.name} what="Hostname" />{:else}{m.name}{/if}</dd>
-  {#if m.actions.includes('terminal')}<dt>SSH Command</dt><dd><CopyText text={'scuro ssh @' + m.name} what="SSH Command" /></dd>{/if}
+  {#if m.actions.includes('terminal')}<dt>SSH Command</dt><dd><CopyText text={'scuro ssh @' + m.name} what="SSH Command" /></dd>
+  {:else if has('shell')}<dt>Shell Command</dt><dd><CopyText text={'scuro exec -tty @' + m.name} what="Shell Command" /></dd>{/if}
   <dt>State</dt><dd><span class={'state ' + m.state}>{m.state}</span></dd>
   <dt>Image</dt><dd>{m.image || '—'}</dd>
   {#if m.kernel}<dt>Guest Kernel</dt><dd>{m.kernel}</dd>{/if}
@@ -518,12 +528,14 @@
 {/if}
 <div class="news">
   {@render progress()}
-  {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> The first start can take several minutes. {ssh.detail}</p></div>{/if}
+  {#if ssh?.state === 'waiting'}<div class="notice" role="status"><p><b>SSH</b> {unsure || 'The first start can take several minutes.'} {ssh.detail}</p></div>{/if}
   {#if failed.length}<div class="notice warning" role="status">{#each failed as [subject, text]}<p><b>{subject}</b> {text}</p>{/each}</div>{/if}
   {#if refused && noCopy}<div class="notice warning" role="alert">{noCopy}</div>{/if}
   {#if saved}<div class={['notice', { warning: saved.error }]} role={saved.error ? 'alert' : 'status'}>{saveText(m, saved)}</div>{/if}
   {#if launch?.error}
-    <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}</div>
+    <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}
+      {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => rebuild!(launch!.rebuild!)}>Review Rebuild</button></div>
+      {:else if launch.restart}<div class="actions"><button disabled={busy} onclick={() => { launch = undefined; run('restart') }}>Restart {name}</button></div>{/if}</div>
   {/if}
   {#if removal?.error}<div class="notice warning" role="alert">{removal.error}</div>{/if}
   {#if words && !confirming && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}

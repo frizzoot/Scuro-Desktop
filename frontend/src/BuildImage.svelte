@@ -2,11 +2,14 @@
   import { onMount } from 'svelte'
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
+  import Rules from './Rules.svelte'
   import { desktop, memory, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
 
-  let { data, refresh, createWithImage, close }: {
+  let { data, refresh, rebuild = '', restart, createWithImage, close }: {
     data: Overview,
     refresh: () => Promise<void>,
+    rebuild?: string, // an installed image that needs a new build
+    restart?: { label: string, run: () => void }, // the running machine that needs it
     createWithImage: (image: string) => void,
     close: () => void,
   } = $props()
@@ -46,6 +49,7 @@
     return 'existing'
   })
   const readyImage = $derived(buildOutcome === 'installed' || buildOutcome === 'updated')
+  const restartable = $derived(buildOutcome === 'updated' && !!restart && review?.name === rebuild)
   const kernelProblem = $derived(review?.kernel_problem || (review?.kernel.kind === 'cpu' && !review.kernel.sha256 ? 'No signed CPU guest kernel is installed for this host.' : ''))
 
   onMount(() => {
@@ -74,8 +78,11 @@
       return
     }
     recipes = res.recipes ?? []
-    if (recipes.length && !selectedRecipe) selectedRecipe = recipes[0].name
-    if (!recipes.length) mode = 'spec'
+    const again = recipes.find(r => r.name === rebuild)
+    if (recipes.length && !selectedRecipe) selectedRecipe = (again ?? recipes[0]).name
+    if (!recipes.length || rebuild && !again) mode = 'spec'
+    if (again) void preview()
+    else if (rebuild) problem = 'Scuro has no recipe for the image ' + rebuild + '. Choose the spec file that it was built from.'
   }
 
   async function pickSpec() {
@@ -170,9 +177,8 @@
 
   function policyText(p: BuildPreview['policy_preview']) {
     switch (p.action) {
-      case 'reuse': return 'Reuses existing policy'
-      case 'template': return 'Writes recipe policy'
-      case 'write': return 'Writes default policy'
+      case 'reuse': return 'Keeps the existing policy'
+      case 'write': return 'Writes a new policy'
       default: return 'No policy will be written'
     }
   }
@@ -180,7 +186,7 @@
 
 <dialog class="wide" bind:this={dialog} aria-labelledby="build-title" aria-busy={!!busy || refreshing} onclose={close}>
   <div class="dialog-title">
-    <h2 id="build-title">{review ? 'Review Image Build: ' + review.name : 'Build Image'}</h2>
+    <h2 id="build-title">{(review ? rebuild ? 'Review Rebuild: ' : 'Review Image Build: ' : rebuild ? 'Rebuild Image: ' : 'Build Image') + (review?.name ?? rebuild)}</h2>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
 
@@ -271,11 +277,19 @@
           <dt>Backend</dt><dd>{sentence(review.backend)} <span class={['state', review.backend_available ? 'ok' : 'warning']}>{review.backend_available ? 'Available' : 'Unavailable'}</span></dd>
           <dt>Debian</dt><dd>{review.release || '—'}{review.snapshot ? ' · ' + review.snapshot : ''}</dd>
           <dt>Architecture</dt><dd>{review.architecture || '—'}</dd>
-          <dt>Kernel</dt><dd>{review.kernel.version || sentence(review.kernel.kind) || '—'}{#if review.kernel.release} (release {review.kernel.release}){/if}</dd>
-          <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested} (requested {review.compression_requested}){/if}</dd>
-          <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home} · {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
+          <dt>Kernel</dt><dd>{review.kernel.version || sentence(review.kernel.kind) || '—'}{#if review.kernel.release}{' '}(release {review.kernel.release}){/if}</dd>
+          <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested}{' '}(requested {review.compression_requested}){/if}</dd>
+          <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home}{' '}· {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
           <dt>Packages ({review.packages.length})</dt><dd>{review.packages.length ? review.packages.join(', ') : '—'}</dd>
         </dl>
+
+        <h3>Machines from This Image</h3>
+        <dl>
+          <dt>Policy</dt><dd>{policyText(review.policy_preview)}{#if review.policy_preview.path}<br><small>{review.policy_preview.path}</small>{/if}</dd>
+        </dl>
+        {#if review.policy_preview.rules}
+          <Rules rules={review.policy_preview.rules} />
+        {/if}
 
         {#if kernelProblem}
           <div class="notice error" role="alert">
@@ -311,9 +325,8 @@
           </dl>
         {/if}
 
-        <h3>Policy and Signing</h3>
+        <h3>Signing</h3>
         <dl>
-          <dt>Policy</dt><dd>{policyText(review.policy_preview)}{#if review.policy_preview.path}<br><small>{review.policy_preview.path}</small>{/if}</dd>
           <dt>Signing Key</dt><dd><span class={['state', review.signing.trusted_for_name ? 'ok' : 'warning']}>{review.signing.trusted_for_name ? 'Trusted' : 'Setup Required'}</span>{#if review.signing.signer_id}<br><small>{review.signing.signer_id.slice(0, 16)}…</small>{/if}</dd>
         </dl>
 
@@ -344,14 +357,17 @@
             <strong>{buildOutcome === 'installed' ? 'Image ' + review.name + ' is installed' : buildOutcome === 'updated' ? 'Image ' + review.name + ' was updated' : 'Build opened in a terminal'}</strong>
             <p>{buildOutcome === 'installed'
               ? 'Scuro Desktop sees the new image. You can create a machine with it now.'
+              : restartable ? restart!.label + ' keeps the old build until you restart it.'
               : buildOutcome === 'updated'
-                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now.'
+                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now. A machine that runs keeps the old build until you restart it.'
                 : buildOutcome === 'existing'
                   ? 'An image with this name is already installed. Check the terminal for the rebuild result.'
                   : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
             <div class="actions">
               <button type="button" disabled={refreshing} onclick={refreshImages}><Icon name="Refresh" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh Images'}</button>
-              {#if readyImage}
+              {#if restartable}
+                <button type="button" class="primary" onclick={restart!.run}><Icon name="Restart" size={16}/>Restart {restart!.label}</button>
+              {:else if readyImage}
                 <button type="button" class="primary" onclick={() => createWithImage(review!.name)}><Icon name="Add" size={16}/>New Machine with {review.name}</button>
               {/if}
             </div>

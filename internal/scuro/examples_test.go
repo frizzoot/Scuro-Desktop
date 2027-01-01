@@ -58,10 +58,14 @@ func exampleName(args []string) string {
 		if slices.Contains(args, "-list") {
 			return "build-list"
 		}
+		if slices.Contains(args, "-y") {
+			// Scuro 1663d32 wrote this one too, but has no example of it yet.
+			return "../build-with-policy"
+		}
 		return "build-preview"
 	case "limits":
 		return "limits-show"
-	case "upgrade":
+	case "upgrade", "exec":
 		name += "-check"
 	case "create":
 		if slices.Contains(args, "-start") && !slices.Contains(args, "-dry-run") {
@@ -115,7 +119,7 @@ type request struct {
 
 // withValue lists the options that take a value. Those with true say which
 // machine or review the request is for, so the value counts too.
-var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-name": true, "-transport": false, "-from": false}
+var withValue = map[string]bool{"-instance": true, "-definition": true, "-base": true, "-allow-read": true, "-image": true, "-hostname": true, "-name": true, "-transport": false, "-from": false, "-wait": false}
 
 // optional are the options that Desktop leaves out for some machines.
 var optional = map[string][]string{"start": {"-definition"}, "create": {"-from", "-image", "-hostname"}}
@@ -269,7 +273,7 @@ func TestReadScuro(t *testing.T) {
 		t.Errorf("%+v", view)
 	}
 	recipes := s.BuildRecipes()
-	if recipes.Error != "" || !recipes.CanBuild || !recipes.CanTrust || len(recipes.Recipes) != 2 || recipes.Recipes[1].Name != "workbench" {
+	if recipes.Error != "" || !recipes.CanBuild || !recipes.CanTrust || len(recipes.Recipes) != 1 || recipes.Recipes[0].Name != "workbench" {
 		t.Errorf("build recipes: %+v", recipes)
 	}
 	buildPrev := s.PreviewBuild(BuildRequest{Recipe: "workbench"})
@@ -277,7 +281,8 @@ func TestReadScuro(t *testing.T) {
 		!buildPrev.CanBuild || buildPrev.CanRun || buildPrev.KeyStatus == nil || buildPrev.KeyStatus.State != "missing" || !buildPrev.KeyStatus.CanOpen ||
 		buildPrev.BuilderVM == nil || buildPrev.BuilderVM.VCPUs != 2 || len(buildPrev.Shortfall) != 0 ||
 		buildPrev.BuilderSource != "https://snapshot.debian.org/archive/debian/20261227T000000Z/" ||
-		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" {
+		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" ||
+		buildPrev.Policy.Action != "write" || buildPrev.Policy.Rules == nil || !buildPrev.Policy.Rules.HostExec {
 		t.Errorf("build preview: %+v", buildPrev)
 	}
 	// Verify direct limits-show.json parsing through PreviewBuild with empty and stale cached limits.
@@ -304,7 +309,7 @@ func TestReadScuro(t *testing.T) {
 		t.Errorf("vault-backup-no-image fixture: %+v", res)
 	}
 	allSet(t, view.Machines)
-	allSet(t, view.Inventory)
+	allSet(t, view.Inventory, "Image.Ends") // only the image base
 	allSet(t, view.Doctor)
 	allSet(t, view.Upgrades)
 	if c := view.Controls; c == nil || c.Blocked || c.Fixed || len(c.List) != 3 {
@@ -327,6 +332,20 @@ func TestReadScuro(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 	delete(h.instead, "net-activity")
+	var opened []string
+	s.open = func(argv []string) error { opened = argv; return nil }
+	if l := s.OpenShell(web); l.Error != "" || l.Rebuild != "" || !slices.Contains(opened, "-tty") {
+		t.Errorf("%+v %q", l, opened)
+	}
+	h.instead["exec-check"] = "exec-check-unsupported"
+	// The image has the agent of this Scuro, and web has a sealed vault.
+	if l := s.OpenShell(web); l.Rebuild != "" || l.Restart || !strings.Contains(l.Error, "the encrypted vault of Web server opens only with the old one") {
+		t.Errorf("%+v", l)
+	}
+	if !s.Waking([]string{machineRef(t, view, "model")}) || s.Waking([]string{web}) {
+		t.Error("starting machines")
+	}
+	delete(h.instead, "exec-check")
 	if port := s.CheckPort(web, 8080); !port.OK {
 		t.Error(port)
 	}

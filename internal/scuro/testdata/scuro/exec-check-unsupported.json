@@ -1,0 +1,22 @@
+{
+  "command": [
+    "scuro",
+    "exec",
+    "-check",
+    "-tty",
+    "-wait",
+    "30",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "name": "web",
+    "ready": false,
+    "reason": "unsupported"
+  },
+  "errors": "Error: Exec in web: the guest agent is older than this host and cannot run this request. Rebuild the image with the current guest agent\n"
+}

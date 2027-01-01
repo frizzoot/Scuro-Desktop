@@ -8,13 +8,13 @@
   import RelatedItems from './RelatedItems.svelte'
   import type { Relations } from './relations'
 
-  let { machine, trail, relations, openProject, openRoute, op, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, suggestion, form, seek, made, openCopied, ours, machines, peers, upgrades, collapsed, toggleSection }: {
+  let { machine, trail, relations, openProject, openRoute, op, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, suggestion, form, seek, made, openCopied, ours, machines, peers, upgrades, rebuild, collapsed, toggleSection }: {
     machine: Row, trail: Trail, relations: Relations, openProject: (p: Project) => void, openRoute: (r: Route) => void, op?: Operation, connect: boolean,
     change: (m: Row, action: Action) => void,
     transfer?: Operation, copy: (m: Row, request: CopyRequest, text: string) => Promise<Outcome | undefined>, endCopy: () => void,
     remove: (m: Row, token: string) => Promise<Outcome | undefined>,
     apply: (m: Row, token: string) => Promise<Outcome | undefined>,
-    setLabel: (m: Row, label: string) => Promise<Outcome | undefined>, clone: (m: Row, review: Clone) => Promise<Outcome | undefined>, refresh: () => void, suggestion: string, form: string, seek?: Seek, made: string, openCopied: () => void, ours: boolean, machines: Row[], peers: Peer[], upgrades: Upgrade[],
+    setLabel: (m: Row, label: string) => Promise<Outcome | undefined>, clone: (m: Row, review: Clone) => Promise<Outcome | undefined>, refresh: () => void, suggestion: string, form: string, seek?: Seek, made: string, openCopied: () => void, ours: boolean, machines: Row[], peers: Peer[], upgrades: Upgrade[], rebuild?: (image: string) => void,
     collapsed: SectionFlags<CollapsibleSection>, toggleSection: (id: CollapsibleSection) => void,
   } = $props()
   let shown = ''
@@ -31,7 +31,7 @@
 
 <DetailDialog {...trail} title={machine.label || machine.name} kind="wide machine" closeLabel="Close Details">
   {#key machine.ref}
-    <Machine m={machine} {replaced} op={op?.name === machine.name ? op : undefined} busy={!!op && !op.outcome} {transfer} {copy} {endCopy} {connect} {change} {remove} {apply} {setLabel} {clone} {refresh} {machines} {peers} {upgrades} suggestion={machine.ref === first ? suggestion : ''} form={machine.ref === first ? form : ''} seek={machine.ref === first ? seek : undefined} {made} {openCopied} {collapsed} {toggleSection}>
+    <Machine m={machine} {replaced} op={op?.name === machine.name ? op : undefined} busy={!!op && !op.outcome} {transfer} {copy} {endCopy} {connect} {change} {remove} {apply} {setLabel} {clone} {refresh} {machines} {peers} {upgrades} {rebuild} suggestion={machine.ref === first ? suggestion : ''} form={machine.ref === first ? form : ''} seek={machine.ref === first ? seek : undefined} {made} {openCopied} {collapsed} {toggleSection}>
       <RelatedItems m={machine} {relations} view={trail.frame.view} {openProject} {openRoute} />
     </Machine>
   {/key}

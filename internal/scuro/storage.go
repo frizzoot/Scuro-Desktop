@@ -198,6 +198,7 @@ func storages(vaults []vaultRecord, disks []diskRecord, images []imageRecord, vm
 		for i, x := range keep(convert(images, imageRecord.storage)) {
 			inv.Images[i] = images[i].Image
 			inv.Images[i].Ref, inv.Images[i].Keep = x.ref, x.keep
+			inv.Images[i].describe()
 			if x.keep == "" && inv.UID != nil {
 				inv.Images[i].Keep = cmp.Or(x.signedByAnother(string(inv.User), *inv.UID), x.usedBy(vms))
 			}

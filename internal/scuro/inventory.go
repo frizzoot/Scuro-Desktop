@@ -100,6 +100,37 @@ type Image struct {
 	Scratch bool          `json:"needs_scratch"`
 	Sources []displayText `json:"needs_sources"` // the first start installs from these sites
 	Login   bool          `json:"needs_login"`   // it serves SSH to the host
+
+	// SSH says if the image has an SSH server: hasSSH, noSSH or maybeSSH.
+	SSH string `json:"ssh"`
+	// Ends: the machine makes one web request and powers off.
+	Ends bool `json:"ends"`
+}
+
+// Scuro reports only which images declare an SSH server. The built-in ones that
+// do not have none. Any other image can have one.
+const (
+	hasSSH   = "yes"
+	noSSH    = "no"
+	maybeSSH = "unknown"
+)
+
+// hostCheck is the recipe of an image that only checks a host. Its machine stops
+// by itself, so nobody can work in it.
+const hostCheck = "base"
+
+// describe adds what Desktop knows about the built-in images.
+func (i *Image) describe() {
+	ours := i.Boot != "disk" && (i.Name == hostCheck || i.Name == "workbench")
+	i.Ends = ours && i.Name == hostCheck
+	switch {
+	case i.Login:
+		i.SSH = hasSSH
+	case ours:
+		i.SSH = noSSH
+	default:
+		i.SSH = maybeSSH
+	}
 }
 
 type Kernel struct {

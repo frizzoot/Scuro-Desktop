@@ -14,6 +14,8 @@ type identityFields struct {
 	LastInstance string `json:"last_instance"`
 	Definition   string `json:"definition"`
 	Console      bool   `json:"console"` // scuro console can attach to it
+	// Exec says if the machine takes commands from this host.
+	Exec string `json:"exec_state"`
 }
 
 // identity is the untouched hostname with the boot and the saved definition
@@ -22,11 +24,13 @@ type identity struct {
 	ref        string
 	name       string
 	label      string // for display
+	image      string
 	state      string
 	boot       string // this boot, or the last one of a stopped VM
 	definition string
 	actions    []Action
 	ports      []int // that this host can reach
+	sealed     bool  // its vault opens only with the build that it recorded
 }
 
 // Action is an operation on one existing VM.
@@ -39,6 +43,7 @@ const (
 	Pause      Action = "pause"
 	Resume     Action = "resume"
 	Terminal   Action = "terminal"
+	Shell      Action = "shell" // depends on the version of Scuro (reachable)
 	Console    Action = "console"
 	Logs       Action = "logs"
 	CheckBoot  Action = "boot"
@@ -63,7 +68,7 @@ func identify(records []machineRecord) []identity {
 	}
 	ids := make([]identity, len(records))
 	for i, r := range records {
-		id := identity{name: r.Name, label: line(r.Label), state: knownState(r.State), definition: r.Definition, boot: r.Instance, ports: r.Ports, actions: []Action{}}
+		id := identity{name: r.Name, label: line(r.Label), image: line(r.Image), state: knownState(r.State), definition: r.Definition, boot: r.Instance, ports: r.Ports, actions: []Action{}}
 		if id.label == "" {
 			id.label = line(r.Name)
 		}
@@ -109,6 +114,10 @@ func supported(id identity, r machineRecord) []Action {
 		}
 		if loginPort(r.Ports) {
 			actions = append(actions, Terminal)
+		}
+		switch r.Exec {
+		case "ready", "pending", "unknown": // not one that the policy switched off
+			actions = append(actions, Shell)
 		}
 		if r.Console {
 			actions = append(actions, Console)

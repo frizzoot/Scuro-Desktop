@@ -56,6 +56,8 @@ type Machine struct {
 	State   string      `json:"state"`
 	Image   string      `json:"image"`
 	Spec    *Spec       `json:"spec"`
+	// SSH is the one of its image, or "" if the image is not in the list.
+	SSH string `json:"ssh"`
 }
 
 type Stats struct {
@@ -145,7 +147,15 @@ func read(call func(...string) result, unavailable string, known []string) (Over
 	if slices.Contains(features, cloneReview) {
 		clonable(view.Machines, ids)
 	}
+	var images []Image
 	if view.Inventory != nil {
+		images = view.Inventory.Images
+	}
+	reachable(view.Machines, ids, images, slices.Contains(features, execTerminal))
+	if view.Inventory != nil {
+		for i := range ids {
+			ids[i].sealed = slices.ContainsFunc(view.Inventory.Vaults, func(v Vault) bool { return string(v.Name) == ids[i].name && v.Mode == "sealed" })
+		}
 		view.Inventory.addPeers(paired, unpaired)
 	}
 	return view, ids
@@ -234,6 +244,19 @@ func machines(r result) ([]Machine, []identity, string) {
 	return cleanMachines(list.VMs)
 }
 
+// Waking tells if these machines still have not answered Scuro since their start.
+// A failed check is no answer either.
+func (s *Session) Waking(refs []string) bool {
+	c, problem := s.scope()
+	if problem != nil {
+		return true
+	}
+	vms, _, unread := machines(c.read("ps", "-a", "-json"))
+	return unread != "" || !slices.ContainsFunc(refs, func(ref string) bool {
+		return !slices.ContainsFunc(vms, func(m Machine) bool { return m.Ref == ref && m.Health == "starting" })
+	})
+}
+
 func cleanMachines(records []machineRecord) ([]Machine, []identity, string) {
 	if records == nil {
 		return nil, nil, incompatible
@@ -247,7 +270,7 @@ func cleanMachines(records []machineRecord) ([]Machine, []identity, string) {
 		}
 		m.State = knownState(m.State)
 		m.Name, m.Label, m.Image = line(m.Name), line(m.Label), line(m.Image)
-		m.Ref, m.Actions = ids[i].ref, ids[i].actions
+		m.Ref, m.Actions, m.SSH = ids[i].ref, ids[i].actions, ""
 		vms[i] = *m
 	}
 	return vms, ids, ""

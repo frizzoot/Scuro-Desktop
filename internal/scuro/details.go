@@ -69,7 +69,7 @@ func (s *Session) Details(ref string) Details {
 	case failure != "":
 		return Details{Error: &Problem{kindRetry, failure}}
 	}
-	d.Copy = copyWay(*now, d.HostExec)
+	d.Copy = c.copyWay(*now, d.HostExec)
 	return d
 }
 

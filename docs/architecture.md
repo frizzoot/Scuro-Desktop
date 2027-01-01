@@ -272,6 +272,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckSSH` | `scuro ssh -check -instance ID @NAME` | Exit 0. This is a response from the server and not a login. |
 | `CheckPeer` | `scuro peer ping NAME` | Exit 0. Scuro connected to the paired host and its key is the trusted one. Nothing changes. |
 | `OpenTerminal` | `scuro ssh -instance ID @NAME` in a terminal | The terminal opened. Its result stays in the terminal. |
+| `OpenShell` | `scuro exec -check -tty -wait 30 -json -instance ID @NAME`, then `scuro exec -tty -instance ID @NAME` in a terminal. Only with the feature `exec.pty`, and if the list says that the policy allows commands | The check exits with 0 for the same hostname with `ready`. The terminal then opened, and its result stays there. Exit 1 gives a `reason`. With `unsupported`, the image needs a new build. |
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
 | `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
@@ -302,11 +303,11 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CopyFiles` | `scuro ps -a -json`, `scuro info -json @NAME` if the ports do not decide the way, then `scuro cp -json -stdin-cancel -transport WAY -instance ID [-r] FILE... NAME:FOLDER/`, or `-r NAME:PATH FOLDER/` from a machine | Exit 0 and the reply names the same machine. |
 | `PreviewDelete` | `scuro vault ls -json` or `scuro disk ls -json`, then `scuro ps -a -json`. For an image, `scuro image ls -json`, `scuro ps -a -json` and both storage lists | The same ID is listed. No machine with that hostname runs, or no machine uses the image. Nothing changes. |
 | `DeleteStorage` | `scuro vault rm -y -id ID NAME`, `scuro disk rm -y -id ID NAME` or `scuro image rm -y -manifest DIGEST NAME` | Exit 0. The reply is only text. |
-| `BuildRecipes` | `scuro build -list -json` | Exit 0 and valid image names. Requires `image.build.json`. |
+| `BuildRecipes` | `scuro build -list -json` | Exit 0 and valid image names. Requires `image.build.json`. The list on screen leaves out `base`, which only checks a host. |
 | `OpenSpecFile` | Reads caller-picked `spec.json` once in Go (up to 64 KiB) | File bytes stay pinned in Go memory for the session generation. |
-| `PreviewBuild` | `scuro build -dry-run -json`, plus fresh `scuro limits show -json` (`host.limits`) and `scuro image key-status -json` (`image.trust.local`) when needed | Exit 0, valid schema, and a single-use review token with a unique ID. Nothing changes. |
+| `PreviewBuild` | `scuro build -dry-run -json -y` with the options of the build, plus fresh `scuro limits show -json` (`host.limits`) and `scuro image key-status -json` (`image.trust.local`) when needed | Exit 0, valid schema, and a single-use review token with a unique ID. Nothing changes. |
 | `OpenKeySetup` | Opens `scuro image keygen` or `scuro image trust-local -scope NAME` in a host terminal | Never prompts for `sudo` in the webview. |
-| `OpenBuild` | Reserves and consumes the single-use review token under lock, pins `-backend` for `builder`/`mkosi`, and opens `scuro build -y ...` in a host terminal | Exactly one terminal per accepted review; failed launches require a fresh preview. |
+| `OpenBuild` | Reserves and consumes the single-use review token under lock, pins `-backend` for `builder`/`mkosi`, asks for the plan again, and opens `scuro build -y ...` with the same options in a host terminal | The plan is byte for byte the reviewed one. Exactly one terminal per accepted review; failed launches require a fresh preview. |
 | `PrepareVaultJob` / `PickVaultFile` | Validates the selected sealed vault (`Assets › Vaults`) or verification mode and records system-dialog paths in Go | Paths never come from the webview; private keys on Windows must live on the selected WSL2 Linux filesystem. |
 | `RunVaultJob` / `CancelVaultJob` | `scuro vault backup -json ...` or `scuro vault verify ...` | Cancelable long-running job; distinguishes complete, partial (vault saved without image), cancelled, and rejected outcomes. |
 
@@ -374,9 +375,14 @@ policy, there is no such file and Scuro reads its own. Scuro checks every
 value. If it refuses the policy, `scuro policy check -json` supplies the
 reasons. The page sends references for a policy and a project, never a path.
 
-The preview does not cover two needs of an image, so the desktop adds a warning
-for them: the sites that the image installs its system from, and SSH from the
-host. The preview also does not say if a credential is set. A recipe does not
+Scuro reports which images declare an SSH server (`needs_login`). Of the others,
+Desktop knows only the built-in images `base` and `workbench`, which have none. It
+offers no SSH for them, and removes the action from their machines. All other images
+can have a server, so SSH stays available and the page says that it is not confirmed.
+
+The preview does not cover some needs of an image, so the desktop adds a warning
+for them: the sites that the image installs its system from, SSH from the host, and
+commands from the host if the image has no SSH server. The preview also does not say if a credential is set. A recipe does not
 contain its APT command, so the desktop tells the user to copy it from the
 website. It never runs a command in the machine.
 

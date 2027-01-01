@@ -48,6 +48,7 @@ type Desktop struct {
 }
 
 func (d *Desktop) Overview() scuro.Overview                 { return d.session.Overview() }
+func (d *Desktop) Waking(refs []string) bool                { return d.session.Waking(refs) }
 func (d *Desktop) Targets() scuro.Targets                   { return d.session.Targets() }
 func (d *Desktop) SelectTarget(name string) scuro.Selection { return d.session.Select(name) }
 func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.Details(ref) }
@@ -64,6 +65,7 @@ func (d *Desktop) PreviewMachine(n scuro.NewMachine) scuro.Plan {
 }
 func (d *Desktop) CheckSSH(ref string) scuro.SSH              { return d.session.CheckSSH(ref) }
 func (d *Desktop) OpenTerminal(ref string) scuro.Launch       { return d.session.OpenTerminal(ref) }
+func (d *Desktop) OpenShell(ref string) scuro.ShellLaunch     { return d.session.OpenShell(ref) }
 func (d *Desktop) OpenDashboard() scuro.Launch                { return d.session.OpenDashboard() }
 func (d *Desktop) OpenUpgrade() scuro.Launch                  { return d.session.OpenUpgrade() }
 func (d *Desktop) CheckPeer(ref string) scuro.Check           { return d.session.CheckPeer(ref) }

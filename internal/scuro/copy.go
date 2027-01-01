@@ -143,10 +143,16 @@ const (
 )
 
 // copyWay prefers SSH, because the files then belong to the user's account in
-// the machine and not to root. It is empty when the policy allows neither.
-func copyWay(id identity, hostCommands bool) string {
+// the machine and not to root. It is empty when the policy allows neither. An
+// image without an SSH server leaves only the host commands.
+func (c scope) copyWay(id identity, hostCommands bool) string {
 	switch {
 	case !slices.Contains(id.actions, CopyFiles):
+		return ""
+	case c.image(id.image).SSH == noSSH:
+		if hostCommands {
+			return overHost
+		}
 		return ""
 	case slices.Contains(id.ports, 22) || slices.Contains(id.ports, 2222):
 		return overSSH
@@ -293,13 +299,13 @@ func (s *Session) Copy(q CopyRequest) Outcome {
 	if reason != "" {
 		return nothing(reason)
 	}
-	way := copyWay(*now, false)
+	way := c.copyWay(*now, false)
 	if way != overSSH || !slices.Contains(now.ports, 22) && !slices.Contains(now.ports, 2222) {
 		d, failure := details(c.read("info", "-json", "@"+id.name), id.name)
 		if failure != "" {
 			return nothing(failure)
 		}
-		way = copyWay(*now, d.HostExec)
+		way = c.copyWay(*now, d.HostExec)
 	}
 	if way == "" {
 		return nothing("The policy of " + id.label + " allows no copies.")
