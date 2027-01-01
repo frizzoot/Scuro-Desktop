@@ -28,6 +28,8 @@ type ShellLaunch struct {
 	Launch
 	// Rebuild is the image with an agent that is too old for a shell, or "".
 	Rebuild string `json:"rebuild"`
+	// Restart: the image has a new build, which this machine does not run yet.
+	Restart bool `json:"restart"`
 }
 
 // OpenShell opens a shell in this boot with scuro exec, in a separate terminal.
@@ -58,7 +60,7 @@ func (s *Session) OpenShell(ref string) ShellLaunch {
 	}
 	switch reply.Reason {
 	case "unsupported":
-		return ShellLaunch{refused("The Scuro agent in the image " + id.image + " is too old to open a shell. Build the image again, then restart " + id.label + ".").Launch, id.image}
+		return c.tooOld(id)
 	case "not_allowed":
 		return refused("The policy of " + id.label + " does not allow commands from this host. Select Edit Policy and turn on host commands.")
 	case "stopped":
@@ -67,4 +69,47 @@ func (s *Session) OpenShell(ref string) ShellLaunch {
 		return refused(id.label + " does not take commands yet. Wait until it has started, then try again.")
 	}
 	return refused(strings.TrimSpace("Scuro cannot open a shell in " + id.label + ". " + r.failure()))
+}
+
+// tooOld says how a machine gets an agent that can open a shell. A machine keeps
+// the build that it started with, so a new build of its image can be there.
+func (c scope) tooOld(id identity) ShellLaunch {
+	if !c.newAgent(id.image) {
+		next := "restart "
+		if id.sealed {
+			next = "upgrade "
+		}
+		return ShellLaunch{Launch: Launch{Error: "The Scuro agent in the image " + id.image + " is too old to open a shell. Build the image again, then " + next + id.label + "."}, Rebuild: id.image}
+	}
+	built := "The image " + id.image + " has a new build, but "
+	if id.sealed {
+		return ShellLaunch{Launch: Launch{Error: built + "the encrypted vault of " + id.label + " opens only with the old one. Stop " + id.label + ", then select Open Upgrade in Host › Upgrades."}}
+	}
+	return ShellLaunch{Launch: Launch{Error: built + id.label + " still runs the old one. Restart " + id.label + ", then open the shell."}, Restart: slices.Contains(id.actions, Restart)}
+}
+
+// newAgent tells if the installed build of an image has the agent of this Scuro.
+func (c scope) newAgent(image string) bool {
+	var own struct {
+		Agent string `json:"agent_sha256"`
+	}
+	var list struct {
+		Schema int `json:"schema_version"`
+		Images []struct {
+			Name  displayText `json:"name"`
+			Agent string      `json:"agent_sha256"`
+			Error string      `json:"error"`
+		} `json:"images"`
+	}
+	version, images := c.read("version", "-json"), c.read("image", "ls", "-json")
+	if version.problem != "" || version.exit != 0 || json.Unmarshal(version.stdout, &own) != nil || own.Agent == "" ||
+		images.problem != "" || images.exit != 0 || json.Unmarshal(images.stdout, &list) != nil || list.Schema != 1 {
+		return false
+	}
+	for _, i := range list.Images {
+		if string(i.Name) == image {
+			return i.Error == "" && i.Agent == own.Agent
+		}
+	}
+	return false
 }

@@ -48,6 +48,7 @@ type Desktop struct {
 }
 
 func (d *Desktop) Overview() scuro.Overview                 { return d.session.Overview() }
+func (d *Desktop) Waking(refs []string) bool                { return d.session.Waking(refs) }
 func (d *Desktop) Targets() scuro.Targets                   { return d.session.Targets() }
 func (d *Desktop) SelectTarget(name string) scuro.Selection { return d.session.Select(name) }
 func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.Details(ref) }

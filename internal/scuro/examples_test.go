@@ -333,8 +333,12 @@ func TestReadScuro(t *testing.T) {
 		t.Errorf("%+v %q", l, opened)
 	}
 	h.instead["exec-check"] = "exec-check-unsupported"
-	if l := s.OpenShell(web); l.Rebuild != "debian" || !strings.Contains(l.Error, "too old to open a shell") {
+	// The image has the agent of this Scuro, and web has a sealed vault.
+	if l := s.OpenShell(web); l.Rebuild != "" || l.Restart || !strings.Contains(l.Error, "the encrypted vault of Web server opens only with the old one") {
 		t.Errorf("%+v", l)
+	}
+	if !s.Waking([]string{machineRef(t, view, "model")}) || s.Waking([]string{web}) {
+		t.Error("starting machines")
 	}
 	delete(h.instead, "exec-check")
 	if port := s.CheckPort(web, 8080); !port.OK {

@@ -51,10 +51,8 @@ test('An image with an older agent gets the review of a new build', async t => {
   const { page, errors, dialog, button, calls } = await tools(t)
   await page.evaluate(() => {
     window.answers.OpenShell = () => ({ error: 'The Scuro agent in the image workbench is too old to open a shell. Build the image again, then restart Tools.', command: '', rebuild: 'workbench' })
-    window.answers.PreviewBuild = req => ({ error: '', token: 't', name: req.recipe, backend: 'builder', backend_available: true, can_build: true, can_run: true, release: 'trixie', snapshot: '', architecture: 'amd64',
-      packages: ['git'], kernel: { kind: 'cpu', version: '6.18', release: 3, sha256: 'a' }, compression: 'lz4', compression_requested: 'lz4', signing: { trusted_for_name: true, signer_id: 'b', enroll_hint: '' }, key_status: null,
-      workload: { argv: [], uid: 1000, gid: 1000, login_home: '' }, policy_preview: { action: 'reuse', path: '' }, builder_vm: null, builder_source: '', builder_security_source: '', warnings: [], shortfall: [], kernel_problem: '' })
   })
+  await page.evaluate(preview)
   // From the menu of the row, the details open and offer it.
   await page.getByRole('button', { name: 'Tools', exact: true }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Open Workbench Shell' }).click()
@@ -122,4 +120,83 @@ test('A new machine waits for SSH only if its image can have a server', async t 
     assert.equal(await page.evaluate(() => window.calls.filter(c => c.startsWith('CheckSSH')).length), checks)
     assert.deepEqual(errors, [])
   }
+})
+
+// The preview of a build of the Workbench image that can run.
+const preview = () => {
+  window.answers.PreviewBuild = req => ({ error: '', token: 't', name: req.recipe, backend: 'builder', backend_available: true, can_build: true, can_run: true, release: 'trixie', snapshot: '', architecture: 'amd64',
+    packages: ['git'], kernel: { kind: 'cpu', version: '6.18', release: 3, sha256: 'a' }, compression: 'lz4', compression_requested: 'lz4', signing: { trusted_for_name: true, signer_id: 'b', enroll_hint: '' }, key_status: null,
+    workload: { argv: [], uid: 1000, gid: 1000, login_home: '' }, policy_preview: { action: 'reuse', path: '' }, builder_vm: null, builder_source: '', builder_security_source: '', warnings: [], shortfall: [], kernel_problem: '' })
+}
+
+test('After a new build, the machine only needs a restart', async t => {
+  const { page, errors, row, dialog, button, calls } = await tools(t)
+  await page.evaluate(preview)
+  await page.evaluate(() => {
+    window.reply.inventory.vaults = []
+    window.reply.inventory.images.push({ ref: 'image-old', keep: '', name: 'workbench', tier: 'native', release: 1, error: '', owner: 'dev', stored_bytes: 1 })
+    window.answers.OpenShell = () => ({ error: 'The Scuro agent in the image workbench is too old to open a shell. Build the image again, then restart Tools.', command: '', rebuild: 'workbench', restart: false })
+    window.answers.RestartMachine = () => {
+      Object.assign(window.reply.machines[0], { ref: 'tools-2' })
+      window.answers.OpenShell = () => ({ error: '', command: '', rebuild: '', restart: false })
+      return { status: 'done', message: '', name: 'dev' }
+    }
+  })
+  await page.keyboard.press('F5')
+  await row.click()
+  await button('Open Workbench Shell').click()
+  await button('Review Rebuild').click()
+  await button('Build in Terminal').and(page.locator(':enabled')).click()
+  await dialog.getByText('An image with this name is already installed.', { exact: false }).waitFor()
+  assert.equal(await button('Restart Tools').count(), 0)
+
+  // The build ends, and the dialog leads to the question of the restart.
+  await page.evaluate(() => {
+    Object.assign(window.reply.inventory.images.at(-1), { ref: 'image-new', release: 2 })
+    window.answers.OpenShell = () => ({ error: 'The image workbench has a new build, but Tools still runs the old one. Restart Tools, then open the shell.', command: '', rebuild: '', restart: true })
+  })
+  await button('Refresh Images').click()
+  await dialog.getByText('Tools keeps the old build until you restart it.').waitFor()
+  assert.equal(await button('New Machine with workbench').count(), 0)
+  await button('Restart Tools').click()
+  const question = page.getByRole('alertdialog', { name: 'Restart Tools' })
+  await question.waitFor()
+  await question.getByRole('button', { name: 'Cancel' }).click()
+
+  // Without the restart, the shell offers it and no second build.
+  await button('Open Workbench Shell').click()
+  await dialog.getByRole('alert').getByText('Tools still runs the old one', { exact: false }).waitFor()
+  assert.equal(await button('Review Rebuild').count(), 0)
+  await button('Restart Tools').click()
+  assert.deepEqual(await calls('Restart'), [])
+  await question.getByRole('button', { name: 'Restart', exact: true }).click()
+  await question.waitFor({ state: 'detached' })
+  await button('Open Workbench Shell').click()
+  await page.waitForFunction(() => window.calls.includes('OpenShell tools-2'))
+  assert.equal(await dialog.getByRole('alert').count(), 0)
+  assert.deepEqual(await calls('Restart'), ['RestartMachine tools-1'])
+  assert.deepEqual(errors, [])
+})
+
+test('Guest Health follows a start without a refresh', async t => {
+  const { page, errors, row, dialog, calls } = await tools(t, { health: 'starting' })
+  const reads = () => page.evaluate(() => window.reads)
+  await page.evaluate(() => {
+    window.reads = 0
+    window.answers.Overview = () => { window.reads++; return structuredClone(window.reply) }
+    window.still = true
+    window.answers.Waking = () => window.still
+  })
+  await row.click()
+  await dialog.getByText('Starting', { exact: true }).waitFor()
+  await page.waitForFunction(() => window.calls.includes('Waking tools-1'))
+  assert.equal(await reads(), 0) // it asks about only this machine
+
+  await page.evaluate(() => { window.still = false; window.reply.machines[0].health = 'ok' })
+  await dialog.getByText('OK', { exact: true }).waitFor()
+  assert.equal(await reads(), 1)
+  const asked = (await calls('Waking')).length
+  await page.waitForTimeout(3500)
+  assert.equal((await calls('Waking')).length, asked)
+  assert.deepEqual(errors, [])
 })

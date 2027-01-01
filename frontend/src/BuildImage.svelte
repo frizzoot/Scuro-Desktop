@@ -4,10 +4,11 @@
   import Icon from './Icon.svelte'
   import { desktop, memory, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
 
-  let { data, refresh, rebuild = '', createWithImage, close }: {
+  let { data, refresh, rebuild = '', restart, createWithImage, close }: {
     data: Overview,
     refresh: () => Promise<void>,
     rebuild?: string, // an installed image that needs a new build
+    restart?: { label: string, run: () => void }, // the running machine that needs it
     createWithImage: (image: string) => void,
     close: () => void,
   } = $props()
@@ -47,6 +48,7 @@
     return 'existing'
   })
   const readyImage = $derived(buildOutcome === 'installed' || buildOutcome === 'updated')
+  const restartable = $derived(buildOutcome === 'updated' && !!restart && review?.name === rebuild)
   const kernelProblem = $derived(review?.kernel_problem || (review?.kernel.kind === 'cpu' && !review.kernel.sha256 ? 'No signed CPU guest kernel is installed for this host.' : ''))
 
   onMount(() => {
@@ -348,6 +350,7 @@
             <strong>{buildOutcome === 'installed' ? 'Image ' + review.name + ' is installed' : buildOutcome === 'updated' ? 'Image ' + review.name + ' was updated' : 'Build opened in a terminal'}</strong>
             <p>{buildOutcome === 'installed'
               ? 'Scuro Desktop sees the new image. You can create a machine with it now.'
+              : restartable ? restart!.label + ' keeps the old build until you restart it.'
               : buildOutcome === 'updated'
                 ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now. A machine that runs keeps the old build until you restart it.'
                 : buildOutcome === 'existing'
@@ -355,7 +358,9 @@
                   : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
             <div class="actions">
               <button type="button" disabled={refreshing} onclick={refreshImages}><Icon name="Refresh" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh Images'}</button>
-              {#if readyImage}
+              {#if restartable}
+                <button type="button" class="primary" onclick={restart!.run}><Icon name="Restart" size={16}/>Restart {restart!.label}</button>
+              {:else if readyImage}
                 <button type="button" class="primary" onclick={() => createWithImage(review!.name)}><Icon name="Add" size={16}/>New Machine with {review.name}</button>
               {/if}
             </div>

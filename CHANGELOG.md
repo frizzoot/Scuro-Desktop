@@ -4,8 +4,11 @@
 
 - **Open Workbench Shell** opens a shell in a machine without an SSH server, in a terminal
   window of its own. For other machines whose policy allows commands from the host, the
-  action is **Open Shell**. If the image is too old, Desktop offers **Review Rebuild**. This
-  needs Scuro v0.1.0-alpha.5.
+  action is **Open Shell**. If the image is too old, Desktop offers **Review Rebuild**, and
+  **Restart** when the image has a new build that the machine does not run yet. This needs
+  Scuro v0.1.0-alpha.5.
+- **Guest Health** changes from **Starting** by itself when the machine answers. Before, it
+  stayed until the next refresh.
 - **New Machine** changes to the policy of the image that you select, and says so. It keeps
   a policy that you selected, and says if it is for another image.
 - Desktop offers SSH only for an image that can have an SSH server. Before, it waited 15

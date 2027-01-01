@@ -101,6 +101,91 @@ func TestOpenShell(t *testing.T) {
 	}
 }
 
+// A machine keeps its old build until it restarts. Another build of the image is
+// then no help, so Desktop must not ask for one again.
+func TestShellNeedsNewBuild(t *testing.T) {
+	const own, before = "new", "old"
+	for name, c := range map[string]struct {
+		agent   any    // of the installed image
+		vault   string // the mode of the vault, or ""
+		saved   bool
+		broken  string // the command that fails
+		says    string
+		rebuild bool
+		restart bool
+	}{
+		"old image":                  {agent: before, saved: true, says: "is too old to open a shell. Build the image again, then restart Tools.", rebuild: true},
+		"old image and sealed vault": {agent: before, vault: "sealed", saved: true, says: "Build the image again, then upgrade Tools.", rebuild: true},
+		"image without an agent":     {saved: true, says: "Build the image again", rebuild: true},
+		"built again":                {agent: own, saved: true, says: "has a new build, but Tools still runs the old one. Restart Tools, then open the shell.", restart: true},
+		"plain vault":                {agent: own, vault: "plain", saved: true, says: "Restart Tools", restart: true},
+		"sealed vault":               {agent: own, vault: "sealed", saved: true, says: "the encrypted vault of Tools opens only with the old one. Stop Tools, then select Open Upgrade"},
+		"machine that is not saved":  {agent: own, says: "Restart Tools"},
+		"no version":                 {agent: own, saved: true, broken: "version", says: "Build the image again", rebuild: true},
+		"no images":                  {agent: own, saved: true, broken: "image", says: "Build the image again", rebuild: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			vm := workbench("ready")
+			if !c.saved {
+				vm.Definition = ""
+			}
+			s, h := local(t, vm)
+			h.images, h.features = toolImages, []string{execTerminal}
+			if c.vault != "" {
+				h.vaults = []object{{"name": "other", "mode": "sealed"}, {"name": "dev", "mode": c.vault}}
+			}
+			r := ref(t, s, "dev")
+			h.before = func(args []string) *result {
+				answer := reply(object{"schema_version": 1, "name": "dev", "ready": false, "reason": "unsupported"})
+				switch {
+				case args[0] == c.broken:
+					answer = fail("Broken")
+				case args[0] == "version":
+					answer = reply(object{"version": "v0.1.0", "agent_sha256": own})
+				case args[0] == "image":
+					image := object{"name": "workbench"}
+					if c.agent != nil {
+						image["agent_sha256"] = c.agent
+					}
+					answer = reply(object{"schema_version": 1, "images": []object{{"name": "debian", "agent_sha256": own}, image}})
+				default:
+					answer.exit = 1
+				}
+				return &answer
+			}
+			l := s.OpenShell(r)
+			if !strings.Contains(l.Error, c.says) || (l.Rebuild == "workbench") != c.rebuild || l.Restart != c.restart {
+				t.Fatalf("%+v", l)
+			}
+		})
+	}
+}
+
+func TestWaking(t *testing.T) {
+	starting := workbench("unknown")
+	starting.Health = "starting"
+	other := starting
+	other.Name, other.Instance, other.Definition = "two", "boot-b", "def-2"
+	s, h := local(t, starting, other)
+	refs := []string{ref(t, s, "dev"), ref(t, s, "two")}
+	if !s.Waking(refs) {
+		t.Error("both have not answered")
+	}
+	h.before = func([]string) *result { r := fail("Broken"); return &r }
+	if !s.Waking(refs) {
+		t.Error("a failed check is no answer")
+	}
+	h.before = nil
+	h.set(func() { h.vms[1].Health = "ok" })
+	if s.Waking(refs) || !s.Waking(refs[:1]) {
+		t.Error("one answered")
+	}
+	h.set(func() { h.vms[0].Instance = "boot-c" })
+	if s.Waking(refs[:1]) {
+		t.Error("another boot")
+	}
+}
+
 // A copy over SSH cannot work with an image that has no server.
 func TestCopyWithoutServer(t *testing.T) {
 	for commands, want := range map[bool]string{true: overHost, false: ""} {

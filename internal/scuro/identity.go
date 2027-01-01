@@ -30,6 +30,7 @@ type identity struct {
 	definition string
 	actions    []Action
 	ports      []int // that this host can reach
+	sealed     bool  // its vault opens only with the build that it recorded
 }
 
 // Action is an operation on one existing VM.

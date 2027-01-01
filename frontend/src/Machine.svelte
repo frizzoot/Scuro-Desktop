@@ -322,6 +322,7 @@
     })
     if (wanted === 'shell') void terminal('shell')
     if (wanted === 'remove') void review()
+    if (wanted === 'restart' && m.actions.includes('restart')) run('restart')
     if (connect && m.actions.includes('terminal')) void check(true)
     return () => { alive = false }
   })
@@ -533,7 +534,8 @@
   {#if saved}<div class={['notice', { warning: saved.error }]} role={saved.error ? 'alert' : 'status'}>{saveText(m, saved)}</div>{/if}
   {#if launch?.error}
     <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}
-      {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => rebuild!(launch!.rebuild!)}>Review Rebuild</button></div>{/if}</div>
+      {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => rebuild!(launch!.rebuild!)}>Review Rebuild</button></div>
+      {:else if launch.restart}<div class="actions"><button disabled={busy} onclick={() => { launch = undefined; run('restart') }}>Restart {name}</button></div>{/if}</div>
   {/if}
   {#if removal?.error}<div class="notice warning" role="alert">{removal.error}</div>{/if}
   {#if words && !confirming && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}

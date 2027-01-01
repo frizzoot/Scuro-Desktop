@@ -201,8 +201,13 @@ then type `~~.` to leave.
 
 The shell needs Scuro v0.1.0-alpha.5 and an image that was built with it or a later
 version. For an older image, Desktop says so and offers **Review Rebuild**. It opens the
-[review of a new build](#build-an-image) of the same recipe. After the build, restart
-the machine to use it.
+[review of a new build](#build-an-image) of the same recipe. A machine keeps its old build
+until it restarts. So after the build, select **Restart** in the same window. If you open the
+shell before that, Desktop offers the restart and no second build.
+
+A machine with an encrypted vault also keeps the old build after a restart, because its
+vault opens only with that build. Stop the machine, and then
+[upgrade it](#upgrade-scuro).
 
 ### Logs and the console
 
@@ -637,11 +642,11 @@ Closing the window leaves the machines running. For the full inventory, check th
 `scuro report -json` returns schema version 2. If that report is unavailable,
 the desktop can still show machines and host checks.
 
-The desktop reads the host at startup, on refresh and after a change. Scuro
-manages the machines, policies and storage. If you close the window during a
-change or a copy, the desktop asks first. The change continues without the
-window, but the copy stops. The desktop does not install Scuro or run a separate
-management service.
+The desktop reads the host at startup, on refresh and after a change. After the start of a
+machine, it also asks Scuro every few seconds if the machine answers, and then updates
+**Guest Health**. Scuro manages the machines, policies and storage. If you close the window
+during a change or a copy, the desktop asks first. The change continues without the window,
+but the copy stops. The desktop does not install Scuro or run a separate management service.
 
 On Windows, drag the header to move the window. Double-click the header
 to maximize the window or restore its size. Drag an edge or a corner to

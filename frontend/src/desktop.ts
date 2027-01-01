@@ -793,6 +793,7 @@ interface Bridge {
   CheckSSH(ref: string): Promise<{ ready: boolean, ended: boolean, detail: string }>
   OpenTerminal(ref: string): Promise<Launch>
   OpenShell(ref: string): Promise<Launch>
+  Waking(refs: string[]): Promise<boolean>
   OpenConsole(ref: string): Promise<Launch>
   OpenLogs(ref: string): Promise<Launch>
   OpenDashboard(): Promise<Launch>
@@ -843,6 +844,7 @@ interface Bridge {
 export interface Launch {
   error: string, command: string
   rebuild?: string // the image with an agent that is too old for a shell
+  restart?: boolean // the image has a new build, which the machine does not run yet
 }
 
 declare global {
