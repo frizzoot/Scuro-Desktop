@@ -92,7 +92,7 @@ func (c scope) tooOld(id identity) ShellLaunch {
 }
 
 // newAgent tells if the installed build of an image has the agent of this Scuro, and
-// if Scuro could say it.
+// if Scuro could say it. It cannot for an image that it does not find or cannot read.
 func (c scope) newAgent(image string) (current, known bool) {
 	var own struct {
 		Agent string `json:"agent_sha256"`
@@ -111,9 +111,9 @@ func (c scope) newAgent(image string) (current, known bool) {
 		return false, false
 	}
 	for _, i := range list.Images {
-		if string(i.Name) == image {
-			return i.Error == "" && i.Agent == own.Agent, true
+		if string(i.Name) == image && i.Error == "" {
+			return i.Agent == own.Agent, true
 		}
 	}
-	return false, true
+	return false, false
 }

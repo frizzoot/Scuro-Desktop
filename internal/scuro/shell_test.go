@@ -120,6 +120,8 @@ func TestShellNeedsNewBuild(t *testing.T) {
 		vault   string // the mode of the vault, or ""
 		saved   bool
 		broken  string // the command that fails
+		fault   string // why Scuro cannot read the image
+		missing bool   // the list does not have the image
 		says    string
 		rebuild bool
 		restart bool
@@ -133,6 +135,8 @@ func TestShellNeedsNewBuild(t *testing.T) {
 		"machine that is not saved":  {agent: own, says: "Restart Tools"},
 		"no version":                 {agent: own, saved: true, broken: "version", says: "Could not verify if the image workbench has a newer one"},
 		"no images":                  {agent: own, saved: true, broken: "image", says: "Could not verify if the image workbench has a newer one"},
+		"image that is not readable": {saved: true, fault: "the manifest cannot be read", says: "Could not verify if the image workbench has a newer one. Try again."},
+		"image that is missing":      {saved: true, missing: true, says: "Could not verify if the image workbench has a newer one. Try again."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			vm := workbench("ready")
@@ -157,7 +161,14 @@ func TestShellNeedsNewBuild(t *testing.T) {
 					if c.agent != nil {
 						image["agent_sha256"] = c.agent
 					}
-					answer = reply(object{"schema_version": 1, "images": []object{{"name": "debian", "agent_sha256": own}, image}})
+					if c.fault != "" {
+						image["error"] = c.fault
+					}
+					images := []object{{"name": "debian", "agent_sha256": own}, image}
+					if c.missing {
+						images = images[:1]
+					}
+					answer = reply(object{"schema_version": 1, "images": images})
 				default:
 					answer.exit = 1
 				}
