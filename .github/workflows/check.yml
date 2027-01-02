@@ -3,13 +3,13 @@ name: Check desktop
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, test/macos-ci]
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
