@@ -1,10 +1,10 @@
 import type { Attempt } from './activity'
 
-// Wails writes to the clipboard on both systems. A webview can refuse it.
-export function toClipboard(text: string): Promise<boolean> {
-  const runtime = (window as Window & { runtime?: { ClipboardSetText(text: string): Promise<boolean> } }).runtime
-  return runtime ? runtime.ClipboardSetText(text).catch(() => false) : Promise.resolve(false)
-}
+// Wails writes to the clipboard on each system, and reads it. A webview can refuse it.
+interface Clipboard { ClipboardSetText(text: string): Promise<boolean>, ClipboardGetText(): Promise<string> }
+const clipboard = () => (window as Window & { runtime?: Clipboard }).runtime
+export const toClipboard = async (text: string): Promise<boolean> => clipboard()?.ClipboardSetText(text).catch(() => false) ?? false
+export const fromClipboard = async (): Promise<string> => clipboard()?.ClipboardGetText().catch(() => '') ?? ''
 
 export const pages = ['Home', 'Machines', 'Network', 'Assets', 'Access', 'Host', 'Settings'] as const
 export type Page = typeof pages[number]
@@ -14,7 +14,7 @@ export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume' | 'block-
 export interface Machine {
   // Names this boot or saved definition for a request. Empty if unavailable.
   ref: string
-  actions: (Action | 'terminal' | 'shell' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove' | 'watch')[]
+  actions: (Action | 'terminal' | 'shell' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove' | 'watch' | 'embed')[]
   name: string
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
@@ -533,6 +533,38 @@ export interface LiveBudget {
   more: number // destinations that are not in the list
 }
 
+// A terminal in Live View. Scuro reads what the machine prints, so this is only text
+// with styles. Lines has those that changed since the cursor.
+export interface TerminalView {
+  error: Problem | null
+  cursor: string
+  state: 'opening' | 'open' | 'ended' | 'failed' // failed: the last screen can say why
+  message: string // how it ended
+  cols: number
+  rows: number
+  lines: TerminalLine[]
+  at: { row: number, col: number, visible: boolean } // the cursor of the program
+  history: number
+  back: number // how many lines the view is above the newest
+  full_screen: boolean
+}
+export interface TerminalLine { row: number, runs: TerminalRun[], wraps: boolean }
+export interface TerminalRun {
+  text: string
+  cols: number
+  fg: string // empty, a number of the palette, or #rrggbb
+  bg: string
+  bold?: boolean, dim?: boolean, italic?: boolean, underline?: boolean, inverse?: boolean, strike?: boolean
+}
+// One action of the user in it. Only one of its parts is used.
+export interface TerminalInput {
+  text?: string
+  paste?: string
+  key?: string, ctrl?: boolean, alt?: boolean, shift?: boolean
+  scroll?: number // to earlier lines, or to later ones if negative
+  size?: { cols: number, rows: number }
+}
+
 // All running machines of this account, only for information.
 export interface AllActivity {
   missing: string
@@ -826,6 +858,7 @@ export interface Closing {
   change: string
   copying: string
   vault_job?: string
+  terminal?: string // the label of the machine with a terminal in Live View
   distribution: string
   machines: { ref: string, name: string, label: string }[]
 }
@@ -893,6 +926,10 @@ interface Bridge {
   ReviewRule(site: string, action: SiteAction): Promise<Comparison>
   Live(ref: string, cursor: string): Promise<Live>
   EndLive(ref: string): Promise<void>
+  StartTerminal(ref: string, ssh: boolean, cols: number, rows: number): Promise<Launch & { id: string }>
+  Terminal(id: string, cursor: string): Promise<TerminalView>
+  TypeInTerminal(id: string, input: TerminalInput[]): Promise<string>
+  EndTerminal(id: string): Promise<void>
   BlockNetwork(ref: string, block: boolean): Promise<Outcome>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>

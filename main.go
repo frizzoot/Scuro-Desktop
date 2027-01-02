@@ -94,6 +94,19 @@ func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
 // Live waits for news of Live View, so it can take as long as 20 seconds.
 func (d *Desktop) Live(ref, cursor string) scuro.Live { return d.session.Live(ref, cursor) }
 func (d *Desktop) EndLive(ref string)                 { d.session.EndLive(ref) }
+
+// Terminal waits for news of the terminal in Live View, as Live does.
+func (d *Desktop) Terminal(id, cursor string) scuro.TerminalView {
+	return d.session.Terminal(id, cursor)
+}
+func (d *Desktop) StartTerminal(ref string, ssh bool, cols, rows int) scuro.TerminalStart {
+	return d.session.StartTerminal(ref, ssh, cols, rows)
+}
+func (d *Desktop) TypeInTerminal(id string, input []scuro.TerminalInput) string {
+	return d.session.TypeInTerminal(id, input)
+}
+func (d *Desktop) EndTerminal(id string) { d.session.EndTerminal(id) }
+
 func (d *Desktop) BlockNetwork(ref string, block bool) scuro.Outcome {
 	return d.session.BlockNetwork(ref, block)
 }

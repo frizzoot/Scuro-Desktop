@@ -54,6 +54,7 @@ type sshServer struct {
 	stuck   chan struct{} // nothing reads the requests until it is closed
 	pipes   []*fakePipe
 	kept    []string          // commands that outlast the connection
+	typed   string            // into the standard input of commands
 	files   map[string]string // that the sessions made, as long as they are there
 	waiting int               // files that a command in a terminal did not take yet
 	sent    int               // files that the sessions made
@@ -98,9 +99,9 @@ func remoteSession(t *testing.T) (*Session, *fakeSSH) {
 	s.held = func(stop context.Context, limit time.Duration, argv []string) result {
 		return f.exec(stop, limit, argv)
 	}
-	s.stream = func(ctx context.Context, argv []string, read func(io.Reader)) result {
+	s.stream = func(ctx context.Context, argv []string, use streamUser) result {
 		r := f.exec(ctx, 0, argv)
-		read(strings.NewReader(string(r.stdout)))
+		use(strings.NewReader(string(r.stdout)), io.Discard)
 		return r
 	}
 	return s, f
@@ -322,6 +323,9 @@ func (h *sshServer) serve(p *fakePipe) {
 			delete(files, q.ID)
 			delete(kept, q.ID)
 			send(object{"record": "end", "id": q.ID})
+			continue
+		case len(q.Data) > 0 && inputs[q.ID] != nil:
+			h.set(func() { h.typed += string(q.Data) })
 			continue
 		case q.Close && inputs[q.ID] != nil:
 			close(inputs[q.ID])
@@ -695,10 +699,11 @@ func TestRemoteStreamAndFiles(t *testing.T) {
 	s.mu.Unlock()
 	stop, cancel := context.WithCancel(t.Context())
 	got := ""
-	r := c.route.stream(stop, scuro("forever"), func(out io.Reader) {
+	r := c.route.stream(stop, scuro("forever"), func(out io.Reader, in io.Writer) {
 		b := make([]byte, 100)
 		n, _ := out.Read(b)
 		got = string(b[:n])
+		io.WriteString(in, strings.Repeat("x", dataPart)+"end\n")
 		cancel()
 		if n, err := out.Read(b); err != io.EOF {
 			_ = n // the last words of the command can still come
@@ -709,6 +714,9 @@ func TestRemoteStreamAndFiles(t *testing.T) {
 	}
 
 	one := f.hosts["192.0.2.1"]
+	if one.typed != strings.Repeat("x", dataPart)+"end\n" {
+		t.Errorf("%d bytes of input arrived", len(one.typed))
+	}
 	path, remove, problem := c.route.stage(c.ctx, stagedPolicy, []byte(`{"a":1}`))
 	if problem != "" || one.files[path] != `{"a":1}` || filepath.Base(path) != "policy.json" {
 		t.Errorf("%q %q", path, problem)

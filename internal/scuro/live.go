@@ -163,6 +163,47 @@ type liveRecord struct {
 	} `json:"end"`
 }
 
+// news counts the changes of something that the page follows, and wakes the
+// requests that wait for the next one. The mutex of the session guards it.
+type news struct {
+	rev     int
+	changed chan struct{} // closed with the next change
+}
+
+func newNews() news { return news{rev: 1, changed: make(chan struct{})} }
+
+func (n *news) next() {
+	n.rev++
+	close(n.changed)
+	n.changed = make(chan struct{})
+}
+
+// await calls look with the mutex held, now and after each change, until look
+// returns true or the page had to wait too long. It returns false if ctx ended.
+// Call it with the mutex held.
+func (s *Session) await(ctx context.Context, n *news, look func() bool) bool {
+	limit := time.NewTimer(liveAnswer)
+	defer limit.Stop()
+	for !look() {
+		changed, over := n.changed, false
+		s.mu.Unlock()
+		select {
+		case <-changed:
+		case <-limit.C:
+			over = true
+		case <-ctx.Done():
+		}
+		s.mu.Lock()
+		if over {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // part is one part of the view with the change that it came with.
 type part[T any] struct {
 	rev   int
@@ -182,8 +223,8 @@ func (p *part[T]) set(rev int, value *T) {
 	}
 }
 
-// live is an open Live View. The mutex of the session guards the fields below
-// news.
+// live is an open Live View. The mutex of the session guards the fields from news
+// on.
 type live struct {
 	num  int // tells the cursors of two views apart
 	c    scope
@@ -191,11 +232,10 @@ type live struct {
 	ctx  context.Context
 	stop context.CancelFunc
 
-	news    chan struct{} // closed with the next change
-	waiting int           // requests of the page
+	news    news
+	waiting int // requests of the page
 	idle    *time.Timer
 
-	rev      int // the number of changes
 	state    string
 	reason   string
 	at       time.Time
@@ -240,30 +280,15 @@ func (s *Session) Live(ref, cursor string) Live {
 			w.idle.Reset(liveIdle)
 		}
 	}()
-	limit := time.NewTimer(liveAnswer)
-	defer limit.Stop()
-	for {
-		out, changed := w.since(cursor)
-		if changed {
-			return out
-		}
-		news := w.news
-		s.mu.Unlock()
-		over := false
-		select {
-		case <-news:
-		case <-limit.C:
-			over = true
-		case <-w.ctx.Done():
-		}
-		s.mu.Lock()
-		if over {
-			return out
-		}
-		if w.ctx.Err() != nil {
-			return Live{Error: &Problem{kindGone, "Live View is closed."}}
-		}
+	var out Live
+	open := s.await(w.ctx, &w.news, func() (changed bool) {
+		out, changed = w.since(cursor)
+		return changed
+	})
+	if !open {
+		return Live{Error: &Problem{kindGone, "Live View is closed."}}
 	}
+	return out
 }
 
 // EndLive closes Live View. The machine keeps running.
@@ -284,6 +309,9 @@ func watchable(vms []Machine, ids []identity, features []string) {
 		}
 		if slices.Contains(features, watchJSON) {
 			id.actions = append(id.actions, Watch)
+			if slices.Contains(features, terminalScreen) {
+				id.actions = append(id.actions, Embed)
+			}
 		}
 		if slices.Contains(features, vmNetwork) {
 			id.actions = append(id.actions, map[bool]Action{false: BlockNetwork, true: RestoreNetwork}[slices.Contains(vms[i].Blocks, "vm")])
@@ -303,7 +331,7 @@ func (s *Session) watch(c scope, id identity) *live {
 		s.live.close()
 	}
 	s.lives++
-	w := &live{num: s.lives, c: c, id: id, news: make(chan struct{}), rev: 1, state: liveOpening, sites: map[string]site{}}
+	w := &live{num: s.lives, c: c, id: id, news: newNews(), state: liveOpening, sites: map[string]site{}}
 	w.ctx, w.stop = context.WithCancel(c.ctx)
 	w.idle = time.AfterFunc(liveIdle, func() {
 		s.mu.Lock()
@@ -336,22 +364,20 @@ func (w *live) since(cursor string) (Live, bool) {
 	if n, _ := fmt.Sscanf(cursor, "%d.%d.%d", &num, &rev, &at); n != 3 || num != w.num {
 		rev, at = 0, -1
 	}
-	out := Live{Cursor: fmt.Sprintf("%d.%d.%d", w.num, w.rev, w.log.end), State: w.state, Reason: w.reason, Again: w.again, LogProblem: w.logError,
+	out := Live{Cursor: fmt.Sprintf("%d.%d.%d", w.num, w.news.rev, w.log.end), State: w.state, Reason: w.reason, Again: w.again, LogProblem: w.logError,
 		VM: w.vm.since(rev), Use: w.use.since(rev), Network: w.network.since(rev), Budget: w.budget.since(rev), Controls: w.controls.since(rev), Log: w.log.since(at)}
 	if !w.at.IsZero() {
 		out.At = w.at.Unix()
 	}
-	return out, rev != w.rev
+	return out, rev != w.news.rev
 }
 
 // update makes one change and tells the page. Call it without the mutex.
 func (w *live) update(change func(rev int)) {
 	w.c.s.mu.Lock()
 	defer w.c.s.mu.Unlock()
-	w.rev++
-	change(w.rev)
-	close(w.news)
-	w.news = make(chan struct{})
+	change(w.news.rev + 1)
+	w.news.next()
 }
 
 // pause waits before the next try. It reports false when the view is closed.
@@ -401,7 +427,7 @@ func (w *live) status() (records, over bool, reason string) {
 	quiet := time.AfterFunc(probeLimit, cancel)
 	defer quiet.Stop()
 	bad := false
-	r := w.c.route.stream(ctx, scuro("watch", "-json", "-stdin-cancel", "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
+	r := w.c.route.stream(ctx, scuro("watch", "-json", "-stdin-cancel", "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader, _ io.Writer) {
 		lines := bufio.NewScanner(out)
 		lines.Buffer(nil, recordLimit)
 		for lines.Scan() {
@@ -519,7 +545,7 @@ func (w *live) follow(ctx context.Context) {
 				w.update(func(int) { w.logError = "" })
 			}
 		})
-		r := w.c.route.stream(ctx, scuro("logs", "-f", "-stdin-cancel", "-n", logBegin, "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
+		r := w.c.route.stream(ctx, scuro("logs", "-f", "-stdin-cancel", "-n", logBegin, "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader, _ io.Writer) {
 			buffer := make([]byte, 32<<10)
 			for {
 				n, err := out.Read(buffer)

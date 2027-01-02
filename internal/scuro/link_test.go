@@ -3,6 +3,7 @@ package scuro
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"sync"
@@ -57,7 +58,7 @@ func TestLinkStopsReading(t *testing.T) {
 		stop, cancel := context.WithCancel(t.Context())
 		time.AfterFunc(time.Second, cancel)
 		at = time.Now()
-		if r := l.stream(stop, []string{"watch"}, func(out io.Reader) { io.Copy(io.Discard, out) }); !r.unstarted || time.Since(at) != time.Second {
+		if r := l.stream(stop, []string{"watch"}, func(out io.Reader, _ io.Writer) { io.Copy(io.Discard, out) }); !r.unstarted || time.Since(at) != time.Second {
 			t.Errorf("a stream in the queue: %+v after %v", r, time.Since(at))
 		}
 		if _, _, problem := l.store(stop, sessionRequest{Folder: true}); problem == "" {
@@ -84,6 +85,59 @@ func TestLinkStopsReading(t *testing.T) {
 	})
 }
 
+// What a user types waits for the host, keeps its order and ends with the connection.
+func TestLinkInputWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const parts = 3 * queueLimit
+		var typed strings.Builder
+		more, pause := make(chan struct{}), parts/3
+		l := quietLink(t, func(in io.Reader) {
+			for lines := bufio.NewScanner(in); lines.Scan(); {
+				var q sessionRequest
+				if json.Unmarshal(lines.Bytes(), &q); len(q.Data) == 0 {
+					continue
+				}
+				if typed.Write(q.Data); typed.Len() == pause {
+					<-more
+				}
+			}
+		})
+		want := ""
+		r := l.stream(t.Context(), []string{"terminal"}, func(_ io.Reader, in io.Writer) {
+			time.AfterFunc(time.Second, func() { close(more) })
+			at := time.Now()
+			for i := range parts {
+				text := string(rune('a' + i%26))
+				if n, err := in.Write([]byte(text)); n != 1 || err != nil {
+					t.Fatalf("%d: %d %v", i, n, err)
+				}
+				want += text
+			}
+			if took := time.Since(at); took != time.Second {
+				t.Errorf("the queue has no limit for input: %v", took)
+			}
+			synctest.Wait()
+			if typed.String() != want {
+				t.Errorf("got %q", typed.String())
+			}
+
+			more, pause = make(chan struct{}), typed.Len()+1
+			at = time.Now()
+			for err := error(nil); err == nil; {
+				_, err = in.Write([]byte("x"))
+			}
+			if took := time.Since(at); took != linkGrace {
+				t.Errorf("the input ended after %v", took)
+			}
+			close(more)
+		})
+		if r.problem != lostLink || r.unstarted {
+			t.Errorf("%+v", r)
+		}
+		<-l.ended
+	})
+}
+
 // The same for a host that reads each request and answers none.
 func TestLinkStopsAnswering(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -98,7 +152,7 @@ func TestLinkStopsAnswering(t *testing.T) {
 		stop, cancel := context.WithCancel(t.Context())
 		time.AfterFunc(time.Second, cancel)
 		at := time.Now()
-		if r := l.stream(stop, []string{"watch"}, func(out io.Reader) { io.Copy(io.Discard, out) }); r.problem != lostLink || r.unstarted || time.Since(at) != time.Second+stopWait+linkGrace {
+		if r := l.stream(stop, []string{"watch"}, func(out io.Reader, _ io.Writer) { io.Copy(io.Discard, out) }); r.problem != lostLink || r.unstarted || time.Since(at) != time.Second+stopWait+linkGrace {
 			t.Errorf("a stream: %+v after %v", r, time.Since(at))
 		}
 		synctest.Wait()
@@ -142,7 +196,7 @@ func TestRemoteStopsAnswering(t *testing.T) {
 				s.mu.Unlock()
 				stop, cancel := context.WithCancel(t.Context())
 				live := after(func() result {
-					return c.route.stream(stop, scuro("forever"), func(out io.Reader) { io.Copy(io.Discard, out) })
+					return c.route.stream(stop, scuro("forever"), func(out io.Reader, _ io.Writer) { io.Copy(io.Discard, out) })
 				})
 				synctest.Wait()
 				one.set(func() { silence(one) })

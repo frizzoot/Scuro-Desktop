@@ -97,3 +97,13 @@ test('without a question, no dialog opens', async t => {
   assert.equal(await question.count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('the question names the machine with a terminal in Live View', async t => {
+  const { page, errors, question, button, ask, calls } = await open(t, { terminal: 'Development' })
+  await ask()
+  await question.getByText('The terminal of Development in Live View closes with the window, and the programs that run in it stop.').waitFor()
+  await button('Cancel').click()
+  await page.locator('dialog.closing').waitFor({ state: 'detached' })
+  assert.deepEqual(await calls(), [])
+  assert.deepEqual(errors, [])
+})

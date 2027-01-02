@@ -1,0 +1,51 @@
+{
+  "command": [
+    "scuro",
+    "session",
+    "-json"
+  ],
+  "status": 0,
+  "lines": [
+    {
+      "schema_version": 1,
+      "record": "ready",
+      "user": "user",
+      "uid": 1000
+    },
+    {
+      "schema_version": 1,
+      "record": "output",
+      "id": 1,
+      "stdout": "eyJzY2hlbWFfdmVyc2lvbiI6MSwidm1zIjpbXX0K"
+    },
+    {
+      "schema_version": 1,
+      "record": "output",
+      "id": 1,
+      "stderr": "V2FybmluZzogQW4gZXhhbXBsZQo="
+    },
+    {
+      "schema_version": 1,
+      "record": "end",
+      "id": 1,
+      "exit": 0
+    },
+    {
+      "schema_version": 1,
+      "record": "stored",
+      "id": 2,
+      "path": "/run/user/1000/scuro-session-1/2/policy.json"
+    },
+    {
+      "schema_version": 1,
+      "record": "end",
+      "id": 2
+    },
+    {
+      "schema_version": 1,
+      "record": "end",
+      "id": 3,
+      "error": "A session cannot start another session"
+    }
+  ]
+}

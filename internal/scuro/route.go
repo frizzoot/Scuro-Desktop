@@ -20,9 +20,9 @@ type route interface {
 	// held runs a program that ends by itself when its standard input closes. That
 	// happens when stop ends, and also when Desktop ends for any reason.
 	held(stop context.Context, limit time.Duration, argv []string) result
-	// stream is held for a program that prints until it is stopped. read gets the
-	// output while the program runs.
-	stream(stop context.Context, argv []string, read func(io.Reader)) result
+	// stream is held for a program that prints until it is stopped. use gets the
+	// output while the program runs, and can write to its standard input.
+	stream(stop context.Context, argv []string, use streamUser) result
 	// open starts a program of the host in a terminal on this computer.
 	open(argv []string) error
 
@@ -49,6 +49,10 @@ type route interface {
 	kind() string
 	phrases() phrases
 }
+
+// streamUser works with a program while it runs. An error of in says only that the
+// program does not read any more. The end of out says it too.
+type streamUser func(out io.Reader, in io.Writer)
 
 // phrases are the sentences that depend on the route.
 type phrases struct {

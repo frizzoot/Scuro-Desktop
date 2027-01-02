@@ -79,7 +79,7 @@ func TestHeld(t *testing.T) {
 func TestStream(t *testing.T) {
 	stop, cancel := context.WithCancel(t.Context())
 	var got []string
-	r := stream(stop, []string{"sh", "-c", "echo one; cat; echo two; echo cleaned up >&2; exit 130"}, func(out io.Reader) {
+	r := stream(stop, []string{"sh", "-c", "echo one; cat; echo two; echo cleaned up >&2; exit 130"}, func(out io.Reader, in io.Writer) {
 		lines := bufio.NewScanner(out)
 		for lines.Scan() {
 			got = append(got, lines.Text())
@@ -89,11 +89,20 @@ func TestStream(t *testing.T) {
 	if r.exit != 130 || r.stderr != "cleaned up\n" || !slices.Equal(got, []string{"one", "two"}) {
 		t.Fatalf("%+v %q", r, got)
 	}
+	// What use writes is the input of the command.
+	r = stream(t.Context(), []string{"sh", "-c", "read a; echo got $a; cat >/dev/null"}, func(out io.Reader, in io.Writer) {
+		io.WriteString(in, "hello\n")
+		text, _ := bufio.NewReader(out).ReadString('\n')
+		got = append(got, text)
+	})
+	if r.exit != 0 || got[2] != "got hello\n" {
+		t.Fatalf("%+v %q", r, got)
+	}
 	// Without a reader, the command ends too.
-	if r := stream(t.Context(), []string{"sh", "-c", "echo one; cat; echo two; exit 3"}, func(io.Reader) {}); r.exit != 3 {
+	if r := stream(t.Context(), []string{"sh", "-c", "echo one; cat; echo two; exit 3"}, func(io.Reader, io.Writer) {}); r.exit != 3 {
 		t.Fatalf("%+v", r)
 	}
-	if r := stream(t.Context(), []string{"/no/such/program"}, func(io.Reader) { t.Error("there is no output") }); !r.unstarted {
+	if r := stream(t.Context(), []string{"/no/such/program"}, func(io.Reader, io.Writer) { t.Error("there is no output") }); !r.unstarted {
 		t.Fatalf("%+v", r)
 	}
 }

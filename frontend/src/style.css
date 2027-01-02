@@ -785,6 +785,11 @@ dialog:has(> .bounded) { overflow: hidden }
   .network .do:empty { display: none }
   .network .do button { width: auto; margin-left: 4px }
 }
+@container (max-width: 320px) { /* Beside a terminal. */
+  .network li { grid-template-columns: minmax(0, 1fr); row-gap: 2px }
+  .network .seen { text-align: left; padding-left: 14px }
+  .network .seen small { display: inline; margin-left: 8px }
+}
 /* Live View. Each part has its own place and scrolls by itself. */
 .live { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; font-size: 13px }
 .live > * { flex: none }
@@ -829,6 +834,9 @@ dialog:has(> .bounded) { overflow: hidden }
 .live .network .since { padding-top: 7px }
 .live .empty { padding: 7px var(--inset); font: 13px 'Archivo Variable', sans-serif }
 .live :is(.log .text, .list):focus-visible { outline-offset: -2px }
+@container (max-width: 320px) {
+  .live .network .budget li { grid-template-columns: minmax(0, 1fr); row-gap: 0 }
+}
 @container (max-width: 560px) {
   .live .network .do button { padding: 1px 0; margin-left: 14px; min-height: 22px }
   .standing { flex-wrap: wrap }
@@ -837,6 +845,7 @@ dialog:has(> .bounded) { overflow: hidden }
   .standing > small { margin-left: auto; max-width: 50% }
   .panes.both { display: block; overflow: auto }
   .panes.both > .log { height: 190px }
+  .panes.both > .terminal { height: 300px }
   .panes > .divider { display: none }
   .panes.both > .network { display: block; border-top: 1px solid var(--edge) }
   .panes.both .network .list { max-height: 200px }
@@ -844,7 +853,47 @@ dialog:has(> .bounded) { overflow: hidden }
 @media (max-height: 420px) {
   .live, .panes, .panes .log, .rows, .live .network > .rows, .log .text { flex: none }
   .log .text { max-height: 300px }
+  .panes > .terminal { height: 300px }
 }
+/* A terminal in Live View. It is dark in each theme, as programs expect. */
+@font-face {
+  /* Lines, blocks, arrows and other signs, which the web font above does not have. */
+  font-family: 'Terminal Symbols';
+  src: url('./fonts/terminal-symbols.woff2') format('woff2');
+  unicode-range: U+2070-209F, U+2100-2BFF, U+E0A0-E0BF;
+}
+.screen {
+  --term-bg: #101116; --term-fg: #e2e4ea;
+  --t0: #2a2c35; --t1: #e8695f; --t2: #7fc98f; --t3: #dcae5c; --t4: #6c9eea; --t5: #c58ae0; --t6: #5fbfc6; --t7: #c6c9d2;
+  --t8: #7b7f8c; --t9: #ff968b; --t10: #a3e6b1; --t11: #f8d08a; --t12: #98bfff; --t13: #e2b2f5; --t14: #90e2e8; --t15: #ffffff;
+  position: relative; flex: 1 1 0; min-height: 60px; overflow: hidden; cursor: text; border-top: 1px solid var(--edge);
+  background: var(--term-bg); color: var(--term-fg); font: 13px/17px 'JetBrains Mono Variable', 'Terminal Symbols', monospace; font-variant-ligatures: none; font-feature-settings: 'calt' 0;
+}
+.screen:focus { outline: 0 }
+.screen.active { box-shadow: inset 0 0 0 2px var(--accent) }
+.screen .lines { position: absolute; inset: 4px 0 0 var(--inset); user-select: text; white-space: pre }
+.screen .lines > div { height: 17px; width: max-content; min-width: 100% }
+.screen .lines span { display: inline-block; height: 17px; vertical-align: top; overflow: hidden; direction: ltr; unicode-bidi: bidi-override }
+.screen .bold { font-weight: 700 }
+.screen .dim { opacity: .65 }
+.screen .italic { font-style: italic }
+.screen .underline { text-decoration: underline; text-underline-offset: 2px }
+.screen .strike { text-decoration: line-through }
+.screen .underline.strike { text-decoration: underline line-through }
+.screen ::selection { color: #0f1013; background: #98bfff }
+.screen .sample { position: absolute; visibility: hidden; white-space: pre }
+.screen .cursor { position: absolute; width: var(--cell); height: 17px; border: 1px solid var(--term-fg); pointer-events: none }
+.screen.active .cursor { border: 0; background: #fff; mix-blend-mode: difference }
+.screen.ended .cursor { display: none }
+.screen .empty { color: var(--term-fg) }
+/* The place where the webview makes the text of a key. Only the text of an input method shows. */
+.screen textarea { position: absolute; width: 1px; height: 17px; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; opacity: 0; font: inherit; color: var(--term-fg); background: var(--term-bg); white-space: pre; pointer-events: none }
+.screen textarea.composing { width: 50%; opacity: 1; text-decoration: underline }
+.terminal .heading > .close { margin-left: auto; flex: none; padding: 2px 5px; color: var(--sub) }
+.terminal .heading > .more-rows { margin-left: 0 }
+.terminal .heading > .more-rows + .close, .terminal .heading > small + .close { margin-left: auto }
+.terminal > .warning { flex: none; margin: 0; max-width: none; padding: 5px var(--inset); background: var(--field); font-size: 13px }
+.news pre { margin: 6px 0 0; max-height: 120px; overflow: auto; padding: 6px 8px; background: var(--panel); border: 1px solid var(--edge); font: 12px/1.45 var(--mono); white-space: pre }
 code.row { display: block; margin-top: 4px }
 .host-button { --wails-draggable: no-drag; font: inherit; color: inherit; padding: 4px 6px; margin-left: -5px; min-width: 0; text-decoration: underline; text-decoration-color: #ffffff60; text-underline-offset: 4px }
 .host-button:hover { color: var(--bright); background: #ffffff14 }

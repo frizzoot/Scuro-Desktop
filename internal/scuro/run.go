@@ -71,9 +71,9 @@ func held(stop context.Context, limit time.Duration, argv []string) result {
 	return collect(ctx, cmd)
 }
 
-// stream is held for a command that prints until it is stopped. read gets the
-// output while the command runs. The command stops when read returns.
-func stream(stop context.Context, argv []string, read func(io.Reader)) result {
+// stream is held for a command that prints until it is stopped. use gets the
+// output while the command runs. The command stops when use returns.
+func stream(stop context.Context, argv []string, use streamUser) result {
 	ctx, kill := context.WithCancel(context.WithoutCancel(stop))
 	defer kill()
 	cmd := command(ctx, argv)
@@ -93,7 +93,7 @@ func stream(stop context.Context, argv []string, read func(io.Reader)) result {
 		time.AfterFunc(stopWait, kill)
 	}
 	defer context.AfterFunc(stop, end)()
-	read(out)
+	use(out, in)
 	end()
 	_, _ = io.Copy(io.Discard, out)
 	var exit *exec.ExitError

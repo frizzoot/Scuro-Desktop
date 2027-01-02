@@ -2,14 +2,18 @@
   import { tick, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import LiveRows from './LiveRows.svelte'
+  import Terminal from './Terminal.svelte'
   import { clock, type Mark, type NetworkActivityRow, type Seek } from './desktop'
   import { counterText, evidence, gauges, logState, noCounters, resets, scopeName, standing } from './live'
+  import type { LiveTerminal } from './liveTerminal.svelte'
   import { arrangement as view, type Watch } from './watch.svelte'
 
   // One running machine while it works. This only looks: it starts nothing in the
-  // machine, and the machine keeps running when the view closes.
-  let { watch, name, host, busy, mark, seek = $bindable(), review, refresh }: {
-    watch: Watch, name: string, host: string, busy: boolean,
+  // machine by itself, and the machine keeps running when the view closes. A
+  // terminal has the place of the log.
+  let { watch, terminal, shell = $bindable(), ask, close, name, host, busy, mark, seek = $bindable(), review, refresh }: {
+    watch: Watch, terminal: LiveTerminal, shell?: Terminal, // the one on screen
+    ask: (text: string, paste: () => void) => void, close: () => void, name: string, host: string, busy: boolean,
     mark?: Mark, // a rule was reviewed and applied here
     seek?: Seek, // the row that gets the focus after a review
     review: (row: NetworkActivityRow) => void, refresh: () => void,
@@ -23,7 +27,8 @@
   const proof = $derived(evidence(mark, watch.network))
   const waits = $derived(watch.state !== 'live' ? 'Available when Live View is connected' : busy ? 'Wait for the change that is running' : '')
   const logNote = $derived(logState(watch.logProblem || watch.error, watch.log.length > 0))
-  const layouts = [{ id: 'both', label: 'Balanced', icon: 'Split' }, { id: 'network', label: 'Network Only', icon: 'Network' }, { id: 'log', label: 'Console Log Only', icon: 'Logs' }] as const
+  const layouts = $derived([{ id: 'both', label: 'Balanced', icon: 'Split' }, { id: 'network', label: 'Network Only', icon: 'Network' },
+    { id: 'log', ...terminal.shown ? { label: 'Terminal Only', icon: 'Terminal' } as const : { label: 'Console Log Only', icon: 'Logs' } as const }] as const)
 
   // The log follows its end until the user scrolls up.
   let log = $state<HTMLElement>()
@@ -43,18 +48,24 @@
   }
 
   let panes = $state<HTMLElement>()
+  let width = $state(0)
   const limit = (n: number) => Math.round(Math.max(25, Math.min(75, n)))
+  const split = $derived(!terminal.shown ? view.split : view.terminal || limit(Math.max(50, 652 / width * 100)))
+  function divide(part: number) {
+    if (terminal.shown) view.terminal = limit(part)
+    else view.split = limit(part)
+  }
   function drag(event: PointerEvent) {
     const bar = event.currentTarget as HTMLElement
     if (!bar.hasPointerCapture(event.pointerId)) return
     const box = panes!.getBoundingClientRect()
-    view.split = limit((event.clientX - box.left) / box.width * 100)
+    divide((event.clientX - box.left) / box.width * 100)
   }
   function nudge(event: KeyboardEvent) {
-    const to = { ArrowLeft: view.split - 5, ArrowRight: view.split + 5, Home: 25, End: 75 }[event.key]
+    const to = { ArrowLeft: split - 5, ArrowRight: split + 5, Home: 25, End: 75 }[event.key]
     if (to === undefined) return
     event.preventDefault()
-    view.split = limit(to)
+    divide(to)
   }
 </script>
 
@@ -78,10 +89,13 @@
       {/each}
     </div>
   {/if}
-  <div class={['panes', view.layout]} bind:this={panes} style:--split={view.split + '%'}>
-    {#if view.layout !== 'network'}
+  <div class={['panes', view.layout]} bind:this={panes} bind:clientWidth={width} style:--split={split + '%'}>
+    {#if view.layout !== 'network' && terminal.shown}
+      <Terminal {terminal} {name} {ask} {close} bind:this={shell} />
+    {:else if view.layout !== 'network'}
       <section class="log">
         <div class="heading"><h4>Console Log</h4>
+          {#if terminal.message}<small role="status" title={terminal.message}>{terminal.message}</small>{/if}
           {#if logNote}<small class="warning" role="status" title={logNote}>{logNote}</small>{/if}
           {#if !follows}<button class="more-rows" onclick={latest}><Icon name="Down" size={12}/>Latest</button>{/if}</div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -92,9 +106,9 @@
     {/if}
     {#if view.layout === 'both'}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div class="divider" role="separator" aria-orientation="vertical" aria-label="Divider" aria-valuemin="25" aria-valuemax="75" aria-valuenow={view.split} tabindex="0"
+      <div class="divider" role="separator" aria-orientation="vertical" aria-label="Divider" aria-valuemin="25" aria-valuemax="75" aria-valuenow={split} tabindex="0"
         title="Drag to change the width. Double-click to reset it."
-        onpointerdown={e => e.currentTarget.setPointerCapture(e.pointerId)} onpointermove={drag} onkeydown={nudge} ondblclick={() => view.split = 50}></div>
+        onpointerdown={e => e.currentTarget.setPointerCapture(e.pointerId)} onpointermove={drag} onkeydown={nudge} ondblclick={() => { if (terminal.shown) view.terminal = 0; else view.split = 50 }}></div>
     {/if}
     {#if view.layout !== 'log'}
       <div class="network">

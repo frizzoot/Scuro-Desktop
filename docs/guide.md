@@ -210,8 +210,9 @@ connected to the site since the review. To give full access or to block a site, 
 Activity**.
 
 The three buttons at the top right change the layout: **Balanced**, **Network Only** and **Console
-Log Only**. To change the width of the two sides, drag the line between them, or select the line
-and use the arrow keys. A double-click restores the default width.
+Log Only**. While a [terminal](#terminal-in-live-view) is open, the third button is
+**Terminal Only**. To change the width of the two sides, drag the line between them, or select the
+line and use the arrow keys. A double-click restores the default width.
 
 After a restart of the machine in Desktop, Live View switches to the new start automatically. If
 the machine was restarted outside Desktop, for example with `scuro restart`, the old values can
@@ -229,12 +230,48 @@ the next period.
 
 Live View requires Scuro v0.1.0-alpha.5. With an older version, the tab is not available.
 
+#### Terminal in Live View
+
+If you select **Open Shell** or **Open Terminal** while Live View is open, the terminal replaces
+the console log, next to the blocked requests. You can then start a program and check immediately
+which sites it tries to reach. In the other tabs, both actions still open a separate terminal
+window.
+
+The title shows the type of the terminal. **Shell** is a shell that the guest agent starts, and
+**SSH** is an SSH login. Desktop never replaces one with the other. Live View can have only one
+terminal at a time.
+
+While the terminal shows **Active**, all keys are sent to the machine, except these:
+
+| Keys | Effect |
+| --- | --- |
+| Ctrl+] or Ctrl+5 | Leave the terminal, so that Tab moves through the window again. Press the keys twice to send them to the machine |
+| Ctrl+Shift+C | Copy the selected text. On Windows, Ctrl+C also copies if text is selected |
+| Ctrl+Shift+V, Shift+Insert | Paste. On Windows, Ctrl+V also pastes |
+| Shift+Page Up, Shift+Page Down | Scroll to earlier or later lines. The mouse wheel has the same effect |
+
+- To use the terminal again, click in it or select **Use Terminal**.
+- If the text on the clipboard contains a line break, Desktop displays it and asks for
+  confirmation before it pastes, because each line could run as a command.
+- The terminal stays open while you use other tabs or a review. When you close the details of the
+  machine or Desktop, the programs in the terminal are stopped. Desktop asks for confirmation
+  first.
+- Desktop does not save the contents of the terminal, and does not add them to **Activity**.
+- If the connection is lost, the last contents remain visible together with the reason. Desktop
+  never runs a command again automatically.
+
+The terminal in Live View displays text, colors and the cursor, but no images, and it does not
+send mouse clicks to programs. Use a separate terminal window for programs that need them. The
+terminal requires Scuro v0.1.0-alpha.5 on the host. With an older version, both actions open a
+separate window.
+
 ### Open a shell without SSH
 
-**Open Shell** opens a shell in a running machine in a separate terminal window. It uses
-`scuro exec -tty` and does not require an SSH server in the image. For a machine with the
-`workbench` image, the action is named **Open Workbench Shell**. Full-screen programs such as
-`nano` and `less` work in this shell and adapt to the size of the window.
+**Open Shell** opens a shell in a running machine in a separate terminal window, or [in Live
+View](#terminal-in-live-view) if Live View is open. It uses `scuro exec -tty` and does not
+require an SSH server in the image. For a machine with the `workbench` image, the action is named
+**Open Workbench Shell**. Full-screen programs such as `nano` and `less` work in this shell and
+adapt to the size of the window.
 
 The policy of the machine must allow commands from this host. The `workbench` policy allows them.
 For other machines, select **Edit Policy** and allow host commands. The shell runs under the same
@@ -536,8 +573,8 @@ Machines, policies, **Live View**, terminals and file copies then work in the sa
 computer, with these differences:
 
 - Desktop uses one shared connection, which closes when you select another host or close Desktop.
-  Each terminal opens its own connection. If this connection is lost, the terminal closes, but the
-  machine keeps running.
+  The terminal in **Live View** also uses this connection, but a separate terminal window opens
+  its own. If a connection is lost, its terminal closes, but the machine keeps running.
 - If the connection is lost during a change, Scuro completes the change on the host, but Desktop
   cannot confirm the result and shows it as **Unconfirmed**. Desktop never repeats the change.
 - A file copy temporarily needs free disk space on the host, because the files are first saved in

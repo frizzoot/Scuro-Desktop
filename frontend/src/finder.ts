@@ -2,7 +2,7 @@ import { endName, inTerminal, pages, resources, routeKey, type Asked, type Machi
 
 // What a menu or Find can do with one machine. Go says which of these a machine
 // has. The words are the same as in its details.
-export type Command = 'open' | Exclude<Machine['actions'][number], 'boot'>
+export type Command = 'open' | Exclude<Machine['actions'][number], 'boot' | 'embed'>
 export const commands: Record<Command, string> = {
   open: 'Open Details', watch: 'Open Live View', terminal: 'Open Terminal', shell: 'Open Shell', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Resume',

@@ -34,12 +34,12 @@ func (f *fakeStream) finish(r result) {
 // channel of its name.
 func streams(s *Session) (watch, logs chan *fakeStream) {
 	watch, logs = make(chan *fakeStream, 9), make(chan *fakeStream, 9)
-	s.stream = func(stop context.Context, argv []string, read func(io.Reader)) result {
+	s.stream = func(stop context.Context, argv []string, use streamUser) result {
 		in, out := io.Pipe()
 		f := &fakeStream{args: argv[1:], stop: stop, out: out, end: make(chan result, 1)}
 		defer context.AfterFunc(stop, func() { out.Close() })()
 		map[string]chan *fakeStream{"watch": watch, "logs": logs}[f.args[0]] <- f
-		read(in)
+		use(in, io.Discard)
 		in.Close()
 		select {
 		case r := <-f.end:
@@ -395,19 +395,39 @@ func TestTail(t *testing.T) {
 	}
 }
 
-func TestLiveScuro(t *testing.T) {
-	var example struct {
+// streamExample is a real reply of Scuro that comes line by line.
+type streamExample struct {
+	Command []string
+	Lines   []string
+}
+
+func readStream(t *testing.T, name string) (e streamExample) {
+	t.Helper()
+	var file struct {
 		Command []string          `json:"command"`
 		Lines   []json.RawMessage `json:"lines"`
 	}
-	b, err := os.ReadFile(filepath.Join("testdata", "scuro", "watch.json"))
-	if err != nil || json.Unmarshal(b, &example) != nil {
-		t.Fatal(err)
+	b, err := os.ReadFile(filepath.Join("testdata", "scuro", name+".json"))
+	if err != nil || json.Unmarshal(b, &file) != nil {
+		t.Fatal(name, err)
 	}
+	e.Command = file.Command
+	for _, l := range file.Lines {
+		var one bytes.Buffer
+		if err := json.Compact(&one, l); err != nil {
+			t.Fatal(name, err)
+		}
+		e.Lines = append(e.Lines, one.String())
+	}
+	return e
+}
+
+func TestLiveScuro(t *testing.T) {
+	example := readStream(t, "watch")
 	s, _ := onExamples(t)
 	web := machineRef(t, s.Overview(), "web")
 	lines := make(chan string, len(example.Lines))
-	s.stream = func(stop context.Context, argv []string, read func(io.Reader)) result {
+	s.stream = func(stop context.Context, argv []string, use streamUser) result {
 		if argv[1] == "watch" {
 			if problems := differ(example.Command[1:], argv[1:]); !slices.Equal(problems, []string{"new -stdin-cancel"}) {
 				t.Error(problems)
@@ -419,7 +439,7 @@ func TestLiveScuro(t *testing.T) {
 				}
 				out.Close()
 			}()
-			read(in)
+			use(in, io.Discard)
 			return result{}
 		}
 		<-stop.Done()
@@ -427,7 +447,7 @@ func TestLiveScuro(t *testing.T) {
 	}
 	l := s.Live(web, "")
 	next := func(i int) Live {
-		lines <- line(string(example.Lines[i]))
+		lines <- example.Lines[i]
 		for cursor := l.Cursor; cursor == l.Cursor; {
 			l = s.Live(web, cursor)
 		}
@@ -449,7 +469,7 @@ func TestLiveScuro(t *testing.T) {
 		t.Errorf("%+v", l)
 	}
 	allSet(t, *l.Controls)
-	lines <- line(string(example.Lines[3]))
+	lines <- example.Lines[3]
 	if next(4); l.State != liveEnded || !l.Again {
 		t.Errorf("%+v", l)
 	}

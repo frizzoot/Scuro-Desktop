@@ -1,0 +1,139 @@
+{
+  "command": [
+    "scuro",
+    "terminal",
+    "-json",
+    "-cols",
+    "30",
+    "-rows",
+    "3",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 0,
+  "lines": [
+    {
+      "schema_version": 1,
+      "record": "screen",
+      "cols": 30,
+      "rows": 3,
+      "lines": [
+        {
+          "row": 0,
+          "runs": []
+        },
+        {
+          "row": 1,
+          "runs": []
+        },
+        {
+          "row": 2,
+          "runs": []
+        }
+      ],
+      "cursor": {
+        "row": 0,
+        "col": 0,
+        "visible": true
+      },
+      "history": 0,
+      "back": 0,
+      "full_screen": false
+    },
+    {
+      "schema_version": 1,
+      "record": "screen",
+      "cols": 30,
+      "rows": 3,
+      "lines": [
+        {
+          "row": 0,
+          "runs": [
+            {
+              "text": "ann@web",
+              "cols": 7,
+              "fg": "2",
+              "bg": "#010203",
+              "bold": true,
+              "dim": true,
+              "italic": true,
+              "underline": true,
+              "inverse": true,
+              "strike": true
+            },
+            {
+              "text": ":",
+              "cols": 1
+            },
+            {
+              "text": "~",
+              "cols": 1,
+              "fg": "12"
+            },
+            {
+              "text": "$ ",
+              "cols": 2
+            },
+            {
+              "text": "日",
+              "cols": 2
+            },
+            {
+              "text": " xxxxxxxxxxxxxxxx",
+              "cols": 17
+            }
+          ],
+          "wraps": true
+        },
+        {
+          "row": 1,
+          "runs": [
+            {
+              "text": "xxxxxxxxx",
+              "cols": 9
+            }
+          ]
+        }
+      ],
+      "cursor": {
+        "row": 1,
+        "col": 9,
+        "visible": true
+      },
+      "history": 0,
+      "back": 0,
+      "full_screen": false
+    },
+    {
+      "schema_version": 1,
+      "record": "screen",
+      "cols": 30,
+      "rows": 3,
+      "lines": [
+        {
+          "row": 2,
+          "runs": [
+            {
+              "text": "exit",
+              "cols": 4
+            }
+          ]
+        }
+      ],
+      "cursor": {
+        "row": 2,
+        "col": 4,
+        "visible": true
+      },
+      "history": 0,
+      "back": 0,
+      "full_screen": false
+    },
+    {
+      "schema_version": 1,
+      "record": "end",
+      "exit": 0
+    }
+  ]
+}

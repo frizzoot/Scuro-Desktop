@@ -230,15 +230,15 @@ func (r *remote) held(stop context.Context, limit time.Duration, argv []string) 
 	return l.held(stop, limit, argv[1:])
 }
 
-func (r *remote) stream(stop context.Context, argv []string, read func(io.Reader)) result {
+func (r *remote) stream(stop context.Context, argv []string, use streamUser) result {
 	l, separate, problem := r.connect(stop)
 	switch {
 	case separate:
-		return r.alone(stop, argv, func(line []string) result { return r.s.stream(stop, line, read) })
+		return r.alone(stop, argv, func(line []string) result { return r.s.stream(stop, line, use) })
 	case l == nil:
 		return result{problem: problem, unstarted: true}
 	}
-	return l.stream(stop, argv[1:], read)
+	return l.stream(stop, argv[1:], use)
 }
 
 func (r *remote) open(argv []string) error {

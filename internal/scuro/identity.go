@@ -56,6 +56,7 @@ const (
 	CloneMachine Action = "clone"
 	// These depend on the version of Scuro too (watchable).
 	Watch          Action = "watch"
+	Embed          Action = "embed" // a terminal in Live View
 	BlockNetwork   Action = "block-network"
 	RestoreNetwork Action = "restore-network"
 )

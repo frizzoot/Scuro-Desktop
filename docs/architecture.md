@@ -340,6 +340,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
 | `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
 | `Live`, `EndLive` | `scuro watch -json -stdin-cancel -instance ID @NAME` and `scuro logs -f -stdin-cancel -n 300 -instance ID @NAME`, only with the feature `watch.json` | Each record names the same hostname and boot. An `end` record ends the view. Everything else is a lost connection, and the command runs again. Nothing changes. |
+| `StartTerminal`, `Terminal`, `TypeInTerminal`, `EndTerminal` | For a shell, the check of `OpenShell`. Then `scuro terminal -json -instance ID -cols N -rows N [-ssh] @NAME`, only with the feature `terminal.screen` | Each record is a complete screen or a change that fits on the last one. An `end` record ends it, with the exit status of the program. Everything else is a failure. The command never runs again by itself. |
 | `BlockNetwork` | `scuro control network block` or `network restore`, with `-y -json -instance ID @NAME`, only with the feature `control.vm.network` | Exit 0 with `complete`, the same action and the same machine. Exit 1 without a reply changed nothing. Everything else is not confirmed and never sent again. |
 | `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read`. For full access and for **Block**, `scuro policy show -json @NAME` and then the dry run of an edited policy, as in `ReviewEdit` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
@@ -425,6 +426,38 @@ its standard input, because this also works through `wsl.exe`.
   on the rows, such as **Block Network**, remain available.
 - A rule starts from the references of `ReviewRule`, as in the tab **Network Activity**. Live View
   offers only read-only access.
+
+### Terminal in Live View
+
+The output of a machine is not trusted, and the page can send commands that change the host. The page
+therefore never receives the control sequences of a terminal. `scuro terminal` interprets them on
+the host and sends lines of text with colors and styles, which the page displays as text. The page
+contains no terminal emulator, so a machine cannot change the window title, write to the clipboard
+or open a link.
+
+- `terminal.go` checks the size and the styles of each record, and removes control and
+  format characters from the text. It stores only the latest screen. The page requests
+  it with `Terminal(id, cursor)`, as in Live View, and receives the lines that changed. A program
+  with a lot of output therefore cannot fill a queue or delay the page.
+- Only one terminal can be open. It closes when the user closes the details of the machine or the
+  window, opens another terminal or selects another host. Scuro then sends `SIGHUP` to the programs
+  in the terminal, as if a terminal window had closed.
+- The input is a list of actions: text, a key, a paste, a scroll or a new size. Scuro converts them
+  to the bytes that the program expects. The page sends one request at a time, so the input stays
+  in the correct order.
+- `keyOf` in `terminal.ts` decides for each key whether it is for the machine, the page or the
+  operating system. Only the keyboard and the mouse of the user can start an action of the page. The
+  output of the machine cannot.
+- If pasted text contains a line break, the page always displays its first five lines and asks for
+  confirmation.
+- `leaving.svelte.ts` asks for confirmation before the details close while programs can still run.
+  The question before the window closes also mentions the terminal.
+- Desktop never writes the contents of a terminal to the preferences, to **Activity** or to a log.
+- A shell and an SSH login are separate actions. If one of them fails, the page displays the reason
+  and does not try the other one.
+- Desktop includes the fonts of the terminal. `fonts/README.md` describes how the font for lines and
+  symbols was created. A character that is missing in both fonts is displayed in a separate cell, so
+  that the columns stay aligned.
 
 `AllNetworkActivity` reads the same record for each running machine of the
 account, at most four at a time. The page calls it after a read of the host,
@@ -668,7 +701,8 @@ behind. The next edit removes files that are older than two hours.
   draws the window frame. At a fractional display scale the webview rounds the
   page up to whole CSS pixels, so its right and bottom edges can be cut off by
   up to one pixel. The frame is two pixels wide for this reason.
-- Interactive commands run in a terminal outside the webview. Linux uses a
+- Interactive commands run in a terminal outside the webview. Only a shell and a login in a
+  machine can also run in Live View, because Scuro reads their output first. Linux uses a
   fixed list of terminals and passes separate arguments. Windows starts
   `wsl.exe` in a new console. Keep the existing MCP permissions independent of
   desktop operations.

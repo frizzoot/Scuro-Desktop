@@ -19,7 +19,7 @@ type link struct {
 	p *pipe
 
 	mu      sync.Mutex
-	more    *sync.Cond // for queue and closing
+	more    *sync.Cond // for queue, calls and closing
 	queue   []message  // for write, which is the only writer of p.in
 	last    int64
 	calls   map[int64]*call
@@ -50,6 +50,7 @@ type sessionRequest struct {
 	File   *sessionFile `json:"file,omitempty"`
 	Folder bool         `json:"folder,omitempty"`
 	Input  bool         `json:"input,omitempty"` // standard input stays open until Close
+	Data   []byte       `json:"data,omitempty"`  // for the standard input
 	Keep   bool         `json:"keep,omitempty"`  // the command, or the file, outlasts the connection
 	Close  bool         `json:"close,omitempty"`
 	Kill   bool         `json:"kill,omitempty"`
@@ -123,6 +124,7 @@ type call struct {
 // end is for a call that gets no record of its end. l.mu is locked.
 func (l *link) end(c *call) {
 	delete(l.calls, c.id)
+	l.more.Broadcast()
 	c.lost = true
 	close(c.done)
 }
@@ -137,6 +139,7 @@ func (l *link) read(lines *bufio.Scanner) {
 		c := l.calls[r.ID]
 		if r.Kind == "end" {
 			delete(l.calls, r.ID)
+			l.more.Broadcast()
 		}
 		l.mu.Unlock()
 		switch {
@@ -187,6 +190,7 @@ func (l *link) write() {
 		}
 		m := l.queue[0]
 		l.queue = l.queue[1:]
+		l.more.Broadcast()
 		m.c.sent = true
 		l.mu.Unlock()
 		for part := range slices.Chunk(m.line, writeSize) {
@@ -401,7 +405,7 @@ func (l *link) collect(ctx context.Context, q sessionRequest, during func(*call)
 }
 
 // stream is like the function with this name for a program on this computer.
-func (l *link) stream(stop context.Context, args []string, read func(io.Reader)) result {
+func (l *link) stream(stop context.Context, args []string, use streamUser) result {
 	out := newFeed()
 	c, problem := l.begin(sessionRequest{Run: args, Input: true}, out.add)
 	if c == nil {
@@ -423,7 +427,7 @@ func (l *link) stream(stop context.Context, args []string, read func(io.Reader))
 		})
 	}
 	defer context.AfterFunc(stop, end)()
-	read(out)
+	use(out, callInput{l, c})
 	out.end()
 	end()
 	<-c.done
@@ -436,6 +440,42 @@ func (l *link) stream(stop context.Context, args []string, read func(io.Reader))
 		return result{problem: interrupted}
 	}
 	return result{stderr: decodeText(c.diag.data.Bytes()), exit: c.exit}
+}
+
+// callInput is the standard input of a command on the link.
+type callInput struct {
+	l *link
+	c *call
+}
+
+// dataPart is less than the longest line of scuro session, also as base64.
+const dataPart = 1 << 20
+
+func (in callInput) Write(b []byte) (int, error) {
+	n := 0
+	for part := range slices.Chunk(b, dataPart) {
+		if !in.l.feed(in.c, part) {
+			return n, io.ErrClosedPipe
+		}
+		n += len(part)
+	}
+	return n, nil
+}
+
+// feed queues a part of the standard input of a command. It waits for a place in the
+// queue, and reports false if the command or the connection ends first.
+func (l *link) feed(c *call, data []byte) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	open := func() bool { return !l.closing && l.calls[c.id] == c }
+	for open() && len(l.queue) >= queueLimit {
+		l.more.Wait()
+	}
+	if !open() {
+		return false
+	}
+	l.put(message{c: c}, sessionRequest{ID: c.id, Data: data})
+	return true
 }
 
 // store makes a file or a folder on the host. It is there until remove, or until the

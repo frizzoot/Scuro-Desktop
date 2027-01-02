@@ -24,7 +24,6 @@ step is to complete the [platform checks](platform-checks.md) for the next previ
 | --- | --- |
 | Desktop on an ARM computer | Scuro supports these computers with its terminal dashboard. Desktop packages for ARM would require separate builds and tests. |
 | Pairing hosts | Pairing requires root access, a terminal on both hosts and a comparison of the verification digits. |
-| A terminal inside the window | A separate terminal program has more functions, and the output of a machine does not reach the web page inside the window. |
 | Installation of Scuro or WSL | Both change the host. Their own installers explain and check these changes. |
 | Background service | No part of Desktop should run while its window is closed. |
 | Dropping files on the window | The web page inside the window would then provide the path of the file. Only the file dialog of the operating system can guarantee that the user selected the file. |

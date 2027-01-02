@@ -2,7 +2,6 @@ package scuro
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -36,7 +35,7 @@ type Session struct {
 	open  func(argv []string) error // an interactive command in a terminal
 	held  func(stop context.Context, limit time.Duration, argv []string) result
 	// stream runs a command that prints until stop ends.
-	stream func(stop context.Context, argv []string, read func(io.Reader)) result
+	stream func(stop context.Context, argv []string, use streamUser) result
 	// dial starts a program that talks with Desktop on its input and output.
 	dial  func(argv []string) (*pipe, error)
 	show  func(folder string) error
@@ -82,6 +81,8 @@ type Session struct {
 	reads      int                // the network activity that was asked for last
 	live       *live              // the open Live View, if any
 	lives      int                // numbers them
+	terminal   *terminal          // the terminal in Live View, if any
+	terminals  int                // numbers them
 	features   []string           // what this Scuro can do, from the last read
 	projects   map[string]Project // the projects of the last read, by reference
 	peers      map[string]string  // the names of the paired hosts, by reference
@@ -142,7 +143,7 @@ func (s *Session) reset() {
 	s.images, s.gpus, s.limits, s.spec, s.building, s.rebuilding = nil, nil, nil, nil, nil, nil
 	s.leaveRoute()
 	s.prefetched = nil
-	s.features, s.sites, s.live, s.picked, s.received = nil, nil, nil, "", ""
+	s.features, s.sites, s.live, s.terminal, s.picked, s.received = nil, nil, nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 

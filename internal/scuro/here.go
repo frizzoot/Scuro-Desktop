@@ -2,7 +2,6 @@ package scuro
 
 import (
 	"context"
-	"io"
 	"os/user"
 	"strconv"
 	"time"
@@ -19,8 +18,8 @@ func (h here) held(stop context.Context, limit time.Duration, argv []string) res
 	return h.s.held(stop, limit, argv)
 }
 
-func (h here) stream(stop context.Context, argv []string, read func(io.Reader)) result {
-	return h.s.stream(stop, argv, read)
+func (h here) stream(stop context.Context, argv []string, use streamUser) result {
+	return h.s.stream(stop, argv, use)
 }
 
 func (h here) open(argv []string) error { return h.s.open(argv) }

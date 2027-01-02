@@ -3,7 +3,6 @@ package scuro
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,8 +34,8 @@ func (d *distribution) held(stop context.Context, limit time.Duration, argv []st
 	return d.s.held(stop, limit, d.target.wsl(argv...))
 }
 
-func (d *distribution) stream(stop context.Context, argv []string, read func(io.Reader)) result {
-	return d.s.stream(stop, d.target.wsl(argv...), read)
+func (d *distribution) stream(stop context.Context, argv []string, use streamUser) result {
+	return d.s.stream(stop, d.target.wsl(argv...), use)
 }
 
 func (d *distribution) open(argv []string) error { return d.s.open(d.target.wsl(argv...)) }

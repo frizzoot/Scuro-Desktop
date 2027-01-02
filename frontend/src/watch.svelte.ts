@@ -2,7 +2,9 @@ import { desktop, type Live, type LiveBudget, type LiveUse, type LiveVM, type Ne
 import { addLog, type Block } from './live'
 
 // How the user arranged Live View. It stays until Desktop closes.
-export const arrangement = $state<{ layout: 'both' | 'network' | 'log', split: number }>({ layout: 'both', split: 50 })
+// A terminal needs more room than the log, so it has a divider of its own. Until the
+// user moves that, it leaves the terminal 80 columns.
+export const arrangement = $state<{ layout: 'both' | 'network' | 'log', split: number, terminal: number }>({ layout: 'both', split: 50, terminal: 0 })
 
 // Live View of one boot. The window of the machine has it, so the values stay
 // while a review is in the place of the view.

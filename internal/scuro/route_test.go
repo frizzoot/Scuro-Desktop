@@ -28,9 +28,9 @@ func recorded(t *testing.T) (*Session, func(what string, argv ...string)) {
 		note("held "+limit.String(), argv)
 		return result{}
 	}
-	s.stream = func(_ context.Context, argv []string, read func(io.Reader)) result {
+	s.stream = func(_ context.Context, argv []string, use streamUser) result {
 		note("stream", argv)
-		read(strings.NewReader("record"))
+		use(strings.NewReader("record"), io.Discard)
 		return result{}
 	}
 	s.open = func(argv []string) error { note("open", argv); return nil }
@@ -79,7 +79,7 @@ func TestRoutesStart(t *testing.T) {
 			c.route.held(c.ctx, math.MaxInt64, []string{"sh", "-c", "a 'script'", "sh", c.route.kind()})
 			started("held "+time.Duration(math.MaxInt64).String(), on("sh", "-c", "a 'script'", "sh", x.kind)...)
 			text := ""
-			c.route.stream(c.ctx, scuro("watch", "-json"), func(r io.Reader) {
+			c.route.stream(c.ctx, scuro("watch", "-json"), func(r io.Reader, _ io.Writer) {
 				b, _ := io.ReadAll(r)
 				text = string(b)
 			})

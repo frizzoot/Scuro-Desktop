@@ -1,10 +1,12 @@
 import { chromium } from 'playwright-core'
 
+const agents = { windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0' }
+
 // Exercise the built assets offline. Replace the Wails binding and native window calls.
 export async function desktop(t, platform = 'linux', extra = {}) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
   t.after(() => browser.close())
-  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1024, height: 680 } })
+  const page = await browser.newPage({ colorScheme: 'dark', viewport: { width: 1024, height: 680 }, ...agents[platform] && { userAgent: agents[platform] } })
   page.setDefaultTimeout(4000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
@@ -71,6 +73,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       Quit: () => window.actions.push('quit'),
       EventsOn: (name, run) => { window.events = { ...window.events, [name]: run }; return () => {} },
       ClipboardSetText: async text => { window.actions.push('copy ' + text); return true },
+      ClipboardGetText: async () => window.clip ?? '',
     }
     window.reply = first
     window.details = {
@@ -96,25 +99,34 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       routes: [], listen: ['Port 22 from this host'], local_ports: [], host_exec: false, credentials: [], limits: [], image_rules: [], required: ['Boot TPM'], turned_off: [], unlisted: [],
     }
     window.calls = []
-    // Live View answers each request with the next change, and waits for more.
+    // Live View and its terminal answer each request with the next change, and wait for more.
     window.lives = []
-    window.send = (...parts) => {
-      window.lives.push(...parts)
-      window.dispatchEvent(new Event('live'))
+    window.screens = []
+    window.input = [] // what the terminal got
+    const adds = list => (...parts) => {
+      window[list].push(...parts)
+      window.dispatchEvent(new Event(list))
     }
-    const nextLive = async (_, cursor) => {
+    window.send = adds('lives')
+    window.draw = adds('screens')
+    const nexts = (list, same) => async (_, cursor) => {
       const at = Number(cursor || 0)
-      while (!window.lives[at]) await new Promise(next => window.addEventListener('live', next, { once: true }))
-      return { error: null, cursor: String(at + 1), state: 'live', reason: '', at: 1700000100, again: false, vm: null, use: null, network: null, budget: null, controls: null, log: null, log_problem: '', ...window.lives[at] }
+      while (!window[list][at]) await new Promise(next => window.addEventListener(list, next, { once: true }))
+      return { error: null, cursor: String(at + 1), ...same, ...window[list][at] }
     }
+    let terminals = 0
     // A test can replace an answer, or hold it with a promise.
     window.answers = {
       Overview: () => structuredClone(window.reply),
       About: () => ({ version: 'v0.1.0', revision: '0123456789ab' }),
       MachineDetails: () => window.details,
       NetworkActivity: () => window.network,
-      Live: nextLive,
+      Live: nexts('lives', { state: 'live', reason: '', at: 1700000100, again: false, vm: null, use: null, network: null, budget: null, controls: null, log: null, log_problem: '' }),
       EndLive: () => {},
+      StartTerminal: () => ({ id: 't-' + ++terminals, error: '', command: '', rebuild: '', restart: false }),
+      Terminal: nexts('screens', { state: 'open', message: '', cols: 80, rows: 24, lines: [], at: { row: 0, col: 0, visible: true }, history: 0, back: 0, full_screen: false }),
+      TypeInTerminal: (_, input) => { window.input.push(...input); return '' },
+      EndTerminal: () => {},
       BlockNetwork: () => ({ status: 'done', message: '', name: 'dev', comparison: null }),
       AllNetworkActivity: () => window.all,
       CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
@@ -142,7 +154,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
     }
     const Desktop = new Proxy({}, {
       get: (_, name) => async (...args) => {
-        if (!['Overview', 'About', 'AllNetworkActivity', 'Live'].includes(name)) window.calls.push([name, ...args].join(' '))
+        if (!['Overview', 'About', 'AllNetworkActivity', 'Live', 'Terminal'].includes(name)) window.calls.push([name, ...args].join(' '))
         return window.answers[name](...args)
       },
     })

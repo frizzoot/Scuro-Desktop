@@ -31,17 +31,27 @@ type ShellLaunch struct {
 	Restart bool `json:"restart"`
 }
 
+func noShell(text string) ShellLaunch { return ShellLaunch{Launch: Launch{Error: text}} }
+
 // OpenShell opens a shell in this boot with scuro exec, in a separate terminal.
-// It uses the host commands of the policy and no SSH server. Scuro first asks the
-// agent, because the terminal closes before anyone can read a refusal.
+// It uses the host commands of the policy and no SSH server.
 func (s *Session) OpenShell(ref string) ShellLaunch {
-	refused := func(text string) ShellLaunch { return ShellLaunch{Launch: Launch{Error: text}} }
 	c, id, problem := s.lookup(ref)
 	if problem != nil {
-		return refused(problem.Message)
+		return noShell(problem.Message)
 	}
+	out := c.askShell(id)
+	if out.Error == "" {
+		out.Launch = c.launch("exec", "-tty", "-instance", id.boot, "@"+id.name)
+	}
+	return out
+}
+
+// askShell asks the guest agent if it can open a shell in this boot. Without this
+// question, a terminal would close before anyone can read a refusal.
+func (c scope) askShell(id identity) ShellLaunch {
 	if !slices.Contains(id.actions, Shell) {
-		return refused("A shell is not available for " + id.label + ".")
+		return noShell("A shell is not available for " + id.label + ".")
 	}
 	r := c.plan("exec", "-check", "-tty", "-wait", "30", "-json", "-instance", id.boot, "@"+id.name)
 	var reply struct {
@@ -52,22 +62,22 @@ func (s *Session) OpenShell(ref string) ShellLaunch {
 	}
 	if r.problem != "" || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name ||
 		reply.Ready == nil || *reply.Ready != (r.exit == 0) {
-		return refused(r.failure())
+		return noShell(r.failure())
 	}
 	if *reply.Ready {
-		return ShellLaunch{Launch: c.launch("exec", "-tty", "-instance", id.boot, "@"+id.name)}
+		return ShellLaunch{}
 	}
 	switch reply.Reason {
 	case "unsupported":
 		return c.tooOld(id)
 	case "not_allowed":
-		return refused("The policy of " + id.label + " does not allow commands from this host. Select Edit Policy and turn on host commands.")
+		return noShell("The policy of " + id.label + " does not allow commands from this host. Select Edit Policy and turn on host commands.")
 	case "stopped":
-		return refused(id.label + " stopped or restarted. Refresh, then try again.")
+		return noShell(id.label + " stopped or restarted. Refresh, then try again.")
 	case "not_ready":
-		return refused("Could not verify that " + id.label + " can open a shell. If the machine still starts, wait, then try again. " + r.failure())
+		return noShell("Could not verify that " + id.label + " can open a shell. If the machine still starts, wait, then try again. " + r.failure())
 	}
-	return refused("Could not verify that " + id.label + " can open a shell. " + r.failure())
+	return noShell("Could not verify that " + id.label + " can open a shell. " + r.failure())
 }
 
 // tooOld says how a machine gets an agent that can open a shell. A machine keeps

@@ -18,8 +18,12 @@
   import NetworkActivity from './NetworkActivity.svelte'
   import ReviewRule from './ReviewRule.svelte'
   import LiveView from './LiveView.svelte'
+  import type Terminal from './Terminal.svelte'
+  import { depart, leaving } from './leaving.svelte'
+  import { pasted } from './terminal'
+  import { LiveTerminal } from './liveTerminal.svelte'
   import { blockText } from './live'
-  import { Watch } from './watch.svelte'
+  import { arrangement, Watch } from './watch.svelte'
   import { asks, commandOf, icons, slots, waits, type Command } from './finder'
   import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Asked, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
   import type { CollapsibleSection, SectionFlags } from './preferences'
@@ -71,6 +75,57 @@
   const watch = new Watch(untrack(() => m.ref))
   const tabs = $derived((['details', 'live', 'network'] as const).filter(t => t === 'details' || (t === 'live' ? live && m.actions.includes('watch') || !!watch.state : live)))
   const tab = $derived(tabs.includes(view) ? view : 'details')
+  // A terminal in Live View. It stays when the user looks at another tab.
+  const embedded = new LiveTerminal(untrack(() => m.ref), why => {
+    if (alive) launch = why
+  })
+  let shell = $state<Terminal>()
+  let question = $state.raw<{ title: string, text: string, quote?: string, yes: string, stops?: boolean, run: () => void }>()
+  const embeds = $derived(tab === 'live' && m.actions.includes('embed'))
+  function openHere(action: 'terminal' | 'shell') {
+    launch = question = undefined
+    if (arrangement.layout === 'network') arrangement.layout = 'both'
+    if (embedded.runs) return void tick().then(() => shell?.type())
+    embedded.open(action === 'terminal')
+  }
+  function askFirst(what: NonNullable<typeof question>) {
+    confirming = removal = undefined
+    question = what
+  }
+  function answer(yes: boolean) {
+    const { run } = question!
+    question = undefined
+    if (yes) run()
+    void tick().then(() => shell?.type())
+  }
+  function askPaste(text: string, paste: () => void) {
+    const { lines, first, more } = pasted(text)
+    askFirst({ title: lines === 1 ? 'Paste a line and its end?' : 'Paste ' + lines.toLocaleString() + ' lines?', quote: first, yes: 'Paste', run: paste,
+      text: (lines === 1 ? 'It' : 'Each line') + ' can run as a command in ' + name + ' at once.' + (more ? ' These are the first ' + (lines - more) + ' lines.' : '') })
+  }
+  const askClose = (run: () => void) => askFirst({ title: 'Close the terminal of ' + name + '?', text: 'The programs that run in it stop. The machine keeps running.', yes: 'Close Terminal', stops: true, run })
+  function closeTerminal() {
+    const close = () => {
+      const from = embedded.ssh ? 'terminal' : 'shell'
+      embedded.close()
+      void tick().then(() => buttons[from]?.focus({ preventScroll: true }))
+    }
+    if (embedded.runs) askClose(close)
+    else close()
+  }
+  const running = $derived(embedded.runs)
+  $effect(() => {
+    if (!running) return
+    const ask = (go: () => void) => askClose(() => {
+      embedded.close()
+      go()
+    })
+    leaving.ask = ask
+    return () => {
+      if (leaving.ask === ask) leaving.ask = undefined
+      question = undefined
+    }
+  })
   let hidden = $state(document.hidden)
   const watching = $derived(tab === 'live' && !hidden)
   $effect(() => {
@@ -136,8 +191,11 @@
   const groups = $derived(slots({ ...m, actions }))
   const has = (c: Command) => (actions as string[]).includes(c)
   const first = $derived((['terminal', 'shell', 'console', 'start', 'resume'] as Command[]).find(has))
+  // Live View has one terminal. The other tabs open a window of its own for each.
+  const taken = (c: Command) => embeds && embedded.runs && (c === 'terminal' && !embedded.ssh || c === 'shell' && embedded.ssh)
   const why = (c: Command) => past ? watch.again ? 'Select Watch New Start in Live View first' : 'The machine has stopped'
-    : has(c) ? c === 'copy' && noCopy || (c === 'shell' ? 'Opens in a terminal with scuro exec. It uses no SSH' : undefined)
+    : has(c) ? taken(c) ? 'Close the terminal in Live View first' : c === 'copy' && noCopy
+      || (c === 'shell' ? 'Opens ' + (embeds ? 'here' : 'in a separate window') + ' with scuro exec. It uses no SSH' : c === 'terminal' ? 'Opens ' + (embeds ? 'here' : 'in a separate window') + ' with scuro ssh' : undefined)
     : c === 'remove' ? 'Stop the machine first'
     : m.state !== 'running' ? 'Available when the machine runs'
     : c === 'terminal' ? 'The policy does not open SSH to this host'
@@ -270,6 +328,7 @@
 
   function run(c: Command) {
     if (c === 'open' || c === 'watch') return // the tabs
+    if (embeds && (c === 'terminal' || c === 'shell')) return openHere(c)
     if (inTerminal(c)) return void terminal(c)
     if (c === 'copy') return openCopy()
     if (c === 'save') return void save()
@@ -362,6 +421,7 @@
     return () => {
       alive = false
       watch.close()
+      embedded.close()
     }
   })
   const setting = (value: string) => ({ off: 'Off (insecure)', required: 'Required', default: 'Host default' })[value] ?? (value || '—')
@@ -373,6 +433,20 @@
   {#if transfer?.name === m.name}<Notice op={transfer} cancel={endCopy} />{/if}
   {#if result}<Notice op={result} />{/if}
   {#if result && made}<button class="text-button made" onclick={openCopied}>Open {made}</button>{/if}
+  {#if question}
+    {#key question}
+    <div class="notice warning" role="alertdialog" aria-label={question.title} tabindex="-1" {@attach box => box.focus({ preventScroll: true })}
+      onkeydown={event => { if (event.key === 'Escape') { event.preventDefault(); answer(false) } }}>
+      <strong>{question.title}</strong>
+      <p>{question.text}</p>
+      {#if question.quote}<pre>{question.quote}</pre>{/if}
+      <div class="actions">
+        <button class="primary" data-action={question.stops ? 'stop' : undefined} onclick={() => answer(true)}>{question.yes}</button>
+        <button onclick={() => answer(false)}>Cancel</button>
+      </div>
+    </div>
+    {/key}
+  {/if}
 {/snippet}
 {#if editing}
   <div data-form><EditPolicy {m} {peers} {busy} {apply} suggestion={advice} close={closeEdit} news={progress} /></div>
@@ -391,7 +465,7 @@
     {#each groups as group, i}
       {#if i}<hr>{/if}
       {#each group as c (c)}
-        <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || past || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
+        <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || past || taken(c) || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
           aria-disabled={has(c) && c === 'copy' && !!noCopy || undefined} title={why(c)}
           onclick={event => { if (event.detail < 2 || !inTerminal(c)) run(c) }}>
           <Icon name={icons[c]} size={16}/>{c === 'remove' && reviewing ? 'Reviewing…' : c === 'shell' && launching.shell ? commandOf(c, m).replace('Open', 'Opening') + '…' : commandOf(c, m)}</button>
@@ -559,7 +633,7 @@
 </div>
 {#if tabs.includes('live')}
 <div class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live" hidden={tab !== 'live'}>
-  {#if tab === 'live'}<LiveView {watch} {name} {host} busy={busy || !!confirming || !!removal} {mark} bind:seek={back} review={row => reviewRule(row, 'read')} {refresh} />{/if}
+  {#if tab === 'live'}<LiveView {watch} terminal={embedded} bind:shell ask={askPaste} close={closeTerminal} {name} {host} busy={busy || !!confirming || !!removal || !!question} {mark} bind:seek={back} review={row => reviewRule(row, 'read')} {refresh} />{/if}
 </div>
 {/if}
 {#if live}
@@ -579,11 +653,11 @@
   {#if saved}<div class={['notice', { warning: saved.error }]} role={saved.error ? 'alert' : 'status'}>{saveText(m, saved)}</div>{/if}
   {#if launch?.error}
     <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}
-      {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => rebuild!(launch!.rebuild!)}>Review Rebuild</button></div>
+      {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => depart(() => rebuild!(launch!.rebuild!))}>Review Rebuild</button></div>
       {:else if launch.restart}<div class="actions"><button disabled={busy || past} onclick={() => { launch = undefined; run('restart') }}>Restart {name}</button></div>{/if}</div>
   {/if}
   {#if removal?.error}<div class="notice warning" role="alert">{removal.error}</div>{/if}
-  {#if words && !confirming && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}
+  {#if words && !confirming && !question && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}
   {#if confirming}
     {#key confirming}
     <div class="notice warning" role="alertdialog" aria-label={changes[confirming].label + (confirming === 'block-network' ? ' of ' : ' ') + name} tabindex="-1" {@attach box => box.focus({ preventScroll: true })}>

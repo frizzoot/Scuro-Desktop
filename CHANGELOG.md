@@ -13,6 +13,12 @@
   the recent network activity and the console log. **Allow Read-Only** opens the review of a rule
   for a blocked site. Three layouts and a movable divider change the space for each part. Requires
   Scuro v0.1.0-alpha.5.
+- **Terminal in Live View.** If Live View is open, **Open Shell** and **Open Terminal** display
+  the terminal there instead of the console log, next to the blocked requests. The effect of a
+  program on the network is then visible while the program runs. Ctrl+] returns the keyboard to
+  Desktop, and Desktop asks for confirmation before it pastes more than one line. Scuro processes
+  the output of the machine on the host and sends the window only text and colors. The other tabs
+  still open a separate terminal window. Requires Scuro v0.1.0-alpha.5.
 - **Block Network** blocks the network of a single running machine, and **Restore Network** ends
   the block. Previously, a block always applied to all machines of the user. Logins, commands and
   file copies from the host still work, so the machine can be examined while it cannot send data

@@ -38,6 +38,7 @@
   import PowerDialog from './PowerDialog.svelte'
   import CloseDialog from './CloseDialog.svelte'
   import { asks, entries, type Command, type Entry, type Shortcut } from './finder'
+  import { depart } from './leaving.svelte'
   import Notice from './Notice.svelte'
   import ActivityDialog from './ActivityDialog.svelte'
   import ReadDialog from './ReadDialog.svelte'
@@ -153,7 +154,8 @@
   }
   let root = { focus: '', scroll: 0, opener: undefined as HTMLElement | undefined }
   let frames = 0
-  function show(item: Item) {
+  const show = (item: Item) => depart(() => showNow(item))
+  function showNow(item: Item) {
     const focus = origin?.dataset.focus ?? ''
     if (trail.length) {
       const scroll = document.querySelector('dialog[data-frame]')?.scrollTop ?? 0
