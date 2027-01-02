@@ -83,13 +83,45 @@
           "problems": [
             "No recipe is saved for this image"
           ],
-          "inputs": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "review": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "snapshot": "20261227T000000Z",
           "newer_snapshot": "20270101T000000Z",
           "new_packages": true,
           "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-          "signer": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          "signer": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "changes": {
+            "kernel": {
+              "installed": "6.18.60-scuro-cpu",
+              "new": "6.18.71-scuro-cpu",
+              "changes": true
+            },
+            "agent_changes": true,
+            "debian": "trixie",
+            "packages": [
+              "git",
+              "python3"
+            ],
+            "packages_known": true,
+            "added": [
+              "git"
+            ],
+            "removed": [
+              "vim"
+            ],
+            "builder": {
+              "vcpus": 2,
+              "memory_mib": 2048,
+              "vault_mib": 6144,
+              "reads": [
+                "deb.debian.org",
+                "snapshot.debian.org"
+              ]
+            }
+          },
+          "used_by": [
+            "lab"
+          ]
         },
         "note": "No recipe is saved for this image. After a review, the isolated builder can build it again",
         "ready": false

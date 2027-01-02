@@ -28,6 +28,7 @@
   import VaultBackup from './VaultBackup.svelte'
   import CleanImages from './CleanImages.svelte'
   import BuildImage from './BuildImage.svelte'
+  import RebuildImage from './RebuildImage.svelte'
   import AddForward from './AddForward.svelte'
   import ForwardDialog from './ForwardDialog.svelte'
   import HostDialog from './HostDialog.svelte'
@@ -97,7 +98,8 @@
   const top = $derived(trail.at(-1))
   const machine = $derived(top?.kind === 'machine' ? data?.machines?.find(m => m.name === top.key) : undefined)
   // The machine whose image gets a new build, if a restart is enough to run it.
-  const renewable = $derived(rebuilding && machine?.actions.includes('restart') && !inventory?.vaults?.some(v => v.name === machine.name && v.mode === 'sealed') ? machine : undefined)
+  const needsRestart = $derived(rebuilding && machine?.actions.includes('restart') && !inventory?.vaults?.some(v => v.name === machine.name && v.mode === 'sealed')
+    ? { label: machine.label || machine.name, run: () => { building = false; rebuilding = ''; form = 'restart' } } : undefined)
   const vault = $derived(top?.kind === 'vault' ? inventory?.vaults?.find(v => v.ref === top.key) : undefined)
   const disk = $derived(top?.kind === 'disk' ? inventory?.disks?.find(d => d.ref === top.key) : undefined)
   const image = $derived(top?.kind === 'image' ? inventory?.images?.find(x => x.ref === top.key) : undefined)
@@ -115,13 +117,13 @@
   const host = $derived(data?.selectable ? data.target ? hostName(data.target) + ' · ' + data.target.user : ''
     : inventory?.host ? [inventory.user, inventory.host].filter(Boolean).join('@') : '')
   const system = $derived(data?.doctor?.os ?? (data?.target ? hostName(data.target) : ''))
-  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building && !vaultJob ? op : undefined)
+  const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building && !rebuilding && !vaultJob ? op : undefined)
   const copyNotice = $derived(transfer?.name !== machine?.name ? transfer : undefined)
   // The bottom bar has one line. A new message replaces the ones before it. Only
   // what still runs comes back when the user dismisses that message.
   const newest = $derived([notification, copyNotice].filter(o => !!o && (!o.outcome || o.at === news)).sort((a, b) => b!.at - a!.at)[0])
   const creatable = $derived(!!data?.version && !data.targetError)
-  const over = $derived(!!viewing || creating || naming || forwarding || !!cleaning || building || !!vaultJob || choosing || picking || !!policy || finding || !!asking || !!controlling)
+  const over = $derived(!!viewing || creating || naming || forwarding || !!cleaning || building || !!rebuilding || !!vaultJob || choosing || picking || !!policy || finding || !!asking || !!controlling)
   const modal = $derived(over || !!top)
 
   function navigate(next: Page, to = '') {
@@ -180,15 +182,18 @@
   function keepFocus() {
     tick().then(() => { if (!modal && document.activeElement === document.body) content.focus({ preventScroll: true }) })
   }
-  function closeVaultJob() {
-    const ref = vaultJob?.ref
-    vaultJob = undefined
+  // The control that opened a dialog can be new after it, so it has a name.
+  function focusOn(name: string) {
     tick().then(() => {
-      const focus = ref ? 'backup vault' : 'verify vault'
-      const button = document.querySelector<HTMLButtonElement>('[data-focus="' + focus + '"]')
+      const button = document.querySelector<HTMLButtonElement>('[data-focus="' + name + '"]')
       if (button) button.focus({ preventScroll: true })
       else keepFocus()
     })
+  }
+  function closeVaultJob() {
+    const ref = vaultJob?.ref
+    vaultJob = undefined
+    focusOn(ref ? 'backup vault' : 'verify vault')
   }
   function back() {
     const parent = nearest(trail.slice(0, -1), data)
@@ -246,6 +251,21 @@
       inspect(m)
       form = what
     } else if (error) tell(error + (command && ' ' + command))
+  }
+
+  // Scuro reviews the rebuild of an image that its isolated builder made. For
+  // another image, or with an older Scuro, the user names a recipe or a file.
+  function renew(image: string) {
+    form = connect = ''
+    rebuilding = image
+    building = !data?.upgrades?.items.some(u => u.component === 'images' && u.name === image && u.rebuild)
+  }
+
+  function closeRebuild() {
+    if (building) return // the build dialog follows
+    const from = top ? 'rebuild image' : 'rebuild ' + rebuilding
+    rebuilding = ''
+    focusOn(from)
   }
 
   async function save(m: Machine) {
@@ -800,7 +820,7 @@
       {:else if page === 'Machines'}
         <Machines {data} busy={pending} {loading} control={action => controlling = action} retry={refresh} {navigate} {inspect} menu={openMenu} openProject={openRef} create={() => creating = true} bind:grouped={settings.byProject} />
       {:else if page === 'Host' && section === 'Upgrades'}
-        {#key visit}<Upgrades {data} {navigate} {open} />{/key}
+        {#key visit}<Upgrades {data} {navigate} {open} rebuild={renew} />{/key}
       {:else if page === 'Host' && section !== 'GPUs'}
         {#key visit}<Checks {data} {navigate} initial={section} />{/key}
       {:else}
@@ -865,8 +885,10 @@
     <AddForward machines={reachable} {op} add={addForward} close={() => forwarding = false} />
   {:else if cleaning}
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
+  {:else if rebuilding && !building && data}
+    <RebuildImage image={rebuilding} {host} {data} {refresh} restart={needsRestart} buildFromFile={data.can_build ? () => building = true : undefined} close={closeRebuild} />
   {:else if building && data}
-    <BuildImage {data} {refresh} rebuild={rebuilding} restart={renewable && { label: renewable.label || renewable.name, run: () => { building = false; rebuilding = ''; form = 'restart' } }} createWithImage={name => { building = false; rebuilding = ''; creatingImage = name; creating = true }} close={() => { building = false; rebuilding = ''; keepFocus() }} />
+    <BuildImage {data} {refresh} rebuild={rebuilding} restart={needsRestart} createWithImage={name => { building = false; rebuilding = ''; creatingImage = name; creating = true }} close={() => { building = false; rebuilding = ''; keepFocus() }} />
   {:else if vaultJob}
     <VaultBackup ref={vaultJob.ref} close={closeVaultJob} />
   {:else if choosing}
@@ -877,7 +899,7 @@
     {const links = $derived({ frame: top, parent: trail.at(-2), note, back, close: leave })}
     {#key top.id}
       {#if vault || disk || image}
-        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} backupVault={!working && data.can_backup_vault && vault?.mode === 'sealed' && !vault.keep ? () => { if (vault) vaultJob = { ref: vault.ref } } : undefined} />
+        <StorageDialog {vault} {disk} {image} trail={links} {data} {relations} {op} remove={deleteStorage} {inspect} backupVault={!working && data.can_backup_vault && vault?.mode === 'sealed' && !vault.keep ? () => { if (vault) vaultJob = { ref: vault.ref } } : undefined} rebuild={renew} />
       {:else if project}
         <ProjectDialog {project} trail={links} {data} {relations} {op} apply={changeProject} rename={renameProject} {inspect} {openRoute} />
       {:else if route}
@@ -887,7 +909,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {host} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? name => { form = connect = ''; rebuilding = name; building = true } : undefined} collapsed={settings.collapsed} {toggleSection} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {host} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? renew : undefined} collapsed={settings.collapsed} {toggleSection} />
       {/if}
     {/key}
   {/if}

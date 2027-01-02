@@ -3,17 +3,18 @@
   import DetailDialog from './DetailDialog.svelte'
   import Icon from './Icon.svelte'
   import Notice from './Notice.svelte'
-  import { bytes, desktop, diskState, imageState, memory, sentence, stateTone, storageName, vaultState, type Deletion, type Disk, type Image, type Machine, type Operation, type Outcome, type Overview, type StorageKind, type Vault } from './desktop'
+  import { bytes, desktop, diskState, imageState, memory, renewable, sentence, stateTone, storageName, upgradeState, upgradeSteps, vaultState, type Deletion, type Disk, type Image, type Machine, type Operation, type Outcome, type Overview, type StorageKind, type Vault } from './desktop'
   import type { Trail } from './navigation'
   import type { Relations } from './relations'
 
   // One vault, disk or image. The hostname connects storage to a machine. A
   // machine names its image.
-  let { vault, disk, image, trail, data, relations, op, remove, inspect, backupVault }: {
+  let { vault, disk, image, trail, data, relations, op, remove, inspect, backupVault, rebuild }: {
     vault?: Vault, disk?: Disk, image?: Image, trail: Trail, data: Overview, relations: Relations, op?: Operation,
     remove: (kind: StorageKind, name: string, token: string) => Promise<Outcome | undefined>,
     inspect: (m: Machine) => void,
     backupVault?: () => void,
+    rebuild?: (image: string) => void, // opens the review of a new build
   } = $props()
   let alive = true
   let review = $state<Deletion>()
@@ -26,6 +27,8 @@
   const status = $derived(vault ? vaultState(vault) : disk ? diskState(disk) : imageState(image!))
   const machines = $derived(data.machines?.filter(m => image ? m.image === image.name : m.name === row.name))
   const busy = $derived(!!op && !op.outcome)
+  const old = $derived(image && data.upgrades?.items.find(u => u.component === 'images' && u.name === image.name && u.state === 'outdated'))
+  const renew = $derived(image && !image.error && rebuild && renewable(data, image.name) ? () => rebuild(image.name) : undefined)
 
   onMount(() => () => { alive = false })
   function owner(uid: number | null) {
@@ -108,6 +111,7 @@
       <dt>Release</dt><dd>{image.release || '—'}</dd>
       <dt>Tier</dt><dd>{sentence(image.tier) || '—'}</dd>
       <dt>Signed By</dt><dd>{image.owner || '—'}</dd>
+      {#if old}<dt>Scuro Versions</dt><dd><span class="state warning">{upgradeState.outdated}</span><small>{upgradeSteps(old, data.upgrades!.items, data.machines).join(' ')}</small></dd>{/if}
     {/if}
     {#if vault || disk}<dt>Owner</dt><dd>{disk?.unreadable ? 'Unknown' : owner((vault ?? disk)!.owner_uid)}</dd>{/if}
     <dt>{image ? 'Machines' : 'Machine'}</dt>
@@ -125,10 +129,11 @@
   </dl>
   {#if vault?.error || image?.error}<div class="notice warning">{vault?.error || image?.error}</div>{/if}
   {#if row.keep}<p class="empty">Desktop cannot delete this {kind}. {row.keep}</p>{/if}
-  {#if !row.keep || (sent && op) || backupVault}
+  {#if !row.keep || (sent && op) || backupVault || renew}
     <div class="actions sticky">
       {#if sent && op}<Notice {op} />{/if}
       {#if backupVault && !review?.token}<button data-focus="backup vault" disabled={busy || reviewing} onclick={backupVault}>Back Up Vault</button>{/if}
+      {#if renew && !review?.token}<button data-focus="rebuild image" disabled={busy || reviewing} onclick={renew}>Review Rebuild</button>{/if}
       {#if review?.error}<div class="notice warning" role="alert">{review.error}</div>{/if}
       {#if review && !review.error}{@render question(review)}
       {:else if !row.keep}<button data-action="remove" bind:this={button} disabled={busy || reviewing} onclick={preview}><Icon name="Remove" size={16}/>{reviewing ? 'Reviewing…' : 'Delete ' + title}</button>{/if}

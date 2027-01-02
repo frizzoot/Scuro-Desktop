@@ -16,6 +16,7 @@ const (
 	imageBuildBuilder = "image.build.builder"
 	imageTrustLocal   = "image.trust.local"
 	hostLimits        = "host.limits"
+	imageRecipe       = "image.recipe"
 )
 
 // validImageName matches Scuro's imagebuild.ValidName rule: 1-63 lowercase
@@ -30,10 +31,12 @@ type BuildRecipe struct {
 
 // BuildRecipes is the list of built-in recipes available on the selected host.
 type BuildRecipes struct {
-	Error    string        `json:"error"`
-	CanBuild bool          `json:"can_build"`
-	CanTrust bool          `json:"can_trust"`
-	Recipes  []BuildRecipe `json:"recipes"`
+	Error    string `json:"error"`
+	CanBuild bool   `json:"can_build"`
+	CanTrust bool   `json:"can_trust"`
+	// CanSave: Scuro can save the recipe of an image of the user's own with its build.
+	CanSave bool          `json:"can_save"`
+	Recipes []BuildRecipe `json:"recipes"`
 }
 
 // SpecFile is a local spec.json file selected through the native file dialog.
@@ -54,6 +57,8 @@ type BuildRequest struct {
 	SpecRef  string `json:"spec_ref"`
 	Name     string `json:"name"`
 	NoPolicy bool   `json:"no_policy"`
+	// Save keeps the recipe for a later rebuild. Scuro always does that for its own recipes.
+	Save bool `json:"save"`
 }
 
 type BuildKernel struct {
@@ -124,6 +129,7 @@ type BuildPreview struct {
 	KeyStatus            *BuildKeyStatus     `json:"key_status"`
 	Workload             BuildWorkload       `json:"workload"`
 	Policy               BuildPolicyPreview  `json:"policy_preview"`
+	SavesRecipe          *bool               `json:"saves_recipe"` // nil if Scuro does not say
 	BuilderSource        displayText         `json:"builder_source"`
 	BuilderSecurity      displayText         `json:"builder_security_source"`
 	BuilderVM            *BuilderVMResources `json:"builder_vm"`
@@ -188,6 +194,7 @@ func (s *Session) BuildRecipes() BuildRecipes {
 	return BuildRecipes{
 		CanBuild: c.has(imageBuildBuilder),
 		CanTrust: c.has(imageTrustLocal),
+		CanSave:  c.has(imageRecipe),
 		Recipes:  out,
 	}
 }
@@ -254,6 +261,12 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	if q.NoPolicy {
 		options = append(options, "-no-policy")
 	}
+	if q.Save {
+		if !c.has(imageRecipe) {
+			return BuildPreview{Error: "This version of Scuro cannot save a recipe. Update Scuro, then refresh."}
+		}
+		options = append(options, "-remember")
+	}
 	var specText []byte
 	var from string
 	remove := func() {}
@@ -298,6 +311,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 			Path   displayText     `json:"path"`
 			Policy json.RawMessage `json:"policy"`
 		} `json:"policy_preview"`
+		SavesRecipe     *bool       `json:"saves_recipe"`
 		BuilderSource   displayText `json:"builder_source"`
 		BuilderSecurity displayText `json:"builder_security_source"` // not in every release
 		BuilderPolicy   *struct {
@@ -347,6 +361,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		Signing:              reply.Signing,
 		Workload:             reply.Workload,
 		Policy:               BuildPolicyPreview{Action: reply.PolicyPreview.Action, Path: reply.PolicyPreview.Path},
+		SavesRecipe:          reply.SavesRecipe,
 		BuilderSource:        reply.BuilderSource,
 		BuilderSecurity:      reply.BuilderSecurity,
 		Warnings:             reply.Warnings,
@@ -515,21 +530,28 @@ func readBuildKeyStatus(c scope, name string) (*BuildKeyStatus, []string) {
 	return st, args
 }
 
-// OpenKeySetup opens the local signing-key setup command for the reviewed build
-// in a host terminal (never prompting for sudo inside the webview).
+// OpenKeySetup opens the command that prepares the local signing key for the
+// reviewed build or rebuild in a host terminal (never prompting for sudo inside
+// the webview).
 func (s *Session) OpenKeySetup(token string) Launch {
 	s.mu.Lock()
-	if s.building == nil || s.building.Token != token || s.building.gen != s.gen || s.target == nil {
-		s.mu.Unlock()
+	c, problem := s.selected()
+	var args []string
+	current := false
+	if b := s.building; b != nil && b.Token == token && b.gen == s.gen {
+		args, current = b.keyArgs, true
+	}
+	if r := s.rebuilding; r != nil && r.Token == token && r.gen == s.gen {
+		args, current = r.keyArgs, true
+	}
+	s.mu.Unlock()
+	if problem != nil || !current {
 		return Launch{Error: "This build review is no longer current. Review it again."}
 	}
-	reviewed := *s.building
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
-	s.mu.Unlock()
-	if len(reviewed.keyArgs) == 0 {
+	if len(args) == 0 {
 		return Launch{Error: "Key setup cannot be opened automatically for this key state."}
 	}
-	return c.opened(c.target.staying(reviewed.keyArgs...), reviewed.keyArgs)
+	return c.opened(c.target.staying(args...), args)
 }
 
 // OpenBuild launches the reviewed scuro build command in a host terminal so

@@ -62,14 +62,16 @@ func exampleName(args []string) string {
 			return "build-list"
 		}
 		if slices.Contains(args, "-y") {
-			// Scuro 1663d32 wrote this one too, but has no example of it yet.
-			return "../build-with-policy"
+			return "build-preview-yes"
 		}
 		return "build-preview"
 	case "limits":
 		return "limits-show"
 	case "upgrade", "exec":
 		name += "-check"
+		if slices.Contains(args, "-image") {
+			name += "-image"
+		}
 	case "create":
 		if slices.Contains(args, "-start") && !slices.Contains(args, "-dry-run") {
 			name += "-start"
@@ -287,6 +289,10 @@ func TestReadScuro(t *testing.T) {
 		buildPrev.BuilderSecurity != "https://snapshot.debian.org/archive/debian-security/20261227T000000Z/" ||
 		buildPrev.Policy.Action != "write" || buildPrev.Policy.Rules == nil || !buildPrev.Policy.Rules.HostExec {
 		t.Errorf("build preview: %+v", buildPrev)
+	}
+	rebuild := s.PreviewRebuild("workbench", false)
+	if b := rebuild.Image.Rebuild; rebuild.Error != "" || !rebuild.CanRun || b.State != needsReview || b.Changes.Builder.VCPUs != 2 || len(b.UsedBy) != 1 {
+		t.Errorf("rebuild: %+v", rebuild)
 	}
 	// Verify direct limits-show.json parsing through PreviewBuild with empty and stale cached limits.
 	s.mu.Lock()

@@ -60,6 +60,7 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 | N27. Build `workbench`, create a machine and **Open Workbench Shell**: `nano`, another window size, `exit`. An image from alpha 4 gets **Review Rebuild**. A `debian` machine keeps **Open Terminal** | Tests | Part |
 | N28. **Live View** of a running machine: a blocked site appears, **Allow Read-Only**, the log follows, the machine stops and starts, Desktop closes and no `scuro` command stays | Tests | Tests |
 | N29. **Block Network** of one machine: a download stops, **Open Terminal** still works, **Restore Network** | Tests | Tests |
+| N30. **Review Rebuild** of `workbench` from **Upgrades**: the review beside `scuro upgrade -check -image workbench`, the build in the terminal, **Refresh Images**, the restart of its machine. A change after the review builds nothing | Tests | Tests |
 
 ### Notes for Linux
 

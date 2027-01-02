@@ -23,6 +23,9 @@ type Upgrade struct {
 	NeedsRestart bool        `json:"needs_restart"`
 	Command      displayText `json:"command"`
 	Note         displayText `json:"note"`
+	Ready        bool        `json:"ready"` // the upgrade can do it now
+	// Rebuild is for an image of the isolated builder. It has its own review.
+	Rebuild *Rebuild `json:"rebuild"`
 }
 
 // This does not ask kernel.org, so a refresh works without a network. It exits
@@ -59,6 +62,9 @@ func upgrades(r result) (*Upgrades, string) {
 			old++
 		default:
 			u.State = "unknown"
+		}
+		if u.Rebuild != nil && !u.Rebuild.complete() {
+			u.Rebuild = nil
 		}
 	}
 	if old != reply.Outdated || (old == 0) != *reply.UpToDate {

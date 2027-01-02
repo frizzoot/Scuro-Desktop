@@ -150,7 +150,7 @@ func TestBuildPreviewAndTerminalLaunch(t *testing.T) {
 // The plan on the screen is the one of the command that runs. So it has the same
 // options, and a plan that changed in the meantime needs another review.
 func TestBuildRunsTheReviewedPlan(t *testing.T) {
-	_, example := readExample(t, "../build-with-policy")
+	_, example := readExample(t, "build-preview-yes")
 	var plan map[string]any
 	if err := json.Unmarshal(example.stdout, &plan); err != nil {
 		t.Fatal(err)
@@ -231,6 +231,51 @@ func TestBuildRecipePolicyOfOlderScuro(t *testing.T) {
 	asked = nil
 	if p := s.PreviewBuild(BuildRequest{Recipe: "workbench", NoPolicy: true}); p.Error != "" || !slices.Equal(asked, []string{"build -dry-run -json -y -no-policy workbench"}) {
 		t.Errorf("without a policy: %+v %q", p, asked)
+	}
+}
+
+// The recipe of an image of the user's own is saved only on request, and the review shows
+// what Scuro says about it.
+func TestBuildSavesTheRecipe(t *testing.T) {
+	var asked []string
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, execTerminal}
+	answer := func(args []string) result {
+		asked = append(asked, strings.Join(args, " "))
+		if args[1] == "-list" {
+			return reply(map[string]any{"schema_version": 1, "recipes": []any{}})
+		}
+		var plan map[string]any
+		if err := json.Unmarshal(previewJSON("mytool", true, true, 2, 2048), &plan); err != nil {
+			t.Fatal(err)
+		}
+		plan["saves_recipe"] = slices.Contains(args, "-remember")
+		return reply(plan)
+	}
+	s, _ := buildSession(t, features, nil, answer)
+	if r := s.BuildRecipes(); r.Error != "" || r.CanSave {
+		t.Errorf("%+v", r)
+	}
+	if p := s.PreviewBuild(BuildRequest{Recipe: "workbench", Save: true}); !strings.Contains(p.Error, "cannot save a recipe") {
+		t.Errorf("%+v", p)
+	}
+	s, opened := buildSession(t, append(features, imageRecipe), nil, answer)
+	if r := s.BuildRecipes(); r.Error != "" || !r.CanSave {
+		t.Errorf("%+v", r)
+	}
+	asked = nil
+	for _, save := range []bool{false, true} {
+		p := s.PreviewBuild(BuildRequest{Recipe: "workbench", Save: save})
+		if p.Error != "" || p.SavesRecipe == nil || *p.SavesRecipe != save {
+			t.Fatalf("%v: %+v", save, p)
+		}
+		if l := s.OpenBuild(p.Token); l.Error != "" {
+			t.Fatalf("%v: %+v", save, l)
+		}
+	}
+	for i, command := range append(asked, strings.Join((*opened)[0], " "), strings.Join((*opened)[1], " ")) {
+		if want := i == 2 || i == 3 || i == 5; strings.Contains(command, " -remember") != want {
+			t.Errorf("%d: %q", i, command)
+		}
 	}
 }
 

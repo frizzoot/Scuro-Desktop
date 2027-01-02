@@ -3,7 +3,7 @@
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
   import Rules from './Rules.svelte'
-  import { desktop, memory, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
+  import { desktop, memory, onHost, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
 
   let { data, refresh, rebuild = '', restart, createWithImage, close }: {
     data: Overview,
@@ -25,6 +25,8 @@
   let nameOverride = $state('')
   let createPolicy = $state(true)
   let canBuild = $state(false)
+  let canSave = $state(false)
+  let saveRecipe = $state(false)
 
   let busy = $state('Reading available recipes…')
   let problem = $state('')
@@ -68,10 +70,11 @@
     busy = 'Reading available recipes…'
     problem = ''
     const res = await desktop().BuildRecipes()
-      .catch(() => ({ error: 'Desktop could not read the available image recipes.', can_build: false, can_trust: false, recipes: [] }))
+      .catch(() => ({ error: 'Desktop could not read the available image recipes.', can_build: false, can_trust: false, can_save: false, recipes: [] }))
     if (!alive || mine !== request) return
     busy = ''
     canBuild = res.can_build
+    canSave = res.can_save
     if (res.error) {
       problem = res.error
       recipes = []
@@ -115,6 +118,7 @@
       spec_ref: mode === 'spec' ? (spec?.ref ?? '') : '',
       name: mode === 'spec' ? nameOverride.trim() : '',
       no_policy: !createPolicy,
+      save: mode === 'spec' && canSave && saveRecipe,
     }).catch(() => ({ error: 'Desktop could not read the build preview. Try again.' }) as BuildPreview)
     if (!alive || mine !== request) return
     busy = ''
@@ -236,6 +240,13 @@
                 </label>
               </div>
               <small>Select a portable spec.json file, such as one downloaded from Scuro.io Recipes.</small>
+              {#if canSave}
+                <label class="check">
+                  <input type="checkbox" bind:checked={saveRecipe} disabled={!!busy}>
+                  Save this recipe for future rebuilds
+                </label>
+                <small>Scuro keeps the recipe {onHost(data.target)} when the image is installed. Then Review Rebuild can build the image again without this file.</small>
+              {/if}
             {/if}
           </fieldset>
         </div>
@@ -281,6 +292,11 @@
           <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested}{' '}(requested {review.compression_requested}){/if}</dd>
           <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home}{' '}· {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
           <dt>Packages ({review.packages.length})</dt><dd>{review.packages.length ? review.packages.join(', ') : '—'}</dd>
+          {#if review.saves_recipe}
+            <dt>Recipe</dt><dd>Saved {onHost(data.target)} when the image is installed<br><small>The Debian release, the archive date, the packages, the workload and the kernel. It has no credentials and no files of the host.</small></dd>
+          {:else if review.saves_recipe === false}
+            <dt>Recipe</dt><dd>Not saved</dd>
+          {/if}
         </dl>
 
         <h3>Machines from This Image</h3>

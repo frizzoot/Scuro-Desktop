@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { desktop } from './fixture.mjs'
+import { desktop, ubuntu } from './fixture.mjs'
 
 const calls = page => page.evaluate(() => window.calls)
 
@@ -344,6 +344,71 @@ test('Vault verification explains a wrong key and confirms a matching one', asyn
     'RunVaultJob verify false',
     'RunVaultJob verify false',
   ])
+  assert.deepEqual(errors, [])
+})
+
+test('Build Image saves the recipe of a spec file only on request', async t => {
+  const { page, errors } = await desktop(t, 'windows', { ...ubuntu, can_build: true })
+  await page.keyboard.press('4')
+  await page.getByRole('button', { name: 'Images', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await page.evaluate(() => {
+    window.says = true
+    window.answers.OpenSpecFile = () => ({ error: '', cancelled: false, ref: 'spec-1', file: 'C:\\Recipes\\spec.json' })
+    window.answers.PreviewBuild = q => {
+      window.asked = q
+      return {
+        error: '', token: 'tok', name: 'mytool', backend: 'builder', backend_available: true, can_build: true, can_run: true,
+        architecture: 'amd64', release: 'trixie', snapshot: '20261227T000000Z', source_date_epoch: 1798329600, packages: ['git'],
+        kernel: { kind: 'cpu', version: '6.18.71-scuro-cpu', release: 3, architecture: 'amd64', sha256: 'a'.repeat(64), erofs_zip: [] },
+        compression: 'lz4', compression_requested: 'lz4', signing: { key_present: true, trusted_for_name: true, signer_id: 'b'.repeat(64), enroll_hint: '' },
+        key_status: null, workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
+        policy_preview: { action: 'none', path: '', rules: null }, saves_recipe: window.says ? q.save || !!q.recipe : null,
+        builder_source: '', builder_security_source: '', builder_vm: null, warnings: [], shortfall: [], command: 'scuro build',
+      }
+    }
+  })
+  const recipe = () => dialog.locator('dt', { hasText: /^Recipe$/ }).locator('xpath=following-sibling::dd[1]')
+  const save = dialog.getByRole('checkbox', { name: 'Save this recipe for future rebuilds' })
+  const review = async () => {
+    await dialog.getByRole('button', { name: 'Review Build' }).click()
+    await dialog.getByText('Ready to build in a terminal.').waitFor()
+    return page.evaluate(() => window.asked.save)
+  }
+  const back = () => dialog.getByRole('button', { name: 'Back' }).click()
+
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
+  // Scuro saves its own recipes anyway, so there is no question for them.
+  await dialog.getByRole('combobox', { name: 'Recipe' }).waitFor()
+  assert.equal(await save.count(), 0)
+  assert.equal(await review(), false)
+  assert.match(await recipe().innerText(), /^Saved on Ubuntu when the image is installed/)
+  await back()
+
+  await dialog.getByRole('radio', { name: /From a spec file/ }).check()
+  await dialog.getByRole('button', { name: 'Choose Spec File…' }).click()
+  await dialog.getByRole('button', { name: 'Choose Another Spec File…' }).waitFor()
+  assert.equal(await save.isChecked(), false)
+  await dialog.getByText('Scuro keeps the recipe on Ubuntu when the image is installed.').waitFor()
+  assert.equal(await review(), false)
+  assert.equal(await recipe().innerText(), 'Not saved')
+  await back()
+  await save.check()
+  assert.equal(await review(), true)
+  assert.match(await recipe().innerText(), /^Saved on Ubuntu .*\n+The Debian release, the archive date,/)
+  await back()
+
+  // The choice does not stay for a built-in recipe, and an older Scuro says nothing.
+  await dialog.getByRole('radio', { name: 'Built-in recipe' }).check()
+  await page.evaluate(() => { window.says = false })
+  assert.equal(await review(), false)
+  assert.equal(await recipe().count(), 0)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  await page.evaluate(() => { window.answers.BuildRecipes = () => ({ error: '', can_build: true, can_trust: true, can_save: false, recipes: [] }) })
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Choose Spec File…' }).waitFor()
+  assert.equal(await save.count(), 0)
   assert.deepEqual(errors, [])
 })
 

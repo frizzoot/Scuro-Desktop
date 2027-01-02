@@ -158,6 +158,10 @@ func (d *Desktop) PreviewBuild(q scuro.BuildRequest) scuro.BuildPreview {
 }
 func (d *Desktop) OpenKeySetup(token string) scuro.Launch { return d.session.OpenKeySetup(token) }
 func (d *Desktop) OpenBuild(token string) scuro.Launch    { return d.session.OpenBuild(token) }
+func (d *Desktop) PreviewRebuild(image string, newer bool) scuro.RebuildReview {
+	return d.session.PreviewRebuild(image, newer)
+}
+func (d *Desktop) OpenRebuild(token string) scuro.Launch { return d.session.OpenRebuild(token) }
 
 func (d *Desktop) CreateProject(name string) scuro.Outcome { return d.session.CreateProject(name) }
 func (d *Desktop) RenameProject(ref, name string) scuro.Outcome {

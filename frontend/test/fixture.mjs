@@ -128,13 +128,15 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       CheckBoot: () => ({ ok: true, message: 'Scuro verified the TPM record.' }),
       OpenDashboard: () => ({ error: '', command: '' }),
       OpenUpgrade: () => ({ error: '', command: '' }),
-      BuildRecipes: () => ({ error: '', can_build: true, can_trust: true, recipes: [
+      BuildRecipes: () => ({ error: '', can_build: true, can_trust: true, can_save: true, recipes: [
         { name: 'workbench', description: 'Debian workspace with Python, Git and command-line tools' },
       ] }),
       OpenSpecFile: () => ({ error: '', cancelled: true, ref: '', file: '' }),
       PreviewBuild: () => ({ error: 'Not configured', token: '' }),
       OpenKeySetup: () => ({ error: '', command: '' }),
       OpenBuild: () => ({ error: '', command: '' }),
+      PreviewRebuild: () => ({ error: 'Not configured', token: '' }),
+      OpenRebuild: () => ({ error: '', command: '' }),
       ReadRecipe: () => window.recipe,
       Targets: () => ({ choices: ['Ubuntu', 'Test Distribution'], saved: true, error: '' }),
     }

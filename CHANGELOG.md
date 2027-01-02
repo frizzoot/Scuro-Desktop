@@ -17,6 +17,15 @@
   the block. Previously, a block always applied to all machines of the user. Logins, commands and
   file copies from the host still work, so the machine can be examined while it cannot send data
   anywhere. Requires Scuro v0.1.0-alpha.5.
+- **Review Rebuild** builds an installed image again, for example with a newer guest kernel. The
+  action is in **Host**, **Upgrades** and in the details of an image. The review lists the changes
+  to the kernel, the guest agent and the packages, the resources of the builder, the signing key,
+  and the machines that use the image. The build then runs in a terminal, and starts only if
+  nothing has changed since the review. **Use the newer packages** also updates the Debian
+  packages. This is available for images from the isolated builder, such as `workbench`. Requires
+  Scuro v0.1.0-alpha.5.
+- **Build Image** can save the recipe of a custom spec file with the image. **Review Rebuild** can
+  then build the image again without the file. The review shows whether the recipe is saved.
 - **Guest Health** now changes from **Starting** automatically as soon as the machine responds.
   Previously, it did not change until the next refresh.
 - **New Machine** now selects the policy that belongs to the selected image, and reports this

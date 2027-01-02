@@ -670,7 +670,7 @@ dialog.inspector:has([data-form=short]) { width: min(500px, 94%) }
 }
 .columns > div:only-child { grid-column: 1 / -1 }
 .columns > div + div { border-left: 1px solid var(--edge) }
-.columns > div > :last-child { border-bottom: 0 }
+.columns > div > :last-child:not(.notice) { border-bottom: 0 }
 /* A row that opens details can also have controls of its own. */
 .act { text-align: right; white-space: nowrap; width: 1% }
 .act .text-button { padding: 4px 0; margin-left: auto; font-size: 12px }
@@ -879,6 +879,7 @@ legend { font-weight: 600; padding: 0 10px 0 0 }
 .copy .picked { margin: 8px 0 2px; overflow-wrap: anywhere }
 .copy fieldset small { display: block; margin-top: 4px }
 .check { display: flex; gap: 6px; align-items: center; margin-top: 6px }
+.dialog-body > dl + .check { margin-left: var(--inset) }
 /* What the machines did outside, only for information. */
 .outside .panel-heading { flex-wrap: wrap }
 .outside-row { display: grid; width: 100%; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, 1.4fr) auto 14px; gap: var(--space); align-items: baseline; padding: 6px var(--inset); font-size: 13px; text-align: left }

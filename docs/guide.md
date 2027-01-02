@@ -246,9 +246,9 @@ in the shell. The machine keeps running. If a program does not respond, press En
 
 The shell requires Scuro v0.1.0-alpha.5 and an image that was built with this version or later.
 For an older image, Desktop offers **Review Rebuild**, which opens the [review of a new
-build](#build-an-image) of the same recipe. After the build, the machine continues to use the old
-image until it is restarted. Select **Restart** in the same window. If you open the shell before
-the restart, Desktop offers the restart again.
+build](#image-rebuild). After the build, the machine continues to use the old image until
+it is restarted. Select **Restart** in the same window. If you open the shell before the restart,
+Desktop offers the restart again.
 
 A machine with an encrypted vault continues to use the old image even after a restart, because its
 vault opens only with that image. To use the new image, stop the machine and [upgrade
@@ -421,6 +421,12 @@ release and the date of its packages, the guest kernel, the compression, the acc
 programs, the resources and the network access of the builder VM, the policy of the new machines,
 the limits of the host, and the status of the local signing key.
 
+- To build an image from a custom file again later, select **Save this recipe for future
+  rebuilds** before the review. Scuro then saves the recipe with the image: the Debian release,
+  the date of the packages, the list of packages, the program to run and the kernel. The recipe
+  contains no credentials and no files from the host. The review shows whether the build saves a
+  recipe. For the images that are supplied with Scuro, the recipe is always saved. This option
+  requires Scuro v0.1.0-alpha.5.
 - If the host does not trust your signing key for the name of the image, the build cannot start.
   Select **Open Key Setup in Terminal** to trust the key, then select **Re-check**. Desktop also
   displays the command.
@@ -429,6 +435,35 @@ the limits of the host, and the status of the local signing key.
 - Select **Build in Terminal** to start the build. The terminal shows the progress and asks for
   your password for the installation. Ctrl-C cancels the build. Afterwards, select **Refresh
   Images** to check the result and to create a machine from the image.
+
+### Image rebuild
+
+A new version of Scuro contains a newer guest kernel and guest agent, but an installed image keeps
+the old ones until it is built again. For an image that was built in the isolated builder, such as
+`workbench`, select **Review Rebuild** in **Host**, **Upgrades** or in the details of the image.
+This action requires Scuro v0.1.0-alpha.5.
+
+The review compares the installed image with the new build: the recipe, the kernel, the guest
+agent, the date of the Debian packages and the list of packages. It also shows the host, the
+resources and the network access of the builder VM, the signing key, and the machines that use the
+image. To close the review without a build, select **Cancel**.
+
+- The new build normally uses the same packages. If Scuro supports a newer set of packages, select
+  **Use the newer packages** to include it. This is also possible if nothing else would change.
+- An image from a version before v0.1.0-alpha.5 has no saved recipe. Scuro then proposes its own
+  recipe with the same name. The new build replaces the image, so compare the packages before you
+  select **I compared the recipe and the packages**.
+- If the image cannot be built again, the review shows the reason. If the signing key is the
+  reason, the review also opens its setup. Select **Re-check** after you have solved the problem.
+  If the image has no recipe, build it again from its original spec file, and select the option
+  that saves the recipe.
+- A machine with an encrypted vault must be stopped before its image can be replaced.
+
+**Rebuild in Terminal** starts the build in a terminal, which asks for your password. Scuro first
+compares the image, the recipe, the kernel and the key with the review, and does not build
+anything if one of them has changed. When the build is complete, select **Refresh Images**.
+Desktop then lists the machines that still use the old image, and the step that each of them
+needs.
 
 ## Delete an image
 
@@ -599,7 +634,8 @@ reason and the next step. The details of a machine also show whether it uses out
 2. Read the steps under **Upgrades**, and stop the machines that they name. The vaults of these
    machines open only with the installed image.
 3. Select **Open Upgrade**. A terminal displays the plan and asks for confirmation before it
-   changes anything. It can ask for your `sudo` password.
+   changes anything. It can ask for your `sudo` password. After that, [build each image
+   again](#image-rebuild) that has the action **Review Rebuild**.
 4. In Desktop, select **Refresh** again. Restart the machines that are still listed as outdated.
 
 The upgrade does not stop a running machine. The list in Desktop compares only what is installed

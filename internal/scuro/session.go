@@ -70,6 +70,7 @@ type Session struct {
 	limits     *Limits            // host resource limits of the last read
 	spec       *SpecFile
 	building   *BuildPreview
+	rebuilding *RebuildReview
 	buildSeq   uint64 // monotonic ID so every build preview has a unique token
 	tempHost   string // cached host path of s.temp for this gen
 	lastSweep  time.Time
@@ -130,7 +131,7 @@ func (s *Session) reset() {
 	s.ctx, s.cancel = context.WithCancel(s.root)
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
-	s.images, s.gpus, s.limits, s.spec, s.building = nil, nil, nil, nil, nil
+	s.images, s.gpus, s.limits, s.spec, s.building, s.rebuilding = nil, nil, nil, nil, nil, nil
 	s.tempHost, s.prefetched = "", nil
 	s.features, s.sites, s.live, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil

@@ -1,9 +1,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import CopyText from './CopyText.svelte'
-  import { desktop, tabs, upgradeName, upgradeRows, upgradeState, upgradeSteps, type Launch, type Overview, type Navigate, type Upgrade } from './desktop'
+  import { archiveDate, desktop, renewable, tabs, upgradeName, upgradeRows, upgradeState, upgradeSteps, type Launch, type Overview, type Navigate, type Upgrade } from './desktop'
 
-  let { data, navigate, open }: { data: Overview, navigate: Navigate, open: (section: string, ref: string) => void } = $props()
+  let { data, navigate, open, rebuild }: {
+    data: Overview, navigate: Navigate, open: (section: string, ref: string) => void,
+    rebuild: (image: string) => void, // opens the review of a new build
+  } = $props()
   let launch = $state<Launch>()
   const rows = $derived(data.upgrades && upgradeRows(data.upgrades.items).map(u => ({ u, name: upgradeName(u, data.machines), steps: upgradeSteps(u, data.upgrades!.items, data.machines) })))
   const unknown = $derived(rows?.filter(r => r.u.state === 'unknown').length ?? 0)
@@ -47,7 +50,10 @@
             {/if}
           </div>
           {#if steps.length}<p>{steps.join(' ')}</p>{/if}
-          {#if u.command}<CopyText text={u.command} what="Command" />{/if}
+          {#if u.component === 'images' && renewable(data, u.name)}
+            {#if u.rebuild!.newer_snapshot}<p>Scuro has newer packages of {archiveDate(u.rebuild!.newer_snapshot)} for it.</p>{/if}
+            <div class="actions"><button data-focus={'rebuild ' + u.name} aria-label={'Review Rebuild of ' + u.name} onclick={() => rebuild(u.name)}>Review Rebuild</button></div>
+          {:else if u.command}<CopyText text={u.command} what="Command" />{/if}
         </div>
       </div>
     {:else}

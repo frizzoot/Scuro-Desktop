@@ -231,6 +231,61 @@ export interface Upgrade {
   needs_restart: boolean // the machine runs, and the upgrade does not stop it
   command: string
   note: string
+  ready?: boolean // the upgrade can do it now
+  rebuild?: Rebuild | null // an image that the isolated builder of Scuro can build again
+}
+
+// What Scuro says about a new build of an image, and what it changes.
+export interface Rebuild {
+  state: 'rebuildable' | 'needs_review' | 'blocked'
+  recipe: string
+  problems: string[] | null
+  review: string
+  snapshot: string // the package archive, such as 20261227T000000Z
+  newer_snapshot: string
+  new_packages: boolean
+  signer: string
+  changes: {
+    kernel: { installed: string, new: string, changes: boolean }
+    agent_changes: boolean
+    debian: string
+    packages: string[] | null
+    packages_known: boolean // added and removed are complete
+    added: string[] | null
+    removed: string[] | null
+    builder: { vcpus: number, memory_mib: number, vault_mib: number, reads: string[] | null }
+  } | null // without a recipe
+  used_by: string[] | null
+}
+export interface RebuildReview {
+  error: string
+  token: string
+  image: Upgrade
+  key_status: BuildKeyStatus | null
+  shortfall: string[]
+  warning: string
+  old_services: boolean // the services of Scuro must start again first
+  can_run: boolean
+  command: string
+}
+
+// The day of a package archive, which is the same in every time zone.
+export function archiveDate(snapshot: string) {
+  const at = /^(\d{4})(\d\d)(\d\d)T/.exec(snapshot)
+  return at ? new Date(Date.UTC(+at[1], +at[2] - 1, +at[3])).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }) : snapshot
+}
+
+// The image as Scuro can build it again, if there is a reason for that and a
+// recipe to compare.
+export const renewable = (data: Overview | undefined, image: string) =>
+  data?.upgrades?.items.find(u => u.component === 'images' && u.name === image && u.rebuild?.changes && (u.state === 'outdated' || u.rebuild.newer_snapshot))
+
+// Whether a rebuild replaced an image. Only another installed build on the same
+// host is a proof. An open terminal is none.
+export function rebuildResult(data: Overview, image: string, host: string, before?: { host: string, ref: string }): 'waiting' | 'same' | 'new' {
+  const now = data.inventory?.images?.find(x => x.name === image)
+  if (!before || before.host !== host || !now || now.error) return 'waiting'
+  return now.ref === before.ref ? 'same' : 'new'
 }
 export const upgradeState = { current: 'Current', outdated: 'Outdated', unknown: 'Not Compared' }
 
@@ -767,9 +822,9 @@ export interface VaultJobResult {
   message: string
 }
 
-export interface BuildRecipes { error: string, can_build: boolean, can_trust: boolean, recipes: BuildRecipe[] }
+export interface BuildRecipes { error: string, can_build: boolean, can_trust: boolean, can_save: boolean, recipes: BuildRecipe[] }
 export interface SpecFile { error: string, cancelled: boolean, ref: string, file: string }
-export interface BuildRequest { recipe: string, spec_ref: string, name: string, no_policy: boolean }
+export interface BuildRequest { recipe: string, spec_ref: string, name: string, no_policy: boolean, save: boolean }
 export interface BuildKernel { kind: string, version: string, release: number, architecture: string, sha256: string, erofs_zip: string[] }
 export interface BuildSigning { key_present: boolean, trusted_for_name: boolean, signer_id: string, enroll_hint: string }
 export interface BuildKeyStatus { state: string, action: string, next_command: string, can_open: boolean }
@@ -797,6 +852,7 @@ export interface BuildPreview {
   key_status: BuildKeyStatus | null
   workload: BuildWorkload
   policy_preview: BuildPolicyPreview
+  saves_recipe?: boolean | null // missing if Scuro does not say
   builder_source: string
   builder_security_source: string
   builder_vm: BuilderVMResources | null
@@ -866,6 +922,8 @@ interface Bridge {
   PreviewBuild(request: BuildRequest): Promise<BuildPreview>
   OpenKeySetup(token: string): Promise<Launch>
   OpenBuild(token: string): Promise<Launch>
+  PreviewRebuild(image: string, newer: boolean): Promise<RebuildReview>
+  OpenRebuild(token: string): Promise<Launch>
   CreateProject(name: string): Promise<Outcome>
   RenameProject(ref: string, name: string): Promise<Outcome>
   PreviewProject(request: ProjectRequest): Promise<ProjectReview>
@@ -942,6 +1000,11 @@ export async function settle(send: () => Promise<Outcome>): Promise<Outcome> {
 
 export function hostName(target?: Target | null) {
   return target?.distribution || 'Linux'
+}
+
+// hostName for the middle of a sentence.
+export function onHost(target?: Target | null) {
+  return 'on ' + (target?.distribution || 'this computer')
 }
 
 export function sameTarget(a: Target, b: Target) {
