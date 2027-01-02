@@ -669,7 +669,7 @@ test('review a policy, compare it with a machine and apply it', async t => {
   await button('Apply Now').dblclick()
   await dialog.getByText('Applying the policy to Development…').waitFor()
   assert.ok(await dialog.getByRole('combobox').isDisabled())
-  await page.evaluate(() => window.finish({ status: 'partial', message: 'The rules are in force, but Scuro could not save them.', name: 'dev', comparison: null }))
+  await page.evaluate(() => window.finish({ status: 'partial', message: 'The rules are active, but Scuro could not save them.', name: 'dev', comparison: null }))
   await dialog.getByRole('alert').getByText('could not save them').waitFor()
   assert.equal(await count('ApplyPolicy t-1'), 1)
   assert.equal(await count('ApplyPolicy t-2'), 1)

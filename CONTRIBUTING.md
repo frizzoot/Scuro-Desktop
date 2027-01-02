@@ -54,6 +54,9 @@ the window moves and changes its size.
   glossary](https://github.com/frizzoot/Scuro/blob/main/docs/glossary.md). Use Title Case for
   controls and sentence case for instructions. Write commands and options exactly as they are.
   State the effect of each action and how to recover from an error.
+- Use the same Linux terms as Scuro. Write **directory** for a path on a Linux host, in a WSL
+  distribution or in a machine. Write **folder** only for a place that the user chooses on their own
+  computer, because Windows and macOS use this word in their dialogs.
 - Write a commit subject in sentence case that states what changes, and explain the reason in the
   body. Use your GitHub user name and GitHub noreply address. Keep personal details out of
   commits.

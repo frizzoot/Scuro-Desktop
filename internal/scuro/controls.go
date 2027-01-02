@@ -10,7 +10,7 @@ import (
 const controlJSON = "control.json"
 
 // Controls are the holds on all running machines of this account. What the
-// account asked for and what is in force are separate, because the
+// account asked for and what is active are separate, because the
 // root user of the host can hold them too.
 type Controls struct {
 	Network  bool `json:"network"`  // this account blocked networking

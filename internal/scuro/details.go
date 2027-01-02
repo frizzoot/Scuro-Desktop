@@ -12,7 +12,7 @@ type Details struct {
 	// Live: these are the rules of the running VM. Otherwise they are the
 	// ones saved for its next start.
 	Live bool `json:"live"`
-	// NextStart compares the rules in force with the saved ones: "same",
+	// NextStart compares the active rules with the saved ones: "same",
 	// "different", or "unknown" when Scuro did not report both.
 	NextStart string        `json:"next_start"`
 	Changes   []displayText `json:"saved_changes"`

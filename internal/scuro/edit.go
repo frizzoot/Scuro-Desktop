@@ -108,7 +108,7 @@ type NewListen struct {
 	From string `json:"from"`
 }
 
-// EditPolicy opens the policy of a machine for an edit: the rules in force
+// EditPolicy opens the policy of a machine for an edit: the active rules
 // while it runs, or the saved policy.
 func (s *Session) EditPolicy(ref string) Draft {
 	c, id, problem := s.lookup(ref)

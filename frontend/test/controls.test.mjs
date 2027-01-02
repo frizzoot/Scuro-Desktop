@@ -51,7 +51,7 @@ test('all machines are paused and resumed after a question', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('what is asked for and what is in force are separate', async t => {
+test('what is asked for and what is active are separate', async t => {
   const { page, errors, box, button, show, calls } = await open(t, { ...free, host_network: true, host_machines: true, blocked: true })
   assert.equal(await button('Block Networking').isDisabled(), true)
   assert.equal(await button('Pause All').isDisabled(), true)

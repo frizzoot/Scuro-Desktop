@@ -180,7 +180,7 @@ func TestReviewRule(t *testing.T) {
 	good := object{"schema_version": 1, "name": "dev", "dry_run": false, "live": true, "changes": []string{"+ egress"}, "closed": 0, "save_failed": false}
 	answer = reply(good)
 	out = s.ApplyPolicy(out.Comparison.Token)
-	if out.Status != done || !strings.Contains(out.Message, "in force and saved") || len(applied) != 1 {
+	if out.Status != done || !strings.Contains(out.Message, "active and saved") || len(applied) != 1 {
 		t.Fatalf("%+v", out)
 	}
 	if want := []string{"policy", "apply", "-y", "-json", "-base", base, "-instance", "boot", "-allow-read", "files.example.org:443", "@dev"}; !slices.Equal(applied[0], want) {

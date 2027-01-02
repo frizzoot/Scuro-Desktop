@@ -289,7 +289,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `OpenApply` | `scuro policy apply @NAME FILE` in a terminal | The terminal opened. A new comparison shows the result. |
 | `EditPolicy` | `scuro policy show -json @NAME` | The reply names the same machine and says if it runs. Nothing changes. |
 | `ReviewEdit` | `scuro policy show -json @NAME`, `scuro policy check -json FILE`, then `scuro policy apply -dry-run -json @NAME FILE` | The policy is still the one that was opened. Nothing changes. |
-| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE`. After `ReviewRule`, both have `-instance ID -allow-read HOST:PORT` in place of the file | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are in force, but not saved. |
+| `ApplyPolicy` | `scuro policy apply -dry-run -json @NAME FILE`, then `scuro policy apply -y -json -base BASE @NAME FILE`. After `ReviewRule`, both have `-instance ID -allow-read HOST:PORT` in place of the file | Exit 0 for that hostname without `save_failed`. Exit 1 with `save_failed` is a partial result: the rules are active, but not saved. |
 | `SavePolicy` | `scuro ps -a -json`, then `scuro policy save -json @NAME FILE` | Exit 0 and the reply names the same machine and file. The user chooses the file in the system dialog, and it must not exist. |
 | `SetLabel` | `scuro rename -json -definition ID -- @NAME LABEL` | Exit 0 for that hostname with the same label. Another label in the reply is a partial result. |
 | `PreviewClone` | `scuro clone -dry-run -json -definition ID -- @NAME LABEL`, only with the feature `clone.review` | Exit 0 and the reply names the same definition and label, with a `base`. Nothing changes. |
@@ -300,7 +300,7 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `ApplyProject` | `PreviewProject`, then `scuro project ACTION -json -base BASE FILE [@NAME...] [PORT]` | Exit 0 with the same names. `outcome` in the reply gives a partial or unknown result. |
 | `PreviewRemove` | `scuro rm -dry-run -json -definition ID @NAME` | Exit 0, an eligible verdict and the same definition. |
 | `RemoveMachine` | `scuro rm -y -json -definition ID @NAME` | Exit 0 for that hostname. |
-| `CopyFiles` | `scuro ps -a -json`, `scuro info -json @NAME` if the ports do not decide the way, then `scuro cp -json -stdin-cancel -transport WAY -instance ID [-r] FILE... NAME:FOLDER/`, or `-r NAME:PATH FOLDER/` from a machine | Exit 0 and the reply names the same machine. |
+| `CopyFiles` | `scuro ps -a -json`, `scuro info -json @NAME` if the ports do not decide the way, then `scuro cp -json -stdin-cancel -transport WAY -instance ID [-r] FILE... NAME:DIRECTORY/`, or `-r NAME:PATH FOLDER/` from a machine | Exit 0 and the reply names the same machine. |
 | `PreviewDelete` | `scuro vault ls -json` or `scuro disk ls -json`, then `scuro ps -a -json`. For an image, `scuro image ls -json`, `scuro ps -a -json` and both storage lists | The same ID is listed. No machine with that hostname runs, or no machine uses the image. Nothing changes. |
 | `DeleteStorage` | `scuro vault rm -y -id ID NAME`, `scuro disk rm -y -id ID NAME` or `scuro image rm -y -manifest DIGEST NAME` | Exit 0. The reply is only text. |
 | `BuildRecipes` | `scuro build -list -json` | Exit 0 and valid image names. Requires `image.build.json`. The list on screen leaves out `base`, which only checks a host. |
@@ -338,11 +338,11 @@ list of one machine. Find knows the screen and never a site.
 The page sends the reference of a row to `ReviewRule`, never a name. Go keeps the
 sites of the latest list, with the actions that each row offers. Only Scuro decides if
 read-only access is possible. For full access and for **Block**, Desktop compares the row
-with the policy in force, in the same way as the router of Scuro, and Scuro checks the
+with the active policy, in the same way as the router of Scuro, and Scuro checks the
 edited policy. No access changes with one click: each action opens a review, and the
 review of full access warns that programs can send any data. A rule that is closed for
 one site and allows others is named in the review.
-When a rule is in force, the page reads the list once and keeps `epoch` and `seq`. A
+When a rule is active, the page reads the list once and keeps `epoch` and `seq`. A
 row for this site with the kind `opened` and a higher `last_seq` in the same epoch is a
 new connection. Another epoch, or a list that lost rows without such a row, is an unknown
 result. A later policy edit ends this check, and an open list is read again.
@@ -459,7 +459,7 @@ machine show the result. Over SSH, a path can start with `~/`, which becomes
 wildcard or one of `; | & < >` is refused, because `scp` or the shell of the
 machine gives these a meaning of their own.
 
-A copy to a machine always goes into a folder. A copy from a machine always goes
+A copy to a machine always goes into a directory. A copy from a machine always goes
 into a new folder on this PC, which is removed if it stays empty.
 
 A copy can take hours, so it does not use the place of a change. One copy runs at

@@ -296,7 +296,7 @@ test('Vault verification explains a wrong key and confirms a matching one', asyn
   await button('Verify Backup').click()
   const dialog = page.getByRole('dialog', { name: 'Verify Backup' })
   await dialog.getByText('\\\\wsl.localhost\\Debian\\home', { exact: true }).waitFor()
-  await dialog.getByRole('button', { name: 'Copy WSL folder path' }).waitFor()
+  await dialog.getByRole('button', { name: 'Copy WSL directory path' }).waitFor()
   const chooseArchive = dialog.getByRole('button', { name: 'Choose Archive' })
   const chooseKey = dialog.getByRole('button', { name: 'Choose Private Key' })
   const verify = dialog.getByRole('button', { name: 'Verify Backup' })

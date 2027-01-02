@@ -54,7 +54,7 @@
     A git clone over HTTPS and most APIs need full access, which <b>Edit Policy</b> can give.</p>{/if}
   {/if}
   {#if review?.replaces_saved}<div class="notice warning"><strong>This replaces changes that wait for the next start</strong>
-    <p>The policy saved for the next start is different. This change starts from the rules in force and replaces it.</p></div>{/if}
+    <p>The policy saved for the next start is different. This change starts from the active rules and replaces the saved policy.</p></div>{/if}
 </div>
 {#if !review}
   <p class="empty" role="status" aria-busy="true">Reading the review…</p>

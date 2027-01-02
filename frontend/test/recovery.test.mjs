@@ -163,7 +163,7 @@ test('each submission path records one result with its own guidance', async t =>
   await escape()
   assert.equal(await last(/Remove Machine web\n[^]*\nReview Changed\n/i, /nothing was sent/), 8)
 
-  // The rules can be in force without being saved.
+  // The rules can be active without being saved.
   await answer('ReviewPolicy', { error: '', ref: 'file-2', file: 'web.json', valid: true, name: 'web', vcpus: 1, memory_mib: 1024 })
   await answer('ComparePolicy', { error: '', problems: [], token: 'plan-c', live: true, now: [{ kind: 'added', text: canary }], next: [], unclear: false, only_removes: false })
   await answer('ApplyPolicy', { status: 'partial', message: canary, name: 'dev', comparison: null })

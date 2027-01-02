@@ -98,7 +98,7 @@ export function guidance({ action, status }: Pick<ActivityEntry, 'action' | 'sta
     case 'partial':
       if (action === 'create-start') return 'Look for the saved machine before you create another one.'
       if (action.endsWith('-project')) return 'Some policies changed, and others did not. Open the project and review the same change again.'
-      if (action === 'apply-policy') return 'The rules in force can differ from the policy for the next start. Open the machine and compare them.'
+      if (action === 'apply-policy') return 'The active rules can differ from the policy for the next start. Open the machine and compare them.'
       return 'Some steps completed. Check the current state before you continue.'
     case 'unknown':
       return 'The result is not known, and the request can still be running. Refresh and check the list before you try again.'

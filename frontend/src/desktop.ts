@@ -501,7 +501,7 @@ export const held = (data: Overview) => {
   return c ? !!(c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines || c.list?.some(m => m.problem)) : !!data.controlError
 }
 
-// The place in the record when a reviewed rule was in force.
+// The place in the record when a reviewed rule became active.
 export interface Mark { unsaved: boolean, action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.

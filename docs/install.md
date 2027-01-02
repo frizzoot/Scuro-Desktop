@@ -26,7 +26,7 @@ WSL2](https://github.com/frizzoot/Scuro/blob/main/docs/getting-started.md#window
 Download the file for your system and the file `SHA256SUMS` from the same
 [release](https://github.com/frizzoot/Scuro-Desktop/releases) into one folder.
 
-On Linux, run this command in that folder:
+On Linux, run this command in that directory:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS

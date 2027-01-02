@@ -219,7 +219,7 @@ func (s *Session) AllNetworkActivity() AllActivity {
 	return AllActivity{Machines: all}
 }
 
-// offer compares the rows with the rules in force. It keeps full access only
+// offer compares the rows with the active rules. It keeps full access only
 // where it is missing, and finds the sites that a rule allows. Without a
 // policy that Desktop can edit, there is neither.
 func (c scope) offer(id identity, rows []NetworkActivityRow, sites map[string]site) {
@@ -307,7 +307,7 @@ func (at site) close(network map[string]any, exact bool) (wide []displayText, ch
 }
 
 // reviewSite previews full access to one site, or its end, as an edit of the
-// policy in force.
+// active policy.
 func (c scope) reviewSite(at site, block bool) Comparison {
 	d := c.draft(at.id)
 	if d.Error != "" || d.ReadOnly != "" {
@@ -339,7 +339,7 @@ func (c scope) reviewSite(at site, block bool) Comparison {
 	return r
 }
 
-// ReviewRule previews one change for a site in the list, for the rules in force
+// ReviewRule previews one change for a site in the list, for the active rules
 // and for the next start: read-only access ("read"), full access ("full") or
 // none ("block"). The page sends the reference of a row.
 func (s *Session) ReviewRule(ref, action string) Comparison {
