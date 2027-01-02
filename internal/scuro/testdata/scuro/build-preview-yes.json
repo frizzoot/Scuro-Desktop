@@ -70,7 +70,10 @@
       "release": 3,
       "architecture": "amd64",
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "erofs_zip": []
+      "erofs_zip": [],
+      "programs": [
+        "arm64"
+      ]
     },
     "name": "workbench",
     "packages": [
@@ -105,6 +108,7 @@
         "boot": {}
       }
     },
+    "programs": "amd64",
     "release": "trixie",
     "saves_recipe": true,
     "signing": {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path"
 	"slices"
+	"strings"
 )
 
 // displayText is for display only. Never use a cleaned value as a CLI operand.
@@ -92,6 +93,8 @@ type Image struct {
 	Error   displayText `json:"error"`
 	Owner   displayText `json:"owner"`        // the user who signed it, or "" when Scuro does not know
 	Bytes   uint64      `json:"stored_bytes"` // on the host. 0 from a Scuro that does not report it
+	// Programs is the processor of the programs, if it is not that of the host and the VM translates them.
+	Programs displayText `json:"programs"`
 
 	// What the image needs from the policy of its machine. An image of an
 	// imported disk has Boot "disk" and no needs.
@@ -121,8 +124,12 @@ const hostCheck = "base"
 
 // describe adds what Desktop knows about the built-in images.
 func (i *Image) describe() {
-	ours := i.Boot != "disk" && (i.Name == hostCheck || i.Name == "workbench")
-	i.Ends = ours && i.Name == hostCheck
+	name := i.Name
+	if i.Programs != "" {
+		name = displayText(strings.TrimSuffix(string(name), "-"+string(i.Programs)))
+	}
+	ours := i.Boot != "disk" && (name == hostCheck || name == "workbench")
+	i.Ends = ours && name == hostCheck
 	switch {
 	case i.Login:
 		i.SSH = hasSSH

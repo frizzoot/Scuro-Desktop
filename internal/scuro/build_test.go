@@ -279,6 +279,79 @@ func TestBuildSavesTheRecipe(t *testing.T) {
 	}
 }
 
+// An image with programs for ARM needs a host and a kernel that can run them.
+func TestBuildForARM(t *testing.T) {
+	var asked []string
+	features := []string{imageBuildJSON, imageBuildBuilder, imageTrustLocal, execTerminal}
+	kernel := []string{"arm64"}
+	answer := func(args []string) result {
+		asked = append(asked, strings.Join(args, " "))
+		if args[1] == "-list" {
+			return reply(map[string]any{"schema_version": 1, "recipes": []any{}})
+		}
+		var plan map[string]any
+		if err := json.Unmarshal(previewJSON("workbench", true, true, 2, 2048), &plan); err != nil {
+			t.Fatal(err)
+		}
+		plan["programs"], plan["kernel"].(map[string]any)["programs"] = "amd64", kernel
+		if slices.Contains(args, "-arch") {
+			plan["name"], plan["programs"] = "workbench-arm64", "arm64"
+			if len(kernel) == 0 {
+				plan["warnings"] = []string{"signed cpu kernel: it cannot run programs for arm64"}
+			}
+		}
+		return reply(plan)
+	}
+	s, _ := buildSession(t, features, nil, answer)
+	if r := s.BuildRecipes(); r.Error != "" || r.CanARM {
+		t.Errorf("%+v", r)
+	}
+	if p := s.PreviewBuild(BuildRequest{Recipe: "workbench", ARM: true}); !strings.Contains(p.Error, "cannot build an image with programs for ARM") {
+		t.Errorf("%+v", p)
+	}
+	s, opened := buildSession(t, append(features, userspaceARM), nil, answer)
+	if r := s.BuildRecipes(); r.Error != "" || !r.CanARM {
+		t.Errorf("%+v", r)
+	}
+	if p := s.PreviewBuild(BuildRequest{Recipe: "workbench"}); p.Error != "" || p.Programs != "" || !p.CanRun || strings.Contains(asked[len(asked)-1], "-arch") {
+		t.Errorf("%q: %+v", asked, p)
+	}
+	p := s.PreviewBuild(BuildRequest{Recipe: "workbench", ARM: true})
+	if p.Error != "" || p.Name != "workbench-arm64" || p.Programs != "arm64" || !p.CanRun {
+		t.Fatalf("%+v", p)
+	}
+	if l := s.OpenBuild(p.Token); l.Error != "" || !strings.Contains(strings.Join((*opened)[0], " "), "build -y -arch arm64 -backend builder workbench") {
+		t.Errorf("%+v %q", l, *opened)
+	}
+	kernel = []string{}
+	if p = s.PreviewBuild(BuildRequest{Recipe: "workbench", ARM: true}); p.CanRun || !strings.Contains(string(p.KernelProblem), "cannot run programs for arm64") || len(p.Warnings) != 0 {
+		t.Errorf("a kernel without translation: %+v", p)
+	}
+	if p = s.PreviewBuild(BuildRequest{Recipe: "workbench"}); !p.CanRun {
+		t.Errorf("the programs of the host need no translation: %+v", p)
+	}
+}
+
+func TestDescribeImage(t *testing.T) {
+	for _, c := range []struct {
+		image Image
+		ssh   string
+		ends  bool
+	}{
+		{Image{Name: "workbench"}, noSSH, false},
+		{Image{Name: "workbench-arm64", Programs: "arm64"}, noSSH, false},
+		{Image{Name: "base-arm64", Programs: "arm64"}, noSSH, true},
+		{Image{Name: "workbench-arm64"}, maybeSSH, false},
+		{Image{Name: "mytool-arm64", Programs: "arm64"}, maybeSSH, false},
+		{Image{Name: "workbench", Boot: "disk"}, maybeSSH, false},
+	} {
+		got := c.image
+		if got.describe(); got.SSH != c.ssh || got.Ends != c.ends {
+			t.Errorf("%+v", got)
+		}
+	}
+}
+
 // A spec file stays only for a build that can read it.
 func TestBuildRemovesUnusedSpec(t *testing.T) {
 	if onWindows {

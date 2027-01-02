@@ -32,6 +32,10 @@
   Scuro v0.1.0-alpha.5.
 - **Build Image** can save the recipe of a custom spec file with the image. **Review Rebuild** can
   then build the image again without the file. The review shows whether the recipe is saved.
+- **Build Image** has a new option, **Programs for 64-bit ARM (experimental)**. It builds an image
+  with the Debian packages for ARM. A machine with this image runs on an x86-64 host and
+  translates the programs while they run. The details of the image and of the machine show the
+  type of the programs under **Programs**. Requires Scuro v0.1.0-alpha.5.
 - **Remote hosts.** Desktop can now manage Scuro on another Linux computer over SSH. **Add Host**
   in the host menu of the header adds the computer after its host key was compared once. Machines,
   policies, **Live View**, terminals and file copies then work in the same way as on the local

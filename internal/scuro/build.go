@@ -15,6 +15,7 @@ const (
 	imageTrustLocal   = "image.trust.local"
 	hostLimits        = "host.limits"
 	imageRecipe       = "image.recipe"
+	userspaceARM      = "image.userspace.arm"
 )
 
 // validImageName matches Scuro's imagebuild.ValidName rule: 1-63 lowercase
@@ -33,7 +34,9 @@ type BuildRecipes struct {
 	CanBuild bool   `json:"can_build"`
 	CanTrust bool   `json:"can_trust"`
 	// CanSave: Scuro can save the recipe of an image of the user's own with its build.
-	CanSave bool          `json:"can_save"`
+	CanSave bool `json:"can_save"`
+	// CanARM: a VM on this x86-64 host can translate programs for arm64.
+	CanARM  bool          `json:"can_arm"`
 	Recipes []BuildRecipe `json:"recipes"`
 }
 
@@ -57,6 +60,8 @@ type BuildRequest struct {
 	NoPolicy bool   `json:"no_policy"`
 	// Save keeps the recipe for a later rebuild. Scuro always does that for its own recipes.
 	Save bool `json:"save"`
+	// ARM takes packages for arm64. Scuro adds -arm64 to the name, unless Name gives another one.
+	ARM bool `json:"arm"`
 }
 
 type BuildKernel struct {
@@ -66,6 +71,8 @@ type BuildKernel struct {
 	Architecture displayText   `json:"architecture"`
 	SHA256       displayText   `json:"sha256"`
 	EROFSZip     []displayText `json:"erofs_zip"`
+	// Programs are the other processors whose programs the kernel can run with a translator.
+	Programs []displayText `json:"programs"`
 }
 
 type BuildSigning struct {
@@ -116,6 +123,7 @@ type BuildPreview struct {
 	CanBuild             bool                `json:"can_build"`
 	CanRun               bool                `json:"can_run"`
 	Architecture         displayText         `json:"architecture"`
+	Programs             displayText         `json:"programs"` // the processor of the programs, if the VM translates them
 	Release              displayText         `json:"release"`
 	Snapshot             displayText         `json:"snapshot"`
 	SourceDateEpoch      int64               `json:"source_date_epoch"`
@@ -193,6 +201,7 @@ func (s *Session) BuildRecipes() BuildRecipes {
 		CanBuild: c.has(imageBuildBuilder),
 		CanTrust: c.has(imageTrustLocal),
 		CanSave:  c.has(imageRecipe),
+		CanARM:   c.has(userspaceARM),
 		Recipes:  out,
 	}
 }
@@ -265,6 +274,12 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		}
 		options = append(options, "-remember")
 	}
+	if q.ARM {
+		if !c.has(userspaceARM) {
+			return BuildPreview{Error: "This host cannot build an image with programs for ARM. Update Scuro, then refresh."}
+		}
+		options = append(options, "-arch", "arm64")
+	}
 	var specText []byte
 	var from string
 	remove := func() {}
@@ -295,6 +310,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		Backend              string        `json:"backend"`
 		BackendAvailable     bool          `json:"backend_available"`
 		Architecture         displayText   `json:"architecture"`
+		Programs             displayText   `json:"programs"` // not in every release
 		Release              displayText   `json:"release"`
 		Snapshot             displayText   `json:"snapshot"`
 		SourceDateEpoch      int64         `json:"source_date_epoch"`
@@ -340,6 +356,12 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	if reply.Kernel.EROFSZip == nil {
 		reply.Kernel.EROFSZip = []displayText{}
 	}
+	if reply.Kernel.Programs == nil {
+		reply.Kernel.Programs = []displayText{}
+	}
+	if reply.Programs == reply.Architecture {
+		reply.Programs = ""
+	}
 	if reply.Workload.Argv == nil {
 		reply.Workload.Argv = []displayText{}
 	}
@@ -349,6 +371,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		BackendAvailable:     reply.BackendAvailable,
 		CanBuild:             c.has(imageBuildBuilder),
 		Architecture:         reply.Architecture,
+		Programs:             reply.Programs,
 		Release:              reply.Release,
 		Snapshot:             reply.Snapshot,
 		SourceDateEpoch:      reply.SourceDateEpoch,
@@ -429,8 +452,9 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 	// OpenBuild writes specText to a private file.
 	preview.Command = displayText("scuro " + shellWords(slices.Concat([]string{"build"}, preview.options, buildSource(q.Recipe, "<spec.json>"))))
 
-	kernelMissing := string(preview.Kernel.Kind) == "cpu" && string(preview.Kernel.SHA256) == ""
-	if kernelMissing {
+	noKernel := preview.Kernel.Kind == "cpu" &&
+		(preview.Kernel.SHA256 == "" || preview.Programs != "" && !slices.Contains(preview.Kernel.Programs, preview.Programs))
+	if noKernel {
 		filtered := preview.Warnings[:0]
 		for _, w := range preview.Warnings {
 			if preview.KernelProblem == "" && strings.Contains(strings.ToLower(string(w)), "kernel") {
@@ -442,9 +466,12 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 		preview.Warnings = filtered
 		if preview.KernelProblem == "" {
 			preview.KernelProblem = "No signed CPU guest kernel is installed for this host."
+			if preview.Kernel.SHA256 != "" {
+				preview.KernelProblem = "The signed CPU guest kernel cannot run programs for " + preview.Programs + "."
+			}
 		}
 	}
-	preview.CanRun = preview.CanBuild && preview.BackendAvailable && preview.Signing.TrustedForName && len(preview.Shortfall) == 0 && !kernelMissing
+	preview.CanRun = preview.CanBuild && preview.BackendAvailable && preview.Signing.TrustedForName && len(preview.Shortfall) == 0 && !noKernel
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -28,6 +28,7 @@
       "release": 3,
       "kernel": "6.18.15-scuro-cpu",
       "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "programs": "arm64",
       "vault_mib": 0,
       "existing_vault_mib": 0,
       "capacity": {

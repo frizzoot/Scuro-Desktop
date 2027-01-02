@@ -26,6 +26,7 @@
       "image.key.replace",
       "image.recipe",
       "image.trust.local",
+      "image.userspace.arm",
       "internet.full",
       "logs.follow",
       "net.activity",

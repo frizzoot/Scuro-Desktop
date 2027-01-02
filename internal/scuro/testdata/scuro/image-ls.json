@@ -40,6 +40,15 @@
       {
         "name": "broken",
         "error": "the signature is not valid"
+      },
+      {
+        "name": "workbench-arm64",
+        "tier": "native",
+        "release": 1,
+        "manifest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+        "kernel": "6.18.15-scuro-cpu",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "programs": "arm64"
       }
     ]
   }

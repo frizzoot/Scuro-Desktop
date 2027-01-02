@@ -63,6 +63,7 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 | N30. **Review Rebuild** of `workbench` from **Upgrades**: the review beside `scuro upgrade -check -image workbench`, the build in the terminal, **Refresh Images**, the restart of its machine. A change after the review builds nothing | Tests | Tests |
 | N31. A remote host: **Add Host** with the right and with a wrong fingerprint, machines, **Live View**, a terminal, a copy in both directions, **Save Policy**, a lost connection, a changed host key, a switch to another host, **Remove** | Part | Tests |
 | N32. A terminal in **Live View**, as a shell and with SSH: `nano` and `less`, a selection and its copy, a paste of two lines, Ctrl+], another window size, a keyboard with AltGr, an input method, a screen reader, then close the details and Desktop. No program of it stays in the machine | Part | Tests |
+| N33. **Build Image** of `workbench` with **Programs for 64-bit ARM (experimental)**: the review, the build in the terminal, **New Machine**, `uname -m` in its shell, **Programs** in the details of the image and of the machine | Tests | Tests |
 
 ### Notes for Linux
 

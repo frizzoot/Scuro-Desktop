@@ -109,7 +109,7 @@
       }
       case 'Images': return {
         columns: ['Image', 'Tier', 'Release', 'Size', 'Status', 'Details'], status: 4,
-        rows: r?.images?.map(x => [x.name, sentence(x.tier), x.release || '—', x.stored_bytes ? bytes(x.stored_bytes) : '—', imageState(x), x.error]),
+        rows: r?.images?.map(x => [x.name, sentence(x.tier) + (x.programs ? ', ' + x.programs : ''), x.release || '—', x.stored_bytes ? bytes(x.stored_bytes) : '—', imageState(x), x.error]),
         refs: r?.images?.map(x => x.ref),
         note: 'Select an image to display its details or to delete it.',
       }

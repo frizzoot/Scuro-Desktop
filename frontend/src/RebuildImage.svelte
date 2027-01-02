@@ -3,7 +3,7 @@
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
   import RemoteTag from './RemoteTag.svelte'
-  import { archiveDate, desktop, memory, rebuildResult, upgradeName, upgradeSteps, type Launch, type Overview, type RebuildReview } from './desktop'
+  import { archiveDate, desktop, memory, rebuildResult, translated, upgradeName, upgradeSteps, type Launch, type Overview, type RebuildReview } from './desktop'
 
   // The review of a new build of an image that the isolated builder of Scuro made.
   let { image, host, data, refresh, restart, buildFromFile, close }: {
@@ -118,6 +118,7 @@
             </dd>
             <dt>Guest Agent</dt><dd>From the installed Scuro <small class="value">{changes.agent_changes ? 'Changes' : 'Stays the same'}</small></dd>
             <dt>Debian</dt><dd>{changes.debian}{rebuild.snapshot ? ', archive of ' + archiveDate(rebuild.snapshot) : ''}{#if changes.packages_known} <small class="value">{rebuild.new_packages ? 'Changes' : 'Stays the same'}</small>{/if}</dd>
+            {#if changes.programs}<dt>Programs</dt><dd>{translated(changes.programs)}</dd>{/if}
             {#if changes.added?.length}<dt>Added</dt><dd>{changes.added.join(', ')}</dd>{/if}
             {#if changes.removed?.length}<dt>Removed</dt><dd>{changes.removed.join(', ')}</dd>{/if}
             <dt>Packages ({changes.packages?.length ?? 0})</dt><dd>{changes.packages?.join(', ') || 'None'}</dd>

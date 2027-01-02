@@ -19,6 +19,7 @@
       "release": 3,
       "kernel": "6.18.15-scuro-cpu",
       "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "programs": "arm64",
       "driver_volume": "nvidia-595.71.05",
       "imported_disk_size_bytes": 8589934592,
       "vault_mib": 2048,

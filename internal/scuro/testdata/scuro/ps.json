@@ -136,6 +136,7 @@
         "release": 2,
         "kernel": "6.18.15-scuro-gpu",
         "driver": "nvidia-595.71.05",
+        "programs": "arm64",
         "spec": {
           "vcpus": 4,
           "memory_mib": 8192,

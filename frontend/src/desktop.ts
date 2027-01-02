@@ -19,6 +19,7 @@ export interface Machine {
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
   image: string
+  programs?: string // the processor of its programs, if the machine translates them
   ssh?: Server // empty if the image is not in the list
   kernel: string
   health: string
@@ -52,6 +53,7 @@ export interface Image extends Storage {
   tier: string, release: number, error: string,
   owner: string, // the user who signed it, or empty
   stored_bytes: number, // 0 if Scuro did not report it
+  programs?: string, // the processor of its programs, if it is not the one of the host
   // What its machine must have.
   boot?: string, needs_vault?: boolean, needs_scratch?: boolean, needs_sources?: string[] | null, needs_login?: boolean,
   ssh?: Server,
@@ -249,6 +251,7 @@ export interface Rebuild {
     kernel: { installed: string, new: string, changes: boolean }
     agent_changes: boolean
     debian: string
+    programs?: string // as in Image
     packages: string[] | null
     packages_known: boolean // added and removed are complete
     added: string[] | null
@@ -387,6 +390,8 @@ export function matchesMachine(m: Machine, query: string) {
 
 // Scuro reports a value such as "sealed" in lower case. Desktop shows it like its own text.
 const spelled: Record<string, string> = { cpu: 'CPU', gpu: 'GPU', fullvm: 'Full VM' }
+export const translated = (programs: string) => programs + ', translated in the machine'
+
 export const sentence = (value: string | null = '') => !value ? '' : spelled[value] ?? value.slice(0, 1).toUpperCase() + value.slice(1)
 
 export function memory(mib?: number) {
@@ -871,10 +876,10 @@ export interface VaultJobResult {
   message: string
 }
 
-export interface BuildRecipes { error: string, can_build: boolean, can_trust: boolean, can_save: boolean, recipes: BuildRecipe[] }
+export interface BuildRecipes { error: string, can_build: boolean, can_trust: boolean, can_save: boolean, can_arm: boolean, recipes: BuildRecipe[] }
 export interface SpecFile { error: string, cancelled: boolean, ref: string, file: string }
-export interface BuildRequest { recipe: string, spec_ref: string, name: string, no_policy: boolean, save: boolean }
-export interface BuildKernel { kind: string, version: string, release: number, architecture: string, sha256: string, erofs_zip: string[] }
+export interface BuildRequest { recipe: string, spec_ref: string, name: string, no_policy: boolean, save: boolean, arm: boolean }
+export interface BuildKernel { kind: string, version: string, release: number, architecture: string, sha256: string, erofs_zip: string[], programs: string[] }
 export interface BuildSigning { key_present: boolean, trusted_for_name: boolean, signer_id: string, enroll_hint: string }
 export interface BuildKeyStatus { state: string, action: string, next_command: string, can_open: boolean }
 export interface BuildWorkload { argv: string[], uid: number, gid: number, login_home: string }
@@ -890,6 +895,7 @@ export interface BuildPreview {
   can_build: boolean
   can_run: boolean
   architecture: string
+  programs: string // as in Image
   release: string
   snapshot: string
   source_date_epoch: number

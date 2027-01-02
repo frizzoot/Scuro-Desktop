@@ -69,7 +69,10 @@
       "release": 3,
       "architecture": "amd64",
       "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "erofs_zip": []
+      "erofs_zip": [],
+      "programs": [
+        "arm64"
+      ]
     },
     "name": "workbench",
     "packages": [
@@ -81,6 +84,7 @@
       "action": "template",
       "path": "/usr/share/scuro/images/workbench/policy.json"
     },
+    "programs": "amd64",
     "release": "trixie",
     "saves_recipe": true,
     "signing": {

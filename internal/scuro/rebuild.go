@@ -43,6 +43,7 @@ type RebuildChanges struct {
 	} `json:"kernel"`
 	Agent    bool          `json:"agent_changes"`
 	Debian   displayText   `json:"debian"`
+	Programs displayText   `json:"programs"` // as in Image
 	Packages []displayText `json:"packages"`
 	// Known: Added and Removed are complete. Without it, Scuro does not know
 	// what the installed build asked for.

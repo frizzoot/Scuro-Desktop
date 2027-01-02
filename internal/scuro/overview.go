@@ -53,7 +53,9 @@ type Machine struct {
 	Label   string      `json:"label"`
 	State   string      `json:"state"`
 	Image   string      `json:"image"`
-	Spec    *Spec       `json:"spec"`
+	// Programs is the one of its image.
+	Programs displayText `json:"programs"`
+	Spec     *Spec       `json:"spec"`
 	// SSH is the one of its image, or "" if the image is not in the list.
 	SSH string `json:"ssh"`
 	// Blocks are what cuts the network off: host, user or vm.

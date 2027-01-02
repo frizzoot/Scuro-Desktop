@@ -412,6 +412,70 @@ test('Build Image saves the recipe of a spec file only on request', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('Build Image offers programs for ARM only on a host that can translate them', async t => {
+  const { page, errors } = await desktop(t, 'windows', { ...ubuntu, can_build: true })
+  await page.keyboard.press('4')
+  await page.getByRole('button', { name: 'Images', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await page.evaluate(() => {
+    window.reply.inventory.images.push({ ref: 'image-arm', keep: '', name: 'workbench-arm64', tier: 'native', programs: 'arm64', release: 1, error: '', owner: 'dev', stored_bytes: 120 * 1048576 })
+    window.answers.PreviewBuild = q => {
+      window.asked = q
+      return {
+        error: '', token: 'tok', name: q.arm ? 'workbench-arm64' : 'workbench', backend: 'builder', backend_available: true, can_build: true, can_run: !q.arm,
+        architecture: 'amd64', programs: q.arm ? 'arm64' : '', release: 'trixie', snapshot: '20261227T000000Z', source_date_epoch: 1798329600, packages: ['git'],
+        kernel: { kind: 'cpu', version: '6.18.71-scuro-cpu', release: 3, architecture: 'amd64', sha256: 'a'.repeat(64), erofs_zip: [], programs: [] },
+        kernel_problem: q.arm ? 'The signed CPU kernel 6.18.71-scuro-cpu cannot run programs for arm64.' : '',
+        compression: 'lz4', compression_requested: 'lz4', signing: { key_present: true, trusted_for_name: true, signer_id: 'b'.repeat(64), enroll_hint: '' },
+        key_status: null, workload: { argv: ['/usr/bin/sleep', 'infinity'], uid: 1000, gid: 1000, login_home: '/scratch' },
+        policy_preview: { action: 'none', path: '', rules: null }, saves_recipe: true,
+        builder_source: '', builder_security_source: '', builder_vm: null, warnings: [], shortfall: [], command: 'scuro build',
+      }
+    }
+  })
+  const arm = dialog.getByRole('checkbox', { name: 'Programs for 64-bit ARM (experimental)' })
+  const programs = dialog.locator('dt', { hasText: /^Programs$/ }).locator('xpath=following-sibling::dd[1]')
+  const asked = () => page.evaluate(() => window.asked.arm)
+
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
+  await arm.waitFor()
+  assert.equal(await arm.isChecked(), false)
+  await dialog.getByText('The image name ends with -arm64.').waitFor()
+  await dialog.getByRole('button', { name: 'Review Build' }).click()
+  await dialog.getByText('Ready to build in a terminal.').waitFor()
+  assert.equal(await asked(), false)
+  assert.equal(await programs.count(), 0)
+  await dialog.getByRole('button', { name: 'Back' }).click()
+
+  await arm.check()
+  await dialog.getByRole('button', { name: 'Review Build' }).click()
+  await dialog.getByRole('heading', { name: 'Review Image Build: workbench-arm64' }).waitFor()
+  assert.equal(await asked(), true)
+  assert.equal(await programs.innerText(), 'arm64, translated in the machine')
+  await dialog.getByText('cannot run programs for arm64').waitFor()
+  assert.equal(await dialog.getByRole('button', { name: 'Build in Terminal' }).isDisabled(), true)
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  assert.equal(await arm.isChecked(), true)
+  await dialog.getByRole('radio', { name: /From a spec file/ }).check()
+  await dialog.getByText('The image name ends with -arm64, unless you enter another name.').waitFor()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // An ARM host, or an older Scuro.
+  await page.evaluate(() => { window.answers.BuildRecipes = () => ({ error: '', can_build: true, can_trust: true, can_save: true, can_arm: false, recipes: [{ name: 'workbench', description: 'Tools' }] }) })
+  await page.getByRole('button', { name: 'Build Image', exact: true }).click()
+  await dialog.getByRole('combobox', { name: 'Recipe' }).waitFor()
+  assert.equal(await arm.count(), 0)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // The list and the details of the installed image say it too.
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  const row = page.getByRole('row', { name: /workbench-arm64/ })
+  await row.getByText('Native, arm64').waitFor()
+  await row.getByRole('button', { name: /workbench-arm64/ }).click()
+  await dialog.getByText('arm64, translated in the machine').waitFor()
+  assert.deepEqual(errors, [])
+})
+
 test('Build Image handles rebuild identity, capacity re-check, and missing kernel', async t => {
   const { page, errors } = await desktop(t, 'linux', { can_build: true })
   await page.keyboard.press('4')

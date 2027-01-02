@@ -41,6 +41,7 @@
             },
             "agent_changes": true,
             "debian": "trixie",
+            "programs": "arm64",
             "packages": [
               "git",
               "python3"

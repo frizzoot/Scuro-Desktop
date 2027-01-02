@@ -140,7 +140,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       CheckBoot: () => ({ ok: true, message: 'Scuro verified the TPM record.' }),
       OpenDashboard: () => ({ error: '', command: '' }),
       OpenUpgrade: () => ({ error: '', command: '' }),
-      BuildRecipes: () => ({ error: '', can_build: true, can_trust: true, can_save: true, recipes: [
+      BuildRecipes: () => ({ error: '', can_build: true, can_trust: true, can_save: true, can_arm: true, recipes: [
         { name: 'workbench', description: 'Debian workspace with Python, Git and command-line tools' },
       ] }),
       OpenSpecFile: () => ({ error: '', cancelled: true, ref: '', file: '' }),

@@ -3,7 +3,7 @@
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
   import Rules from './Rules.svelte'
-  import { desktop, memory, onHost, sameTarget, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile, type Target } from './desktop'
+  import { desktop, memory, onHost, sameTarget, sentence, translated, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile, type Target } from './desktop'
   import RemoteTag from './RemoteTag.svelte'
 
   let { data, refresh, rebuild = '', restart, createWithImage, close }: {
@@ -28,6 +28,8 @@
   let canBuild = $state(false)
   let canSave = $state(false)
   let saveRecipe = $state(false)
+  let canARM = $state(false)
+  let arm = $state(false)
 
   let busy = $state('Reading available recipes…')
   let problem = $state('')
@@ -69,11 +71,12 @@
     busy = 'Reading available recipes…'
     problem = ''
     const res = await desktop().BuildRecipes()
-      .catch(() => ({ error: 'Desktop could not read the available image recipes.', can_build: false, can_trust: false, can_save: false, recipes: [] }))
+      .catch(() => ({ error: 'Desktop could not read the available image recipes.', can_build: false, can_trust: false, can_save: false, can_arm: false, recipes: [] }))
     if (!alive || mine !== request) return
     busy = ''
     canBuild = res.can_build
     canSave = res.can_save
+    canARM = res.can_arm
     if (res.error) {
       problem = res.error
       recipes = []
@@ -118,6 +121,7 @@
       name: mode === 'spec' ? nameOverride.trim() : '',
       no_policy: !createPolicy,
       save: mode === 'spec' && canSave && saveRecipe,
+      arm: canARM && arm,
     }).catch(() => ({ error: 'Desktop could not read the build preview. Try again.' }) as BuildPreview)
     if (!alive || mine !== request) return
     busy = ''
@@ -252,6 +256,15 @@
         </div>
 
         <div class="dialog-body">
+          {#if canARM}
+            <fieldset><legend>Programs</legend>
+              <label class="check">
+                <input type="checkbox" bind:checked={arm} disabled={!!busy}>
+                Programs for 64-bit ARM (experimental)
+              </label>
+              <small>For software for ARM computers, such as a Raspberry Pi. The machine translates the programs while they run, so they are slower. The image name ends with -arm64{mode === 'spec' ? ', unless you enter another name' : ''}.</small>
+            </fieldset>
+          {/if}
           <fieldset><legend>Policy</legend>
             <label class="check">
               <input type="checkbox" bind:checked={createPolicy} disabled={!!busy}>
@@ -288,6 +301,7 @@
           <dt>Backend</dt><dd>{sentence(review.backend)} <span class={['state', review.backend_available ? 'ok' : 'warning']}>{review.backend_available ? 'Available' : 'Unavailable'}</span></dd>
           <dt>Debian</dt><dd>{review.release || '—'}{review.snapshot ? ' · ' + review.snapshot : ''}</dd>
           <dt>Architecture</dt><dd>{review.architecture || '—'}</dd>
+          {#if review.programs}<dt>Programs</dt><dd>{translated(review.programs)}</dd>{/if}
           <dt>Kernel</dt><dd>{review.kernel.version || sentence(review.kernel.kind) || '—'}{#if review.kernel.release}{' '}(release {review.kernel.release}){/if}</dd>
           <dt>Compression</dt><dd>{review.compression || 'none'}{#if review.compression_requested && review.compression !== review.compression_requested}{' '}(requested {review.compression_requested}){/if}</dd>
           <dt>Workload</dt><dd>UID {review.workload.uid}:{review.workload.gid}{#if review.workload.login_home}{' '}· {review.workload.login_home}{/if}{#if review.workload.argv?.length}<br><small>{review.workload.argv.join(' ')}</small>{/if}</dd>
@@ -311,7 +325,7 @@
           <div class="notice error" role="alert">
             <strong>CPU guest kernel unavailable</strong>
             <p>{kernelProblem}</p>
-            <p>Open Host Checks to review the kernel problem. Install or update the signed CPU guest kernel using the terminal, then click Re-check.</p>
+            <p>{#if !review.kernel.sha256}Open Host Checks to review the kernel problem.{' '}{/if}Install or update the signed CPU guest kernel using the terminal, then click Re-check.</p>
           </div>
         {/if}
 

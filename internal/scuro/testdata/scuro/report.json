@@ -96,8 +96,8 @@
       },
       {
         "resource": "Images",
-        "count": 3,
-        "detail": "2 usable, 1 not usable, 9.0 GiB",
+        "count": 4,
+        "detail": "3 usable, 1 not usable, 9.0 GiB",
         "scope": "Host",
         "complete": true
       },
@@ -299,6 +299,7 @@
         "release": 2,
         "kernel": "6.18.15-scuro-gpu",
         "driver": "nvidia-595.71.05",
+        "programs": "arm64",
         "spec": {
           "vcpus": 4,
           "memory_mib": 8192,
@@ -408,6 +409,15 @@
       {
         "name": "broken",
         "error": "the signature is not valid"
+      },
+      {
+        "name": "workbench-arm64",
+        "tier": "native",
+        "release": 1,
+        "manifest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+        "kernel": "6.18.15-scuro-cpu",
+        "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "programs": "arm64"
       }
     ],
     "policies": [

@@ -464,6 +464,13 @@ the limits of the host, and the status of the local signing key.
   contains no credentials and no files from the host. The review shows whether the build saves a
   recipe. For the images that are supplied with Scuro, the recipe is always saved. This option
   requires Scuro v0.1.0-alpha.5.
+- To test software for an ARM computer, such as a Raspberry Pi, select **Programs for 64-bit ARM
+  (experimental)** before the review. The image then contains the Debian packages for arm64, and
+  its name ends in `-arm64`. Its machine translates the programs while they run, so they are
+  slower than on an ARM computer. The details of the image and of its machine show the type of the
+  programs under **Programs**. This option is available only on an x86-64 host with Scuro
+  v0.1.0-alpha.5. The Scuro guide describes [the
+  limits](https://github.com/frizzoot/Scuro/blob/main/docs/images.md#programs-for-arm-on-an-x86-64-computer).
 - If the host does not trust your signing key for the name of the image, the build cannot start.
   Select **Open Key Setup in Terminal** to trust the key, then select **Re-check**. Desktop also
   displays the command.

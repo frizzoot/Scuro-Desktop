@@ -3,7 +3,7 @@
   import DetailDialog from './DetailDialog.svelte'
   import Icon from './Icon.svelte'
   import Notice from './Notice.svelte'
-  import { bytes, desktop, diskState, imageState, memory, renewable, sentence, stateTone, storageName, upgradeState, upgradeSteps, vaultState, type Deletion, type Disk, type Image, type Machine, type Operation, type Outcome, type Overview, type StorageKind, type Vault } from './desktop'
+  import { bytes, desktop, diskState, imageState, memory, renewable, sentence, stateTone, storageName, translated, upgradeState, upgradeSteps, vaultState, type Deletion, type Disk, type Image, type Machine, type Operation, type Outcome, type Overview, type StorageKind, type Vault } from './desktop'
   import type { Trail } from './navigation'
   import type { Relations } from './relations'
 
@@ -110,6 +110,7 @@
       <dt>Size</dt><dd>{image.stored_bytes ? bytes(image.stored_bytes) : '—'}</dd>
       <dt>Release</dt><dd>{image.release || '—'}</dd>
       <dt>Tier</dt><dd>{sentence(image.tier) || '—'}</dd>
+      {#if image.programs}<dt>Programs</dt><dd>{translated(image.programs)}</dd>{/if}
       <dt>Signed By</dt><dd>{image.owner || '—'}</dd>
       {#if old}<dt>Scuro Versions</dt><dd><span class="state warning">{upgradeState.outdated}</span><small>{upgradeSteps(old, data.upgrades!.items, data.machines).join(' ')}</small></dd>{/if}
     {/if}

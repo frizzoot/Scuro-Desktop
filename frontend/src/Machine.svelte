@@ -25,7 +25,7 @@
   import { blockText } from './live'
   import { arrangement, Watch } from './watch.svelte'
   import { asks, commandOf, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Asked, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, translated, upgradeState, upgradeSteps, type Action, type Asked, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
   import type { CollapsibleSection, SectionFlags } from './preferences'
 
   // Everything here belongs to one reference. Another boot gets a new component.
@@ -523,6 +523,7 @@
   {:else if has('shell')}<dt>Shell Command</dt><dd><CopyText text={'scuro exec -tty @' + m.name} what="Shell Command" /></dd>{/if}
   <dt>State</dt><dd><span class={'state ' + m.state}>{m.state}</span></dd>
   <dt>Image</dt><dd>{m.image || '—'}</dd>
+  {#if m.programs}<dt>Programs</dt><dd>{translated(m.programs)}</dd>{/if}
   {#if m.kernel}<dt>Guest Kernel</dt><dd>{m.kernel}</dd>{/if}
   {#if m.health}<dt>Guest Health</dt><dd>{m.health === 'ok' ? 'OK' : m.health === 'no-reply' ? 'No reply' : sentence(m.health)}</dd>{/if}
   {#if blocks.length}<dt>Network</dt><dd><span class="state warning">Blocked</span><small>{blockText(blocks)}</small></dd>{/if}
