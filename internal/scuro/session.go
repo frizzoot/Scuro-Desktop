@@ -4,14 +4,10 @@ import (
 	"context"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
 	"slices"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
 )
@@ -57,6 +53,8 @@ type Session struct {
 	cancel     context.CancelFunc
 	wanted     string // the distribution selected in this session, if any
 	target     *Target
+	way        route // the route to wayTo, which is target
+	wayTo      Target
 	kept       bool // a command keeps the distribution of target running
 	reading    *reading
 	seq        int // the last read started
@@ -72,7 +70,6 @@ type Session struct {
 	building   *BuildPreview
 	rebuilding *RebuildReview
 	buildSeq   uint64 // monotonic ID so every build preview has a unique token
-	tempHost   string // cached host path of s.temp for this gen
 	lastSweep  time.Time
 	prefetched *Overview          // one-shot startup prefetch, cleared on read or reset
 	sites      map[string]site    // the destinations of the last network activity
@@ -132,7 +129,7 @@ func (s *Session) reset() {
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.limits, s.spec, s.building, s.rebuilding = nil, nil, nil, nil, nil, nil
-	s.tempHost, s.prefetched = "", nil
+	s.way, s.prefetched = nil, nil
 	s.features, s.sites, s.live, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
@@ -143,6 +140,7 @@ type scope struct {
 	gen    int
 	ctx    context.Context
 	target Target
+	route  route
 	// features are the capabilities of this Scuro. Without a name in this list
 	// Desktop does what works with Scuro v0.1.0-alpha.1.
 	features []string
@@ -163,33 +161,41 @@ func (s *Session) selected() (scope, *Problem) {
 	if s.target == nil {
 		return scope{}, &Problem{kindChoose, "Select a host first."}
 	}
-	return scope{s, s.gen, s.ctx, *s.target, s.features}, nil
+	return s.bound(), nil
+}
+
+// bound is selected for a caller that knows that there is a host.
+func (s *Session) bound() scope {
+	return scope{s, s.gen, s.ctx, *s.target, s.to(*s.target), s.features}
+}
+
+// bind is a scope for a host that was just found.
+func (s *Session) bind(gen int, ctx context.Context, target Target) scope {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gen != gen {
+		return scope{s, gen, ctx, target, s.newRoute(target), nil}
+	}
+	return scope{s, gen, ctx, target, s.to(target), nil}
 }
 
 func (c scope) read(args ...string) result {
 	limit := readLimit
-	if args[0] == "version" && c.target.Distribution != "" {
-		limit = probeLimit // the first command can have to start an idle distribution
+	if args[0] == "version" {
+		limit = c.route.first()
 	}
-	return c.s.exec(c.ctx, limit, c.target.scuro(args...))
+	return c.route.run(c.ctx, limit, scuro(args...))
 }
 
 // plan allows more time than a read: Scuro measures the host for it.
 func (c scope) plan(args ...string) result {
-	return c.s.exec(c.ctx, probeLimit, c.target.scuro(args...))
+	return c.route.run(c.ctx, probeLimit, scuro(args...))
 }
 
 func (c scope) current() bool {
 	c.s.mu.Lock()
 	defer c.s.mu.Unlock()
 	return c.s.gen == c.gen
-}
-
-func (c scope) unavailable() string {
-	if c.target.Distribution == "" {
-		return missing
-	}
-	return "Desktop could not run Scuro in " + c.target.Distribution + ". Check that Scuro is installed for the account " + c.target.User + "."
 }
 
 // Prefetch starts one background Overview read while the window initializes.
@@ -249,8 +255,8 @@ func (s *Session) overview(keep bool) Overview {
 		target, problem = s.resolve(ctx, wanted)
 	}
 	if problem == nil {
-		c := scope{s, gen, ctx, *target, nil}
-		r.view, ids = read(c.read, c.unavailable(), known)
+		c := s.bind(gen, ctx, *target)
+		r.view, ids = read(c.read, c.route.phrases().noScuro, known)
 		if inv := r.view.Inventory; inv != nil && inv.UID != nil && *inv.UID != target.UID {
 			r.view, ids, target, other = Overview{}, nil, nil, true
 			problem = &Problem{kindChoose, "Scuro answered as a different Linux account. Select the host again."}
@@ -327,21 +333,6 @@ func (s *Session) Targets() Targets {
 	return Targets{Choices: names, Saved: saved != nil, Error: problem}
 }
 
-func (s *Session) distributions(ctx context.Context) ([]string, string) {
-	r := s.exec(ctx, probeLimit, []string{"--list", "--quiet"})
-	if r.problem != "" {
-		return []string{}, r.problem
-	}
-	names := []string{}
-	if r.exit == 0 {
-		names = distributions(r.stdout)
-	}
-	if len(names) == 0 {
-		return names, "WSL has no Linux distribution. Install one, then set up Scuro in it."
-	}
-	return names, ""
-}
-
 // Selection is the result of a change of host.
 type Selection struct {
 	Target *Target  `json:"target"`
@@ -368,7 +359,9 @@ func (s *Session) Select(distribution string) Selection {
 	}
 	if s.kept && s.target != nil && s.target.Distribution != distribution && len(s.active()) > 0 {
 		// The machines of the old host do not depend on what Desktop shows.
-		go s.leave(s.target.wsl("sh", "-c", whileRunning))
+		if old, ok := s.to(*s.target).(sleeper); ok {
+			go old.leave()
+		}
 	}
 	s.reset()
 	s.wanted = distribution
@@ -392,9 +385,9 @@ func (s *Session) Select(distribution string) Selection {
 	if problem != nil {
 		return Selection{Error: problem}
 	}
-	c := scope{s, gen, ctx, *target, nil}
+	c := s.bind(gen, ctx, *target)
 	// The CLI has to run before the choice is kept.
-	if _, _, failed := cliVersion(c.read, c.unavailable()); failed != "" {
+	if _, _, failed := cliVersion(c.read, c.route.phrases().noScuro); failed != "" {
 		notice = "This selection is not saved. " + failed
 	} else if distribution != "" {
 		if s.choose(gen, func() error { return s.prefs.Save(preferences.Host(*target)) }) != nil {
@@ -428,78 +421,13 @@ func (s *Session) choose(gen int, change func() error) error {
 func anotherHost() *Problem { return &Problem{kindRetry, "Another host was selected."} }
 
 // resolve finds and verifies the host: the one selected in this session, the
-// saved one, or the WSL default. A choice that fails is never replaced by
-// another host.
+// saved one, or the default. A choice that fails is never replaced by another
+// host.
 func (s *Session) resolve(ctx context.Context, wanted string) (*Target, *Problem) {
-	if !s.wsl {
-		u, err := user.Current()
-		if err != nil {
-			return nil, &Problem{kindRetry, "Desktop could not identify the current account."}
-		}
-		uid, err := strconv.Atoi(u.Uid)
-		if err != nil {
-			return nil, &Problem{kindRetry, "Desktop could not identify the current account."}
-		}
-		return &Target{User: line(u.Username), UID: uid}, nil
+	if s.wsl {
+		return s.findDistribution(ctx, wanted)
 	}
-	names, problem := s.distributions(ctx)
-	if problem != "" {
-		return nil, &Problem{kindRetry, problem}
-	}
-	if wanted == "" {
-		saved, err := s.prefs.Load()
-		if err != nil {
-			return nil, &Problem{kindChoose, "Desktop could not read the saved host selection. Choose the distribution that contains Scuro."}
-		}
-		if saved != nil {
-			return s.verify(ctx, Target(*saved), names)
-		}
-		r := s.exec(ctx, probeLimit, []string{"--exec", "printenv", "WSL_DISTRO_NAME"})
-		if r.problem == "" && r.exit == 0 {
-			wanted = firstLine(r.stdout)
-		}
-		if !slices.Contains(names, wanted) {
-			return nil, &Problem{kindChoose, "Desktop could not identify the default WSL distribution. Choose the distribution that contains Scuro."}
-		}
-	}
-	if !slices.Contains(names, wanted) {
-		return nil, &Problem{kindChoose, "The selected WSL distribution is no longer available. Choose the distribution that contains Scuro."}
-	}
-	account, err := parseUser(s.exec(ctx, probeLimit, []string{"--distribution", wanted, "--exec", "id", "-un"}))
-	if err != nil {
-		return nil, &Problem{kindRetry, "Desktop could not read the Linux account in " + wanted + "."}
-	}
-	target := Target{Distribution: wanted, User: account}
-	if target.UID, err = parseUID(s.exec(ctx, probeLimit, target.wsl("id", "-u"))); err != nil {
-		return nil, &Problem{kindRetry, "Desktop could not verify the Linux account " + account + " in " + wanted + "."}
-	}
-	return &target, nil
-}
-
-// verify checks a saved selection. The file is not trusted: the distribution
-// must be in the list, and the account must still have the same UID.
-func (s *Session) verify(ctx context.Context, saved Target, names []string) (*Target, *Problem) {
-	if !slices.Contains(names, saved.Distribution) {
-		return nil, &Problem{kindChoose, "The selected WSL distribution is no longer available. Choose the distribution that contains Scuro."}
-	}
-	if !validOperand(saved.User) || strings.ContainsFunc(saved.User, unicode.IsSpace) {
-		return nil, &Problem{kindChoose, "Desktop could not read the saved host selection. Choose the distribution that contains Scuro."}
-	}
-	r := s.exec(ctx, probeLimit, saved.wsl("id", "-u"))
-	if r.problem != "" {
-		return nil, &Problem{kindRetry, r.problem}
-	}
-	if uid, err := parseUID(r); err != nil || uid != saved.UID {
-		return nil, &Problem{kindChoose, "The Linux account in " + saved.Distribution + " changed since you selected it. Select the host again."}
-	}
-	return &saved, nil
-}
-
-func firstLine(b []byte) string {
-	for row := range strings.Lines(decodeText(b)) {
-		return strings.TrimSpace(row)
-	}
-	return ""
+	return thisAccount()
 }
 
 // lookup finds the VM behind a reference of the latest snapshot.
@@ -510,7 +438,7 @@ func (s *Session) lookup(ref string) (scope, identity, *Problem) {
 	if !ok || s.target == nil {
 		return scope{}, identity{}, &Problem{kindGone, "This machine changed since the last read. Review it again."}
 	}
-	return scope{s, s.gen, s.ctx, *s.target, s.features}, id, nil
+	return s.bound(), id, nil
 }
 
 // find reads the machine list again and returns the VM with this hostname,

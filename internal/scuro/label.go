@@ -43,8 +43,7 @@ func (c scope) badLabel(label string) string {
 		return "Enter a label."
 	case label != line(label):
 		return "Use a label without control or formatting characters."
-	case c.target.Distribution != "" && strings.ContainsAny(label, `"\`):
-		// WSL can change these characters on their way to Scuro.
+	case !c.route.intact(label):
 		return "Use a label without quotation marks or backslashes."
 	}
 	return ""

@@ -61,9 +61,8 @@ func (c scope) write(args ...string) result { return c.writeThen(func() {}, args
 // writeThen is write with a last step for when the command has exited.
 func (c scope) writeThen(last func(), args ...string) result {
 	exited := make(chan result, 1)
-	argv := c.target.scuro(args...)
 	go func() {
-		r := c.s.exec(context.WithoutCancel(c.ctx), writeLimit, argv)
+		r := c.route.run(context.WithoutCancel(c.ctx), writeLimit, scuro(args...))
 		last()
 		c.s.end()
 		exited <- r
@@ -226,7 +225,7 @@ func (s *Session) Create(token string, start bool) Outcome {
 		return refuse(&Problem{kindRetry, "This preview is no longer current. Review the machine again."})
 	}
 	p := *s.plan
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 	if busy := c.begin(p.Label); busy != nil {
 		return refuse(busy)
@@ -506,16 +505,12 @@ func (s *Session) OpenDashboard() Launch {
 	return c.launch("dashboard", "-read-only")
 }
 
-func (c scope) launch(args ...string) Launch { return c.opened(c.target.scuro(args...), args) }
+func (c scope) launch(args ...string) Launch { return c.opened(scuro(args...), args) }
 
 // opened starts argv in a terminal. The arguments are for the message.
 func (c scope) opened(argv, args []string) Launch {
-	if err := c.s.open(argv); err != nil {
-		message := "The terminal did not open. Run this command in a terminal on this host."
-		if c.target.Distribution != "" {
-			message = "The terminal did not open. Run this command in " + c.target.Distribution + " as " + c.target.User + "."
-		}
-		return Launch{Error: message, Command: "scuro " + shellWords(args)}
+	if err := c.route.open(argv); err != nil {
+		return Launch{Error: "The terminal did not open. " + c.route.phrases().noTerminal, Command: "scuro " + shellWords(args)}
 	}
 	return Launch{}
 }

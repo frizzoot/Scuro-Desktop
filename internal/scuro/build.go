@@ -3,12 +3,10 @@ package scuro
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
-	"time"
 )
 
 const (
@@ -551,7 +549,7 @@ func (s *Session) OpenKeySetup(token string) Launch {
 	if len(args) == 0 {
 		return Launch{Error: "Key setup cannot be opened automatically for this key state."}
 	}
-	return c.opened(c.target.staying(args...), args)
+	return c.opened(staying(args...), args)
 }
 
 // OpenBuild launches the reviewed scuro build command in a host terminal so
@@ -570,14 +568,14 @@ func (s *Session) OpenBuild(token string) Launch {
 		return Launch{Error: "This build is not ready to run. Resolve the signing, kernel, or capacity issue first."}
 	}
 	s.building = nil // reserve/consume before I/O so concurrent calls cannot open two terminals
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 
 	var spec string
 	remove := func() {}
 	if reviewed.recipe == "" {
 		var problem string
-		if spec, remove, problem = c.shareSpec(reviewed.specText); problem != "" {
+		if spec, remove, problem = c.route.stage(c.ctx, stagedSpec, reviewed.specText); problem != "" {
 			return Launch{Error: problem}
 		}
 	}
@@ -603,7 +601,7 @@ func (c scope) openReviewed(reviewed BuildPreview, source []string) Launch {
 	if hasSpace(args) {
 		return c.launch(args...)
 	}
-	return c.opened(c.target.staying(args...), args)
+	return c.opened(staying(args...), args)
 }
 
 // recipePolicy is the option that gives an image the policy of its recipe. A Scuro
@@ -638,33 +636,4 @@ func hasSpace(args []string) bool {
 		}
 	}
 	return false
-}
-
-// shareSpec writes the reviewed spec bytes into a private cache file for the
-// launched terminal build. sweep removes files older than specTTL.
-const specTTL = 2 * time.Hour
-
-func (c scope) shareSpec(text []byte) (path string, remove func(), problem string) {
-	const failed = "Desktop could not hand the spec file to Scuro. "
-	dir := c.s.temp
-	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
-		return "", nil, failed + "Check that your account can write to its cache folder."
-	}
-	c.sweepTemp(dir)
-	f, err := os.CreateTemp(dir, "spec-*.json")
-	if err != nil {
-		return "", nil, failed + "Check that your account can write to its cache folder."
-	}
-	_, err = f.Write(text)
-	if closed := f.Close(); err != nil || closed != nil {
-		os.Remove(f.Name())
-		return "", nil, failed + "Check the free disk space."
-	}
-	remove = func() { os.Remove(f.Name()) }
-	path, ok := c.tempHostPath(f.Name())
-	if !ok {
-		remove()
-		return "", nil, failed + "Its path cannot be used on this host."
-	}
-	return path, remove, ""
 }

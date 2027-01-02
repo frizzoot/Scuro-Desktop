@@ -3,10 +3,7 @@ package scuro
 import (
 	"errors"
 	"os/exec"
-	"time"
 )
-
-const onWindows = false
 
 // terminals take a program and its arguments as separate arguments, after
 // the ones listed. xdg-terminal-exec starts the one that the user prefers.
@@ -45,20 +42,4 @@ func openTerminal(argv []string) error {
 		}
 	}
 	return failed
-}
-
-// started launches cmd and leaves it running. A launcher that fails at once
-// did not open a terminal.
-func started(cmd *exec.Cmd) error {
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	exited := make(chan error, 1)
-	go func() { exited <- cmd.Wait() }()
-	select {
-	case err := <-exited:
-		return err
-	case <-time.After(700 * time.Millisecond):
-		return nil
-	}
 }

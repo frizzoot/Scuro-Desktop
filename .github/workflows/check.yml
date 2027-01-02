@@ -59,3 +59,21 @@ jobs:
           cache: false
       - run: go vet ./internal/...
       - run: go test ./internal/...
+
+  # There is no application for a Mac yet. This keeps the parts that it will
+  # share with Linux and Windows working there.
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Name the Mac
+        run: uname -m; sw_vers; xcrun --show-sdk-version; sysctl kern.hv_support
+      - run: go vet ./internal/...
+      - run: go test ./internal/...

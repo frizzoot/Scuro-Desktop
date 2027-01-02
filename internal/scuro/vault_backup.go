@@ -91,10 +91,9 @@ func (s *Session) SetVaultFile(token string, key bool, file string) VaultFile {
 		return VaultFile{Error: "Choose a file path without quotation marks or control characters."}
 	}
 	if key {
-		if s.wsl && d.vault.name == "" {
-			if _, ok := distributionPath(file, s.target.Distribution); !ok {
-				return VaultFile{Error: "Choose the private key through the selected WSL distribution’s Linux filesystem."}
-			}
+		// Only a verification uses the private key. A backup has the public one.
+		if c := s.bound(); d.vault.name == "" && !c.route.keeps(file) {
+			return VaultFile{Error: c.route.phrases().noKey}
 		}
 		d.key = file
 		return VaultFile{Name: path.Base(strings.ReplaceAll(file, `\`, "/"))}
@@ -127,11 +126,11 @@ func (s *Session) RunVaultJob(token string, withImage bool) VaultJobResult {
 		return VaultJobResult{"rejected", message}
 	}
 
-	archive, ok := c.vaultPath(d.archive)
+	archive, ok := c.route.vaultPath(c.ctx, d.archive)
 	if !ok {
 		return refuse("Scuro cannot access the selected archive path on this host.")
 	}
-	key, ok := c.vaultPath(d.key)
+	key, ok := c.route.vaultPath(c.ctx, d.key)
 	if !ok {
 		return refuse("Scuro cannot access the selected key path on this host.")
 	}
@@ -159,15 +158,7 @@ func (s *Session) RunVaultJob(token string, withImage bool) VaultJobResult {
 		return VaultJobResult{"cancelled", "Cancelled before Scuro started."}
 	}
 
-	platform := "linux"
-	if c.target.Distribution != "" {
-		platform = "wsl"
-	}
-	argv := append([]string{"sh", "-c", vaultCommand, "sh", mode, platform}, args...)
-	if platform == "wsl" {
-		argv = c.target.wsl(argv...)
-	}
-	r := s.held(stop, math.MaxInt64, argv)
+	r := c.route.held(stop, math.MaxInt64, append([]string{"sh", "-c", vaultCommand, "sh", mode, c.route.kind()}, args...))
 	if mode == "backup" {
 		return backupResult(r, d.vault, archive, withImage, stop.Err() != nil)
 	}
@@ -212,24 +203,6 @@ func (s *Session) endVaultJob() {
 	s.vaultRun, s.stopVault = "", nil
 	s.mu.Unlock()
 	s.end()
-}
-
-func distributionPath(file, distribution string) (string, bool) {
-	parts := strings.SplitN(strings.ReplaceAll(file, `\`, "/"), "/", 5)
-	if len(parts) != 5 || parts[0] != "" || parts[1] != "" ||
-		(!strings.EqualFold(parts[2], "wsl.localhost") && !strings.EqualFold(parts[2], "wsl$")) ||
-		!strings.EqualFold(parts[3], distribution) || parts[4] == "" {
-		return "", false
-	}
-	linux := "/" + parts[4]
-	return linux, usablePath(linux) && !slices.Contains(strings.Split(linux, "/"), "..")
-}
-
-func (c scope) vaultPath(file string) (string, bool) {
-	if c.target.Distribution != "" && strings.HasPrefix(strings.ReplaceAll(file, `\`, "/"), "//") {
-		return distributionPath(file, c.target.Distribution)
-	}
-	return c.hostPath(file)
 }
 
 func backupResult(r result, x storage, archive string, withImage, stopped bool) VaultJobResult {

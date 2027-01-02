@@ -81,7 +81,7 @@ func (s *Session) CheckPeer(ref string) Check {
 	if name == "" {
 		return Check{Message: "This paired host changed since the last read. Refresh, then try again."}
 	}
-	r := c.s.exec(c.ctx, probeLimit, c.target.scuro("peer", "ping", name))
+	r := c.plan("peer", "ping", name)
 	if r.problem == "" && r.exit == 0 {
 		return Check{OK: true, Message: name + " answered with the key that this host trusts."}
 	}

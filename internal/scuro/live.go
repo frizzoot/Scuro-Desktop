@@ -401,7 +401,7 @@ func (w *live) status() (records, over bool, reason string) {
 	quiet := time.AfterFunc(probeLimit, cancel)
 	defer quiet.Stop()
 	bad := false
-	r := w.c.s.stream(ctx, w.c.target.scuro("watch", "-json", "-stdin-cancel", "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
+	r := w.c.route.stream(ctx, scuro("watch", "-json", "-stdin-cancel", "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
 		lines := bufio.NewScanner(out)
 		lines.Buffer(nil, recordLimit)
 		for lines.Scan() {
@@ -519,7 +519,7 @@ func (w *live) follow(ctx context.Context) {
 				w.update(func(int) { w.logError = "" })
 			}
 		})
-		r := w.c.s.stream(ctx, w.c.target.scuro("logs", "-f", "-stdin-cancel", "-n", logBegin, "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
+		r := w.c.route.stream(ctx, scuro("logs", "-f", "-stdin-cancel", "-n", logBegin, "-instance", w.id.boot, "@"+w.id.name), func(out io.Reader) {
 			buffer := make([]byte, 32<<10)
 			for {
 				n, err := out.Read(buffer)

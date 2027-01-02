@@ -352,7 +352,7 @@ func (s *Session) ApplyProject(token string) Outcome {
 		return refuse(&Problem{kindRetry, "This review is no longer current. Review the change again."})
 	}
 	reviewed := *s.grouping
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 	nothing := "Nothing was changed. "
 	if reviewed.Action == deleteProject {

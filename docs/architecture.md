@@ -217,6 +217,17 @@ a WSL distribution, a Linux user and a UID. Every command there starts with
 `wsl.exe --distribution D --user U --exec`, so a change to the WSL default
 cannot redirect it.
 
+All access to that host goes through a `route` in `route.go`. It starts a program and
+waits for it, streams its output, opens it in a terminal, finds or writes a file
+where the host can read it, and supplies the sentences that name the host.
+`here.go` is the route to this computer and `wsl.go` is the route to a
+distribution. The other files name programs, arguments and paths as the host sees them,
+and never check which kind of host it is. A test enforces this. A new kind of host
+needs its own route. Do not detect a kind of host by an empty distribution.
+
+A request uses the same route until it ends. Each selection of a host creates a new
+route, even for the same host, so no stored information of the previous route is used.
+
 WSL stops a distribution without a running command after 15 seconds, also when
 a service of it runs. Its machines then lose their power. After the first read,
 the desktop therefore keeps `cat` running in the selected distribution. It ends
@@ -585,6 +596,8 @@ behind. The next edit removes files that are older than two hours.
 - `internal/scuro` owns command arguments, process lifetime, response limits
   and JSON decoding. Linux uses `scuro` on the PATH. Windows uses the system
   copy of `wsl.exe` with `--exec scuro`. No shell interprets the arguments.
+  The files for Linux and a Mac end in `_unix.go`. There is no application for a Mac
+  yet, but its tests of this package run there.
 - A read has 12 seconds. WSL startup and a preview have 40 seconds. Each command
   has 4 MiB of stdout and 16 KiB of stderr. Discard oversized replies. Use exit status and JSON for decisions. Show diagnostic
   text only as text. Keep raw responses out of logs and preferences.

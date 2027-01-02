@@ -167,5 +167,5 @@ func (s *Session) OpenRebuild(token string) Launch {
 	}
 	s.rebuilding = nil
 	s.mu.Unlock()
-	return c.opened(c.target.staying(r.args...), r.args)
+	return c.opened(staying(r.args...), r.args)
 }

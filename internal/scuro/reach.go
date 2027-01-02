@@ -238,7 +238,7 @@ func (s *Session) view(ref string, action Action, stay bool, args ...string) Lau
 	}
 	args = append(args, "@"+id.name)
 	if stay {
-		return c.opened(c.target.staying(args...), args)
+		return c.opened(staying(args...), args)
 	}
 	return c.launch(args...)
 }

@@ -223,10 +223,7 @@ func shownPath(remote string) string {
 // hostPaths translates the picked files. One dialog returns files of one
 // folder, so Windows needs one translation for all of them.
 func (c scope) hostPaths(paths []string) ([]string, string) {
-	missing := "Scuro cannot reach these files from " + c.target.Distribution + ". Copy them to a folder on this PC and choose them again."
-	if !c.s.wsl {
-		missing = "Desktop cannot pass this file name to Scuro. Rename the file without quotation marks, backslashes or control characters."
-	}
+	missing := c.route.phrases().noFiles
 	folders := map[string]string{}
 	out := make([]string, len(paths))
 	size := 0
@@ -337,7 +334,7 @@ func (s *Session) Copy(q CopyRequest) Outcome {
 	if picked.Folder {
 		args = append(args, "-r")
 	}
-	r := s.held(stop, copyLimit, c.target.scuro(append(append(args, sources...), address)...))
+	r := c.route.held(stop, copyLimit, scuro(append(append(args, sources...), address)...))
 	files := fmt.Sprintf("%d files were", picked.Files)
 	if picked.Files == 1 {
 		files = "1 file was"
@@ -360,7 +357,7 @@ func (c scope) receive(stop context.Context, id identity, place Pick, args []str
 		os.Remove(folder)
 		return nothing("Scuro cannot reach this folder. Choose another one.")
 	}
-	r := c.s.held(stop, copyLimit, c.target.scuro(append(args, dest+"/")...))
+	r := c.route.held(stop, copyLimit, scuro(append(args, dest+"/")...))
 	out := copied(stop, id, r, what+" was copied from "+id.label+" to "+line(folder)+".")
 	// This removes only a folder that is still empty.
 	if out.Status != done && os.Remove(folder) == nil {

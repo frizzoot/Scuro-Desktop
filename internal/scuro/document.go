@@ -46,11 +46,8 @@ func (s *Session) CheckFile(path string) Document {
 		return Document{Error: problem.Message}
 	}
 	path, ok := c.hostPath(path)
-	if !ok && s.wsl {
-		return Document{Error: "Desktop could not find this file from " + c.target.Distribution + ". Copy it to a folder that the distribution can read, then check it again."}
-	}
 	if !ok {
-		return Document{Error: "Desktop cannot pass this file name to Scuro. Rename the file without quotation marks, backslashes or control characters."}
+		return Document{Error: c.route.phrases().noFile}
 	}
 	d := c.document(fileRef(path), path)
 	if d.Ref != "" {
@@ -63,23 +60,8 @@ func (s *Session) CheckFile(path string) Document {
 	return d
 }
 
-// hostPath is the path that Scuro uses for a local file. On Windows, the
-// distribution translates it.
-func (c scope) hostPath(path string) (string, bool) {
-	if c.s.wsl {
-		if !validOperand(path) {
-			return "", false
-		}
-		// wslpath accepts both separators. A backslash can change on the way.
-		r := c.s.exec(c.ctx, probeLimit, c.target.wsl("wslpath", "-a", "-u", strings.ReplaceAll(path, `\`, "/")))
-		if r.problem != "" || r.exit != 0 {
-			return "", false
-		}
-		// Only the last line end is not part of the name.
-		path = strings.TrimSuffix(decodeText(r.stdout), "\n")
-	}
-	return path, usablePath(path)
-}
+// hostPath is the path that Scuro uses for a file of this computer.
+func (c scope) hostPath(path string) (string, bool) { return c.route.path(c.ctx, path) }
 
 func fileRef(path string) string { return digest("policy", path) }
 

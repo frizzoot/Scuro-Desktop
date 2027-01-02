@@ -49,10 +49,7 @@ func (s *Session) SavePolicy(ref, file string) Saved {
 	folder, ok := c.hostPath(filepath.Dir(file))
 	target := path.Join(folder, filepath.Base(file))
 	if !ok || !usablePath(target) {
-		if s.wsl {
-			return Saved{Error: "Nothing was saved. Scuro cannot use this name or folder from " + c.target.Distribution + ". Choose another one on this PC."}
-		}
-		return Saved{Error: "Nothing was saved. Use a name and a folder without quotation marks, backslashes or control characters."}
+		return Saved{Error: "Nothing was saved. " + c.route.phrases().noPlace}
 	}
 	if reason := c.unchanged(id); reason != "" {
 		return Saved{Error: "Nothing was saved. " + reason}

@@ -115,7 +115,7 @@ func (s *Session) Remove(token string) Outcome {
 		return refuse(&Problem{kindRetry, "This review is no longer current. Review the removal again."})
 	}
 	reviewed := *s.removing
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 	id := reviewed.id
 	if busy := c.begin(id.label); busy != nil {

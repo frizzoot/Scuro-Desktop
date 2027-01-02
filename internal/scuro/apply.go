@@ -3,12 +3,9 @@ package scuro
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 )
 
 // Comparison is what a policy would change on one machine. Reading it changes
@@ -104,114 +101,13 @@ func (src source) args(id identity, path string, options ...string) []string {
 	return append(args, "@"+id.name, path)
 }
 
-// share gives Scuro a path for the policy. A text goes to a private
-// file, because Scuro cannot open a pipe through wsl.exe. Call remove when the
-// command that reads it has exited.
+// share gives Scuro a path for the policy. A text goes to a private file. Call
+// remove when the command that reads it has exited.
 func (c scope) share(src source) (path string, remove func(), problem string) {
 	if src.text == nil {
 		return src.path, func() {}, ""
 	}
-	const failed = "Desktop could not hand the policy to Scuro. "
-	dir := c.s.temp
-	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
-		return "", nil, failed + "Check that your account can write to its cache folder."
-	}
-	c.sweepTemp(dir)
-	f, err := os.CreateTemp(dir, "policy-*.json")
-	if err != nil {
-		return "", nil, failed + "Check that your account can write to its cache folder."
-	}
-	remove = func() { os.Remove(f.Name()) }
-	_, err = f.Write(src.text)
-	if closed := f.Close(); err != nil || closed != nil {
-		remove()
-		return "", nil, failed + "Check the free disk space."
-	}
-	path, ok := c.tempHostPath(f.Name())
-	if !ok {
-		remove()
-		return "", nil, failed + "Its path cannot be used on this host."
-	}
-	return path, remove, ""
-}
-
-// tempHostPath translates a file inside c.s.temp into the host path Scuro
-// opens. On Windows, the folder's wslpath translation is cached per host
-// generation so repeated policy/spec shares avoid spawning wslpath every time.
-func (c scope) tempHostPath(file string) (string, bool) {
-	if !c.s.wsl {
-		return file, usablePath(file)
-	}
-	c.s.mu.Lock()
-	base := ""
-	if c.s.gen == c.gen {
-		base = c.s.tempHost
-	}
-	c.s.mu.Unlock()
-	if base == "" {
-		var ok bool
-		base, ok = c.hostPath(c.s.temp)
-		if !ok {
-			return "", false
-		}
-		c.s.mu.Lock()
-		if c.s.gen == c.gen {
-			c.s.tempHost = base
-		}
-		c.s.mu.Unlock()
-	}
-	joined := strings.TrimRight(base, "/") + "/" + filepath.Base(file)
-	return joined, usablePath(joined)
-}
-
-const sweepInterval = 15 * time.Minute
-
-func (c scope) sweepTemp(dir string) {
-	now := time.Now()
-	c.s.mu.Lock()
-	due := c.s.lastSweep.IsZero() || now.Sub(c.s.lastSweep) >= sweepInterval
-	if due {
-		c.s.lastSweep = now
-	}
-	c.s.mu.Unlock()
-	if due {
-		sweep(dir)
-	}
-}
-
-// ownFolder reports a folder that only this account can use. It is not a link
-// to another place.
-func ownFolder(dir string) bool {
-	info, err := os.Lstat(dir)
-	return err == nil && info.IsDir() && (onWindows || info.Mode().Perm()&0o077 == 0 || os.Chmod(dir, 0o700) == nil)
-}
-
-// sweep deletes the temporary policy and spec files that a closed window left
-// behind in one directory scan. No command runs this long.
-func sweep(dir string) {
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-		return
-	}
-	old, _ := os.ReadDir(dir)
-	for _, f := range old {
-		name := f.Name()
-		isPolicy, _ := filepath.Match("policy-*.json", name)
-		isSpec, _ := filepath.Match("spec-*.json", name)
-		if !isPolicy && !isSpec {
-			continue
-		}
-		info, err := f.Info()
-		if err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		ttl := 2 * writeLimit
-		if isSpec {
-			ttl = specTTL
-		}
-		if time.Since(info.ModTime()) > ttl {
-			os.Remove(filepath.Join(dir, name))
-		}
-	}
+	return c.route.stage(c.ctx, stagedPolicy, src.text)
 }
 
 // reviewBase is the form of the base that Scuro reports.
@@ -313,7 +209,7 @@ func (s *Session) ApplyPolicy(token string) Outcome {
 		return refuse(&Problem{kindRetry, "This review is no longer current. Review the changes again."})
 	}
 	reviewed := *s.review
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 	id := reviewed.id
 	if busy := c.begin(id.label); busy != nil {

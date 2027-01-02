@@ -329,7 +329,7 @@ func (s *Session) ReviewEdit(token string, e PolicyEdits) Comparison {
 		return Comparison{Error: "This edit is no longer current. Open the policy again."}
 	}
 	d := *s.draft
-	c := scope{s, s.gen, s.ctx, *s.target, s.features}
+	c := s.bound()
 	s.mu.Unlock()
 	text, problem := d.edited(e)
 	if problem != "" {

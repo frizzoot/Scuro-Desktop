@@ -1,3 +1,5 @@
+//go:build unix
+
 package scuro
 
 import (
@@ -5,7 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 )
+
+const onWindows = false
 
 const missing = "Scuro is unavailable. Install Scuro and check that scuro is on your PATH."
 
@@ -21,4 +26,20 @@ func command(ctx context.Context, argv []string) *exec.Cmd {
 		return os.ErrProcessDone
 	}
 	return cmd
+}
+
+// started launches cmd and leaves it running. A launcher that fails at once
+// opened nothing.
+func started(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- cmd.Wait() }()
+	select {
+	case err := <-exited:
+		return err
+	case <-time.After(700 * time.Millisecond):
+		return nil
+	}
 }

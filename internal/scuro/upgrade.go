@@ -80,5 +80,5 @@ func (s *Session) OpenUpgrade() Launch {
 	if problem != nil {
 		return Launch{Error: problem.Message}
 	}
-	return c.opened(c.target.staying("upgrade"), []string{"upgrade"})
+	return c.opened(staying("upgrade"), []string{"upgrade"})
 }

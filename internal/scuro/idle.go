@@ -2,35 +2,28 @@ package scuro
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
 
 // WSL stops a distribution without a command, and its machines with it, soon
-// after the last one ends. This file keeps the distribution running.
-
-// whileRunning ends soon after the last machine does. Like stay, it has no
-// quotation mark and no backslash. Only a machine has an instance.
-const whileRunning = `while scuro ps -json | grep -q instance; do sleep 30; done`
+// after the last one ends. This file keeps such a host running.
 
 // closeLimit is how long a window that closes waits for the list of machines.
 const closeLimit = 3 * time.Second
 
-// keepRunning keeps the distribution of the host running, until another host is
-// selected or Desktop ends. If the user stops WSL, only the next read starts it
-// again. Call it with the mutex held.
+// keepRunning keeps a host that stops by itself running, until another one is
+// selected or Desktop ends. Call it with the mutex held.
 func (s *Session) keepRunning() {
-	if !s.wsl || s.kept || s.idle == nil {
+	host, ok := s.to(*s.target).(sleeper)
+	if !ok || s.kept || s.idle == nil {
 		return
 	}
 	s.kept = true
-	gen, ctx, argv := s.gen, s.ctx, s.target.wsl("cat")
+	gen, ctx := s.gen, s.ctx
 	go func() {
-		s.idle(ctx, argv)
+		host.awake(ctx)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.gen == gen {
@@ -89,16 +82,17 @@ func (s *Session) Closing() Closing {
 	if s.vaultRun != "" {
 		c.VaultJob, c.Change = c.Change, ""
 	}
-	if !s.wsl || !s.kept || s.target == nil {
+	if !s.kept || s.target == nil {
 		s.mu.Unlock()
 		return c
 	}
 	gen, target := s.gen, *s.target
+	host, ok := s.to(target).(sleeper)
 	s.mu.Unlock()
-	if neverIdle(s.wslconfig) {
+	if !ok || !host.sleeps() {
 		return c
 	}
-	_, ids, problem := machines(s.exec(s.root, closeLimit, target.scuro("ps", "-a", "-json")))
+	_, ids, problem := machines(host.run(s.root, closeLimit, scuro("ps", "-a", "-json")))
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.gen != gen {
@@ -116,53 +110,20 @@ func (s *Session) Closing() Closing {
 	return c
 }
 
-// KeepMachines keeps the distribution running without Desktop, until its last
-// machine stops. It does nothing if closing Desktop stops no machine.
+// KeepMachines keeps the host running without Desktop, until its last machine
+// stops. It does nothing if closing Desktop stops no machine.
 func (s *Session) KeepMachines() error {
 	s.mu.Lock()
-	target := s.target
-	s.mu.Unlock()
-	if !s.wsl || target == nil || neverIdle(s.wslconfig) {
+	if s.target == nil {
+		s.mu.Unlock()
 		return nil
 	}
-	return s.leave(target.wsl("sh", "-c", whileRunning))
-}
-
-// neverIdle reports whether the settings of WSL turn its stop off. A file that
-// cannot be read has no settings.
-func neverIdle(path string) bool {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
-		return false
+	host, ok := s.to(*s.target).(sleeper)
+	s.mu.Unlock()
+	if !ok || !host.sleeps() {
+		return nil
 	}
-	text, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	section, never := "", false
-	for row := range strings.Lines(strings.ToLower(strings.TrimPrefix(string(text), "\ufeff"))) {
-		row, _, _ = strings.Cut(row, "#")
-		row = strings.TrimSpace(row)
-		if strings.HasPrefix(row, "[") {
-			section = row
-			continue
-		}
-		key, value, _ := strings.Cut(row, "=")
-		if section == "[general]" && strings.TrimSpace(key) == "instanceidletimeout" {
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			never = err == nil && n < 0
-		}
-	}
-	return never
-}
-
-// wslConfig is the file with the settings of WSL, or "".
-func wslConfig() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".wslconfig")
+	return host.leave()
 }
 
 // leaveRunning starts a command that goes on after Desktop ends.

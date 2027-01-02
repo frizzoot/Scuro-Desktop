@@ -1,3 +1,5 @@
+//go:build unix
+
 package window
 
 import (
@@ -8,7 +10,7 @@ import (
 	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
 )
 
-// Restore does nothing on Linux. Prepare sets the size, and the desktop
+// Restore does nothing here. Prepare sets the size, and the desktop
 // environment chooses the position. On Wayland, a program cannot know it.
 func Restore(preferences.Window) {}
 
