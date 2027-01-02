@@ -33,6 +33,10 @@ type route interface {
 	// keeps reports whether a file is on a file system of the host itself. Only
 	// there do the permissions of a private key have a meaning.
 	keeps(file string) bool
+	// send makes files of this computer available on the host, with this many bytes,
+	// and receive is a folder there for what comes back.
+	send(ctx context.Context, files []string, size int64) outgoing
+	receive(ctx context.Context, folder string) incoming
 	// stage writes a text to a new private file that the host can read. Call
 	// remove when no command needs it. A problem comes without a file.
 	stage(ctx context.Context, what staged, text []byte) (path string, remove func(), problem string)
@@ -53,7 +57,9 @@ type phrases struct {
 	noFile     string // the host cannot use the file that the user picked
 	noFiles    string // the same for files to copy
 	noPlace    string // the same for the name and the folder of a new file
+	noFolder   string // the same for a folder that receives a copy
 	noKey      string // keeps said no
+	noVault    string // Desktop cannot back up or verify a vault there, or ""
 }
 
 // sleeper is a route to a host that stops by itself, and its machines with it,
@@ -72,13 +78,32 @@ type sleeper interface {
 // it with the mutex held.
 func (s *Session) to(target Target) route {
 	if s.way == nil || s.wayTo != target {
+		s.leaveRoute()
 		s.way, s.wayTo = s.newRoute(target), target
 	}
 	return s.way
 }
 
+// closer is a route with a connection of its own.
+type closer interface {
+	route
+	close()
+}
+
+// leaveRoute ends the connection of a host that is no longer selected. Call it
+// with the mutex held.
+func (s *Session) leaveRoute() {
+	if old, ok := s.way.(closer); ok {
+		old.close()
+	}
+	s.way = nil
+}
+
 func (s *Session) newRoute(target Target) route {
-	if target.Distribution != "" {
+	switch target.Kind {
+	case kindSSH:
+		return newRemote(s, target)
+	case kindWSL:
 		return &distribution{s: s, target: target}
 	}
 	return here{s}

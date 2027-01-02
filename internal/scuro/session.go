@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -36,14 +37,19 @@ type Session struct {
 	held  func(stop context.Context, limit time.Duration, argv []string) result
 	// stream runs a command that prints until stop ends.
 	stream func(stop context.Context, argv []string, read func(io.Reader)) result
-	show   func(folder string) error
-	idle   func(ctx context.Context, argv []string) // runs argv until ctx ends
-	leave  func(argv []string) error                // runs argv on without Desktop
-	root   context.Context
-	wait   time.Duration // for the result of a change
-	temp   string        // a private folder for the text of a policy, or ""
+	// dial starts a program that talks with Desktop on its input and output.
+	dial  func(argv []string) (*pipe, error)
+	show  func(folder string) error
+	idle  func(ctx context.Context, argv []string) // runs argv until ctx ends
+	leave func(argv []string) error                // runs argv on without Desktop
+	root  context.Context
+	wait  time.Duration // for the result of a change
+	temp  string        // a private folder for the text of a policy, or ""
 
 	wslconfig string // the file with the settings of WSL
+	sshFolder string // a private folder for the SSH settings of the remote hosts
+	hosts     preferences.RemotesFile
+	local     bool // this computer can be a host
 
 	saving sync.Mutex // for the file with the selection
 
@@ -51,7 +57,7 @@ type Session struct {
 	gen        int
 	ctx        context.Context
 	cancel     context.CancelFunc
-	wanted     string // the distribution selected in this session, if any
+	wanted     choice // the host selected in this session, if any
 	target     *Target
 	way        route // the route to wayTo, which is target
 	wayTo      Target
@@ -93,6 +99,9 @@ type Session struct {
 	review     *Comparison
 	writing    string // what a command is changing: the label of a VM, its storage, an image or a project
 
+	adding  *hostDraft
+	keyFile string // the private key file that the user picked last
+
 	copying  string // the label of the machine that a copy runs with
 	stopCopy context.CancelFunc
 	sources  Pick   // the files that the user picked last
@@ -110,7 +119,9 @@ type reading struct {
 // read. It never ends a command that changes a VM.
 func NewSession(ctx context.Context) *Session {
 	prefs, _ := preferences.Default() // an empty path reports its own errors
-	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, stream: stream, show: showFolder, idle: keepOpen, leave: leaveRunning, wslconfig: wslConfig(), root: ctx, wait: writeWait}
+	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, stream: stream, dial: dial, show: showFolder, idle: keepOpen, leave: leaveRunning, wslconfig: wslConfig(), local: runtime.GOOS == "linux", root: ctx, wait: writeWait}
+	s.hosts, _ = preferences.DefaultRemotes()
+	s.sshFolder, _ = preferences.SSHFolder()
 	if cache, err := os.UserCacheDir(); err == nil {
 		s.temp = filepath.Join(cache, "scuro-desktop")
 	}
@@ -129,7 +140,8 @@ func (s *Session) reset() {
 	s.target, s.reading, s.kept = nil, nil, false
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.limits, s.spec, s.building, s.rebuilding = nil, nil, nil, nil, nil, nil
-	s.way, s.prefetched = nil, nil
+	s.leaveRoute()
+	s.prefetched = nil
 	s.features, s.sites, s.live, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
@@ -263,7 +275,6 @@ func (s *Session) overview(keep bool) Overview {
 		}
 	}
 	r.view.Target, r.view.TargetError = target, problem
-	r.view.Selectable = s.wsl
 
 	s.mu.Lock()
 	switch {
@@ -319,18 +330,29 @@ func (s *Session) overview(keep bool) Overview {
 
 // Targets is the list of hosts to choose from. Listing them starts none.
 type Targets struct {
-	Choices []string `json:"choices"`
-	Saved   bool     `json:"saved"` // a selection is kept for the next launch
+	Here    bool     `json:"here"`    // this computer can run Scuro
+	WSL     bool     `json:"wsl"`     // this computer can have distributions
+	Choices []string `json:"choices"` // the distributions
 	Error   string   `json:"error"`
+	Saved   bool     `json:"saved"` // a selection is kept for the next launch
+
+	Hosts      []RemoteHost `json:"hosts"`
+	HostsError string       `json:"hosts_error"`
 }
 
 func (s *Session) Targets() Targets {
-	if !s.wsl {
-		return Targets{Choices: []string{}}
+	t := Targets{Here: s.local, WSL: s.wsl, Choices: []string{}, Hosts: []RemoteHost{}}
+	if s.wsl {
+		t.Choices, t.Error = s.distributions(s.root)
 	}
-	names, problem := s.distributions(s.root)
+	remotes, problem := s.remotes()
+	t.HostsError = problem
+	for _, r := range remotes {
+		t.Hosts = append(t.Hosts, RemoteHost{r.Name, r.User, netAddress(r.Address, r.Port), r.Fingerprint})
+	}
 	saved, _ := s.prefs.Load()
-	return Targets{Choices: names, Saved: saved != nil, Error: problem}
+	t.Saved = saved != nil
+	return t
 }
 
 // Selection is the result of a change of host.
@@ -341,12 +363,13 @@ type Selection struct {
 	Notice string `json:"notice"`
 }
 
-// Select changes the host. An empty name forgets the saved choice and uses
-// the WSL default. The old host's data becomes invalid at once, also when the
-// new host then fails.
-func (s *Session) Select(distribution string) Selection {
-	if !s.wsl {
-		return Selection{Error: &Problem{kindRetry, "This platform has one host."}}
+// Select changes the host. Without a kind, it forgets the saved choice and uses
+// this computer or the WSL default. The old host's data becomes invalid at once,
+// also when the new host then fails.
+func (s *Session) Select(kind, name string) Selection {
+	to := choice{kind, name}
+	if kind == kindWSL && !s.wsl || kind != "" && kind != kindWSL && kind != kindSSH || (kind == "") != (name == "") {
+		return Selection{Error: &Problem{kindRetry, "This computer does not have this host."}}
 	}
 	s.mu.Lock()
 	if s.writing != "" {
@@ -357,19 +380,19 @@ func (s *Session) Select(distribution string) Selection {
 		defer s.mu.Unlock()
 		return Selection{Error: s.copyRuns()}
 	}
-	if s.kept && s.target != nil && s.target.Distribution != distribution && len(s.active()) > 0 {
+	if s.kept && s.target != nil && (choice{s.target.Kind, s.target.Distribution}) != to && len(s.active()) > 0 {
 		// The machines of the old host do not depend on what Desktop shows.
 		if old, ok := s.to(*s.target).(sleeper); ok {
 			go old.leave()
 		}
 	}
 	s.reset()
-	s.wanted = distribution
+	s.wanted = to
 	gen, ctx := s.gen, s.ctx
 	s.mu.Unlock()
 
 	var notice string
-	if distribution == "" {
+	if kind == "" {
 		if err := s.choose(gen, s.prefs.Clear); err != nil {
 			return Selection{Error: &Problem{kindRetry, "Desktop could not remove the saved selection. " + line(err.Error())}}
 		}
@@ -381,7 +404,7 @@ func (s *Session) Select(distribution string) Selection {
 		}
 		s.mu.Unlock()
 	}
-	target, problem := s.resolve(ctx, distribution)
+	target, problem := s.resolve(ctx, to)
 	if problem != nil {
 		return Selection{Error: problem}
 	}
@@ -389,8 +412,8 @@ func (s *Session) Select(distribution string) Selection {
 	// The CLI has to run before the choice is kept.
 	if _, _, failed := cliVersion(c.read, c.route.phrases().noScuro); failed != "" {
 		notice = "This selection is not saved. " + failed
-	} else if distribution != "" {
-		if s.choose(gen, func() error { return s.prefs.Save(preferences.Host(*target)) }) != nil {
+	} else if kind != "" {
+		if s.choose(gen, func() error { return s.prefs.Save(target.saved()) }) != nil {
 			notice = "Desktop could not save this selection. It applies until you close the window."
 		}
 	}
@@ -423,11 +446,34 @@ func anotherHost() *Problem { return &Problem{kindRetry, "Another host was selec
 // resolve finds and verifies the host: the one selected in this session, the
 // saved one, or the default. A choice that fails is never replaced by another
 // host.
-func (s *Session) resolve(ctx context.Context, wanted string) (*Target, *Problem) {
-	if s.wsl {
-		return s.findDistribution(ctx, wanted)
+func (s *Session) resolve(ctx context.Context, wanted choice) (*Target, *Problem) {
+	var saved *preferences.Host
+	if wanted.kind == "" {
+		var err error
+		if saved, err = s.prefs.Load(); err != nil {
+			return nil, &Problem{kindChoose, "Desktop could not read the saved host selection. " + s.ask()}
+		}
+		if saved != nil && saved.Remote != "" {
+			wanted = choice{kindSSH, saved.Remote}
+		}
 	}
-	return thisAccount()
+	switch {
+	case wanted.kind == kindSSH:
+		return s.findRemote(wanted.name)
+	case s.wsl:
+		return s.findDistribution(ctx, wanted.name, saved)
+	case s.local:
+		return thisAccount()
+	}
+	return nil, &Problem{kindChoose, "Add the Linux host that runs Scuro."}
+}
+
+// ask says what to choose.
+func (s *Session) ask() string {
+	if s.wsl {
+		return "Choose the distribution that contains Scuro."
+	}
+	return "Choose the host that runs Scuro."
 }
 
 // lookup finds the VM behind a reference of the latest snapshot.

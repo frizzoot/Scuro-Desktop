@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { archiveDate, desktop, memory, rebuildResult, upgradeName, upgradeSteps, type Launch, type Overview, type RebuildReview } from './desktop'
 
   // The review of a new build of an image that the isolated builder of Scuro made.
@@ -94,6 +95,7 @@
 <dialog class="wide" bind:this={dialog} aria-labelledby="rebuild-title" aria-busy={!!busy || refreshing} onclose={close}>
   <div class="dialog-title">
     <h2 id="rebuild-title">Review Rebuild: {image}</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   {#if problem}

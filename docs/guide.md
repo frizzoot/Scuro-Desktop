@@ -11,7 +11,7 @@ only what your account can manage in Scuro.
 - [Delete a vault or a disk](#delete-a-vault-or-a-disk)
 - [Delete an image](#delete-an-image)
 - [Forward a port](#forward-a-port)
-- [Choose the host on Windows](#choose-the-host-on-windows)
+- [Host selection](#host-selection)
 - [Screens](#screens)
 - [Upgrade Scuro](#upgrade-scuro)
 - [Paired hosts](#paired-hosts)
@@ -498,11 +498,64 @@ with this key, which a browser cannot send. The result shows the path of the fil
 A forward remains active after you close Desktop. It ends when you log out of the host, or when
 you select it and then **Stop Forward**. Programs that use the forward then lose their connection.
 
-## Choose the host on Windows
+## Host selection
 
-Desktop starts with the default WSL distribution and its default Linux user. Select the host in
-the header to select another distribution. All commands and terminals then use that distribution
-and account. Opening Desktop can start the distribution.
+On Linux, Desktop starts with Scuro on this computer. On Windows, it starts with the default WSL
+distribution and its default Linux user. Select the host in the header to change to another one.
+All commands and terminals then use that host and account. Desktop displays one host at a time.
+
+Desktop saves the selected host. If this host or its account is no longer available, Desktop asks
+you to select a host and does not use another one automatically. To return to the default, select
+**This Computer** or **Use WSL Default**.
+
+### Remote hosts
+
+Desktop can manage Scuro on another Linux computer over SSH. It uses the OpenSSH client of this
+computer, which is included in Windows 11 and most Linux distributions. The other computer
+requires:
+
+- An installation of Scuro that your account on that computer can use.
+- An SSH server that this computer can connect to.
+- Your public SSH key for the login. Desktop never asks for a password. If your key has a
+  passphrase, add the key to the SSH agent of this computer first.
+
+To add the computer:
+
+1. Select the host in the header, then **Add Host**.
+2. Enter a name for the host, its address and port, and your Linux account on it. Select **Choose
+   Key File** if your key is not in the SSH agent and does not have a default name.
+3. Select **Check Host**. Desktop reads the host key of the other computer, but does not log in
+   yet.
+4. Compare the fingerprint with the one on the other computer. To display it there, run
+   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`, or ask the person who manages the host. If
+   the host key has another type, use the file for that type.
+5. If both fingerprints are identical, confirm this and select **Add Host**. Desktop logs in and
+   displays that host.
+
+Machines, policies, **Live View**, terminals and file copies then work in the same way as on this
+computer, with these differences:
+
+- Desktop uses one shared connection, which closes when you select another host or close Desktop.
+  Each terminal opens its own connection. If this connection is lost, the terminal closes, but the
+  machine keeps running.
+- If the connection is lost during a change, Scuro completes the change on the host, but Desktop
+  cannot confirm the result and shows it as **Unconfirmed**. Desktop never repeats the change.
+- A file copy temporarily needs free disk space on the host, because the files are first saved in
+  a private directory there. Desktop deletes this directory after the copy.
+- `127.0.0.1` is the address of the remote host, not of this computer. For example, a port forward
+  is available only on the remote host.
+- Vault backups cannot be created or verified in Desktop. Use Scuro in a terminal on that host.
+- If the version of Scuro on the host is older than v0.1.0-alpha.5, Desktop opens a new connection
+  for each command. This is slower, and file copies and changes to policies are not available.
+
+If the host responds with a different host key later, Desktop does not connect. This is expected
+after a new installation of the operating system. In this case, remove the host from the list and
+add it again. Otherwise, ask the person who manages the host for the reason first. **Remove**
+deletes only the entry in this list. Nothing changes on the host, and its machines keep running.
+
+### Windows and WSL
+
+Opening Desktop can start the selected distribution.
 
 Windows shuts down a WSL distribution shortly after its last program ends. The machines in it then
 stop without a clean shutdown, as after a power failure. To prevent this, Desktop keeps the
@@ -517,10 +570,6 @@ offers these options:
 
 To keep machines running that were started in a terminal, change [one setting of
 WSL](https://github.com/frizzoot/Scuro/blob/main/docs/getting-started.md#windows-with-wsl2).
-
-Desktop saves the selected distribution. If this distribution or its account is no longer
-available, Desktop asks you to select one and does not use another one automatically. To return to
-the default, select **Use WSL Default**.
 
 ## Screens
 
@@ -656,8 +705,8 @@ to recover from a failed upgrade.
 Scuro can pair two hosts, so that a machine on one host can connect to a machine on the other.
 This function of Scuro is experimental. Pairing is done in a terminal with `scuro peer`, as
 described in the [Scuro guide](https://github.com/frizzoot/Scuro/blob/main/docs/peers.md). Desktop
-lists the paired hosts under **Peers** on Network. It cannot manage the machines of the other
-host.
+lists the paired hosts under **Peers** on Network. To manage the machines of the other host, add
+it as a [remote host](#remote-hosts).
 
 Select a host to display its address, fingerprint and connections. An entry in the list means that
 this host trusts the other one, not that the other host is reachable. **Check** connects to it

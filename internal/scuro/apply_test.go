@@ -291,7 +291,7 @@ func TestEditRefusals(t *testing.T) {
 	s.Overview()
 	d = s.EditPolicy(ref(t, s, "dev"))
 	c = s.ReviewEdit(d.Token, e)
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	if s.ReviewEdit(d.Token, e).Error == "" || s.ApplyPolicy(c.Token).Status != rejected || h.policy != devPolicy {
 		t.Fatal("an edit survived the change of host")
 	}

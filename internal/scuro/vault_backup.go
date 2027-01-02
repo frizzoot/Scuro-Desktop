@@ -44,6 +44,9 @@ func (s *Session) PrepareVaultJob(ref string) VaultJob {
 	if p != nil {
 		return VaultJob{Error: p.Message}
 	}
+	if problem := c.route.phrases().noVault; problem != "" {
+		return VaultJob{Error: problem}
+	}
 	if !c.has(vaultBackupJSON) {
 		return VaultJob{Error: "This Scuro does not support vault backup and verification."}
 	}

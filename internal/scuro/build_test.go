@@ -14,7 +14,7 @@ import (
 func buildSession(t *testing.T, features []string, limits *Limits, handler func(args []string) result) (*Session, *[][]string) {
 	t.Helper()
 	s, _ := local(t)
-	s.target = &Target{User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindHere, User: "dev", UID: 1000}
 	s.features = features
 	s.limits = limits
 	s.temp = t.TempDir()
@@ -370,7 +370,7 @@ func TestBuildCustomSpecFileBytesPinned(t *testing.T) {
 	s, opened := buildSession(t, features, nil, nil)
 	if onWindows {
 		s.wsl = true
-		s.target.Distribution = "Ubuntu"
+		s.target.Kind, s.target.Distribution = kindWSL, "Ubuntu"
 	}
 	resolveLocal := func(p string) string {
 		if orig, ok := linuxToHost[p]; ok {

@@ -319,14 +319,30 @@ export function upgradeSteps(u: Upgrade, all: Upgrade[], machines: Machine[] | n
   return [u.reason, step, u.note].filter(Boolean).map(text => /[.:?!]$/.test(text) ? text : text + '.')
 }
 
-export interface Target { distribution: string, user: string, uid: number }
+export type HostKind = 'linux' | 'wsl' | 'ssh'
+// The fields after uid are for a remote host. distribution is for WSL.
+export interface Target {
+  kind: HostKind, distribution: string, user: string, uid: number
+  name: string, address: string, port: number, fingerprint: string
+}
+export interface RemoteHost { name: string, user: string, address: string, fingerprint: string }
+export interface Targets {
+  here: boolean // this computer can run Scuro
+  wsl: boolean
+  choices: string[] // the distributions
+  error: string
+  saved: boolean
+  hosts: RemoteHost[]
+  hosts_error: string
+}
+export interface HostRequest { name: string, address: string, port: number, user: string, key_file: boolean }
+export interface HostCheck { error: string, token: string, address: string, key_type: string, fingerprint: string }
 export interface Problem { kind: 'choose' | 'retry' | 'gone', message: string }
 
 export interface Overview {
   stale: boolean
   target: Target | null
   targetError: Problem | null
-  selectable: boolean
   version: string
   machines: Machine[] | null
   doctor: { os: string, kernel: string, ok: boolean, findings: Finding[] } | null
@@ -865,8 +881,12 @@ export interface BuildPreview {
 interface Bridge {
   About(): Promise<About>
   Overview(): Promise<Overview>
-  Targets(): Promise<{ choices: string[], saved: boolean, error: string }>
-  SelectTarget(name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
+  Targets(): Promise<Targets>
+  SelectTarget(kind: HostKind | '', name: string): Promise<{ target: Target | null, error: Problem | null, notice: string }>
+  CheckHost(request: HostRequest): Promise<HostCheck>
+  AddHost(token: string, fingerprint: string): Promise<string>
+  RemoveHost(name: string): Promise<string>
+  PickKeyFile(): Promise<{ name: string, error: string }>
   MachineDetails(ref: string): Promise<Details>
   NetworkActivity(ref: string): Promise<NetworkActivity>
   AllNetworkActivity(): Promise<AllActivity>
@@ -999,14 +1019,15 @@ export async function settle(send: () => Promise<Outcome>): Promise<Outcome> {
 }
 
 export function hostName(target?: Target | null) {
-  return target?.distribution || 'Linux'
+  return target?.kind === 'ssh' ? target.name : target?.distribution || 'This Computer'
 }
 
 // hostName for the middle of a sentence.
 export function onHost(target?: Target | null) {
-  return 'on ' + (target?.distribution || 'this computer')
+  return 'on ' + (target?.kind === 'ssh' ? target.name : target?.distribution || 'this computer')
 }
 
 export function sameTarget(a: Target, b: Target) {
-  return a.distribution === b.distribution && a.user === b.user && a.uid === b.uid
+  return a.kind === b.kind && a.distribution === b.distribution && a.user === b.user && a.uid === b.uid &&
+    a.name === b.name && a.address === b.address && a.port === b.port && a.fingerprint === b.fingerprint
 }

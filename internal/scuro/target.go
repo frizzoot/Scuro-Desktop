@@ -7,15 +7,42 @@ import (
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
 )
 
 // Target is the one installation and account that a session uses. A name and
 // a UID route commands. They do not prove that an installation is unchanged.
 type Target struct {
-	Distribution string `json:"distribution"` // empty on Linux
+	Kind         string `json:"kind"`
+	Distribution string `json:"distribution"` // with kindWSL
 	User         string `json:"user"`
 	UID          int    `json:"uid"`
+
+	// The others are for kindSSH. Name is the one that the user gave to the host.
+	Name        string `json:"name"`
+	Address     string `json:"address"`
+	Port        int    `json:"port"`
+	Fingerprint string `json:"fingerprint"` // of its key
+	hostKey     string
+	identity    string // the private key file of this computer, or ""
 }
+
+// saved is the selection for the next launch.
+func (t Target) saved() preferences.Host {
+	h := preferences.Host{Distribution: t.Distribution, User: t.User, UID: t.UID}
+	if t.Kind == kindSSH {
+		h.Remote = t.Name
+	}
+	return h
+}
+
+// The kinds of host. A kind is never derived from another field.
+const (
+	kindHere = "linux" // this computer
+	kindWSL  = "wsl"
+	kindSSH  = "ssh"
+)
 
 // decodeText reads the output of wsl.exe, which writes UTF-16LE for its own
 // messages, with or without a byte order mark, and passes on UTF-8 from Linux.

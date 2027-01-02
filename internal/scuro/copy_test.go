@@ -15,7 +15,7 @@ import (
 // copy, which gets its result from answer.
 func copying(t *testing.T, v fakeVM, answer func(stop context.Context, args []string) result) (*Session, *[][]string) {
 	s, h := local(t, v)
-	s.wsl, s.target = true, &Target{Distribution: "Ubuntu", User: "dev", UID: 1000}
+	s.wsl, s.target = true, &Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev", UID: 1000}
 	command := func(argv []string) []string {
 		if !slices.Equal(argv[:5], []string{"--distribution", "Ubuntu", "--user", "dev", "--exec"}) {
 			t.Errorf("another host: %q", argv)
@@ -360,7 +360,7 @@ func TestCopyHasItsOwnPlace(t *testing.T) {
 	if out := s.Change(machine, Pause); out.Status != done {
 		t.Fatalf("%+v", out)
 	}
-	if sel := s.Select("Ubuntu"); sel.Error == nil {
+	if sel := s.Select(kindWSL, "Ubuntu"); sel.Error == nil {
 		t.Fatal("the host changed during a copy")
 	}
 	s.CancelCopy()

@@ -220,34 +220,6 @@ func shownPath(remote string) string {
 	return line(remote)
 }
 
-// hostPaths translates the picked files. One dialog returns files of one
-// folder, so Windows needs one translation for all of them.
-func (c scope) hostPaths(paths []string) ([]string, string) {
-	missing := c.route.phrases().noFiles
-	folders := map[string]string{}
-	out := make([]string, len(paths))
-	size := 0
-	for i, p := range paths {
-		dir, name := filepath.Split(p)
-		if _, known := folders[dir]; !known {
-			at, ok := c.hostPath(dir)
-			if !ok {
-				return nil, missing
-			}
-			folders[dir] = at
-		}
-		out[i] = path.Join(folders[dir], name)
-		if !usablePath(out[i]) {
-			return nil, missing
-		}
-		size += len(out[i]) + 3
-	}
-	if size > maxNames {
-		return nil, "These are too many files for one copy. Put them in a folder and choose the folder."
-	}
-	return out, ""
-}
-
 // newFolder makes the folder for one copy from a machine, so a file on this
 // PC is never replaced.
 func newFolder(parent, name string) (string, error) {
@@ -327,14 +299,18 @@ func (s *Session) Copy(q CopyRequest) Outcome {
 		s.mu.Unlock()
 		return Outcome{Status: changed, Message: "The files changed since you chose them, so nothing was copied. Check them and copy again.", Name: id.name, Pick: &again}
 	}
-	sources, reason := c.hostPaths(picked.paths)
-	if reason != "" || stop.Err() != nil {
-		return nothing(reason)
+	sources := c.route.send(stop, picked.paths, picked.Bytes)
+	if sources.problem != "" {
+		return nothing(sources.problem)
+	}
+	defer sources.remove()
+	if stop.Err() != nil {
+		return nothing("")
 	}
 	if picked.Folder {
 		args = append(args, "-r")
 	}
-	r := c.route.held(stop, copyLimit, scuro(append(append(args, sources...), address)...))
+	r := c.route.held(stop, copyLimit, scuro(append(append(args, sources.paths...), address)...))
 	files := fmt.Sprintf("%d files were", picked.Files)
 	if picked.Files == 1 {
 		files = "1 file was"
@@ -352,13 +328,21 @@ func (c scope) receive(stop context.Context, id identity, place Pick, args []str
 	if err != nil {
 		return nothing("Desktop could not make a folder in " + place.Path + ".")
 	}
-	dest, ok := c.hostPath(folder)
-	if !ok || stop.Err() != nil {
+	dest := c.route.receive(stop, folder)
+	if dest.problem != "" || stop.Err() != nil {
 		os.Remove(folder)
-		return nothing("Scuro cannot reach this folder. Choose another one.")
+		return nothing(dest.problem)
 	}
-	r := c.route.held(stop, copyLimit, scuro(append(args, dest+"/")...))
+	defer dest.remove()
+	r := c.route.held(stop, copyLimit, scuro(append(args, dest.path+"/")...))
 	out := copied(stop, id, r, what+" was copied from "+id.label+" to "+line(folder)+".")
+	if out.Status == done {
+		if problem := dest.fetch(stop, ""); stop.Err() != nil {
+			out.Status, out.Message = cancelled, "The copy was cancelled."
+		} else if problem != "" {
+			out.Status, out.Message = failed, problem
+		}
+	}
 	// This removes only a folder that is still empty.
 	if out.Status != done && os.Remove(folder) == nil {
 		return out

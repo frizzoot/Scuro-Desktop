@@ -76,7 +76,7 @@ func TestBackupRefusesReplacedVault(t *testing.T) {
 
 func TestVerifyVaultOnWSL(t *testing.T) {
 	s, _ := local(t)
-	s.wsl, s.target.Distribution, s.features = true, "Debian Test", []string{vaultBackupJSON}
+	s.wsl, s.target.Kind, s.target.Distribution, s.features = true, kindWSL, "Debian Test", []string{vaultBackupJSON}
 	job := s.PrepareVaultJob("")
 	for _, file := range []string{`C:\keys\identity.key`, `\\wsl.localhost\Other\home\identity.key`, `\\wsl$\Debian Test\..\identity.key`} {
 		if got := s.SetVaultFile(job.Token, true, file); got.Error == "" {

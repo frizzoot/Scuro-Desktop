@@ -256,7 +256,7 @@ func TestStorageBelongsToItsHost(t *testing.T) {
 	if d.Error != "" {
 		t.Fatal(d.Error)
 	}
-	if sel := s.Select("Test Space é"); sel.Error != nil {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error != nil {
 		t.Fatalf("%+v", sel)
 	}
 	if again := s.PreviewDelete(r); again.Error == "" {

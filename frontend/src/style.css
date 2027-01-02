@@ -507,6 +507,7 @@ dialog:has([data-form]) .back { display: none }
 .dialog-title button:not(.back):hover { background: var(--bad); color: var(--on-fill) }
 .dialog-title h2 { font-size: 17px }
 .dialog-title h2 { flex: 1 }
+.remote-tag { flex: none; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid var(--edge); padding: 1px 7px; color: var(--accent) }
 .dialog-title button:not(.back) { width: 30px; height: 30px; padding: 0; flex: none; justify-content: center }
 dl { padding: 9px var(--inset); display: grid; grid-template-columns: minmax(116px, 28%) minmax(0, 1fr); align-items: baseline; gap: 4px 10px; border-bottom: 1px solid var(--edge) }
 .settings-section { max-width: 640px }

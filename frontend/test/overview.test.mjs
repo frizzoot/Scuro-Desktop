@@ -98,7 +98,7 @@ test('inventory, host checks and refresh', async t => {
   await page.getByText('Report unavailable').waitFor()
   await screen('Machines').click()
   await page.getByText('fallback', { exact: true }).waitFor()
-  assert.equal(await page.getByRole('button', { name: 'Change Host' }).count(), 0)
+  assert.match(await page.locator('.host-button').innerText(), /This Computer · local/)
   assert.deepEqual(errors, [])
 })
 
@@ -522,7 +522,7 @@ test('a change of host discards everything from the previous one', async t => {
   await page.getByText('Reading machines and host checks…').waitFor()
   assert.equal(await page.getByText('Development').count(), 0)
   await page.evaluate(() => {
-    const target = { distribution: 'Test Distribution', user: 'other', uid: 1001 }
+    const target = { kind: 'wsl', distribution: 'Test Distribution', user: 'other', uid: 1001, name: '', address: '', port: 0, fingerprint: '' }
     window.answers.Overview = () => ({ ...window.first, target, machines: ['Second Host', 'B', 'C', 'D', 'E'].map(label => ({ ...window.first.machines[0], name: 'n-' + label.toLowerCase(), ref: label, label })) })
     window.selected({ target, error: null, notice: 'This choice is not saved.' })
   })
@@ -547,7 +547,7 @@ test('a change of host discards everything from the previous one', async t => {
   await page.evaluate(() => {
     const targetError = { kind: 'choose', message: 'The selected WSL distribution is no longer available.' }
     window.answers.SelectTarget = () => ({ target: null, error: targetError, notice: '' })
-    window.answers.Overview = () => ({ stale: false, target: null, targetError, selectable: true, version: '', machines: null, doctor: null, inventory: null, machineError: '', hostError: '', inventoryError: '' })
+    window.answers.Overview = () => ({ stale: false, target: null, targetError, version: '', machines: null, doctor: null, inventory: null, machineError: '', hostError: '', inventoryError: '' })
   })
   await page.locator('.host-button').click()
   await button('Use WSL Default').click()

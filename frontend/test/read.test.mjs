@@ -93,7 +93,7 @@ test('a failed read shows no old data, keeps its time and recovers from the deta
 
   // Without a target, the same place offers another host.
   await refresh(() => {
-    window.next = () => ({ stale: false, target: null, targetError: { kind: 'retry', message: 'WSL did not reply.' }, selectable: true, version: '', machines: null, doctor: null, inventory: null, projects: null, machineError: '', hostError: '', inventoryError: '', projectError: '' })
+    window.next = () => ({ stale: false, target: null, targetError: { kind: 'retry', message: 'WSL did not reply.' }, version: '', machines: null, doctor: null, inventory: null, projects: null, machineError: '', hostError: '', inventoryError: '', projectError: '' })
   })
   await footer.getByRole('button').click()
   await details.getByText('WSL did not reply.').waitFor()

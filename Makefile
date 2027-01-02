@@ -2,7 +2,7 @@ GO ?= go
 NPM ?= npm
 VERSION := $(shell cat VERSION)
 
-.PHONY: setup frontend check build windows packages resources
+.PHONY: setup frontend check build windows mac packages resources
 
 setup:
 	$(NPM) --prefix frontend ci --ignore-scripts
@@ -25,6 +25,12 @@ build: frontend
 
 windows: frontend
 	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(GO) build -trimpath -tags desktop,production -ldflags="-H windowsgui" -o bin/scuro-desktop.exe .
+
+# This needs a Mac with Apple silicon and the command line tools of Xcode.
+mac: frontend
+	MACOSX_DEPLOYMENT_TARGET=14.0 CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
+		$(GO) build -trimpath -tags desktop,production -o bin/scuro-desktop .
+	sh packaging/mac/bundle.sh
 
 # This needs a clean checkout. OUT must not exist.
 packages:

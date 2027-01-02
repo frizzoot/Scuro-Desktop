@@ -72,7 +72,7 @@ func TestRebuildRunsOnlyWhatWasReviewed(t *testing.T) {
 	r = s.PreviewRebuild("workbench", false)
 	s.mu.Lock()
 	s.reset()
-	s.target = &Target{User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindHere, User: "dev", UID: 1000}
 	s.mu.Unlock()
 	if l := s.OpenRebuild(r.Token); !strings.Contains(l.Error, "no longer current") {
 		t.Errorf("a review of another host: %+v", l)

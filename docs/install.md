@@ -98,7 +98,8 @@ kept after an update and after a removal:
 | Setting | Linux | Windows | How to reset it |
 | --- | --- | --- | --- |
 | Theme, layout and other display settings | `~/.local/share/scuro-desktop` | `%AppData%\scuro-desktop.exe` | **Settings**, then **Reset Display Settings** |
-| Selected WSL distribution and account | None | `%AppData%\scuro-desktop\host.json` | Select the host in the header, then **Use WSL Default** |
+| Selected host and account | `~/.config/scuro-desktop/host.json` | `%AppData%\scuro-desktop\host.json` | Select the host in the header, then **This Computer** or **Use WSL Default** |
+| Remote hosts, with their public keys | `~/.config/scuro-desktop/hosts.json` and the directory `ssh` next to it | `%AppData%\scuro-desktop\hosts.json` and the folder `ssh` next to it | Select the host in the header, then **Remove** |
 | Size and position of the window | `~/.config/scuro-desktop/window.json` | `%AppData%\scuro-desktop\window.json` | Close Desktop and delete the file |
 
 If one of these files is damaged, Desktop ignores it and uses the default settings. The other

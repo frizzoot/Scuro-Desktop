@@ -36,9 +36,15 @@ new folder. These files are untrusted.
 The programs of this preview are not code-signed. [Check the
 download](docs/install.md#check-the-download) before the first start.
 
-Desktop does not accept connections over the network. It loads only the files that are included in
-the program, displays diagnostics as plain text and keeps results in memory. **Activity** keeps
-the action, hostname, times and status of the last 20 changes until the window closes. It does not
-include messages from Scuro, policy text, paths or tokens. On Windows, Desktop saves the selected
-distribution with its Linux user and UID. Check the visible machine names and host details before
-you share a screenshot.
+Desktop does not accept connections over the network. To manage a [remote
+host](docs/guide.md#remote-hosts), it runs the SSH client of the operating
+system. It connects only to a host whose key was compared and confirmed by the user, and logs in
+only with an SSH key. It never reads the private key and never asks for a password. Anyone who can
+use the local account and this key can also manage the remote host. A remote host can send false
+data, like an installation of Scuro on the local computer, but it cannot choose where a file is
+saved. The list of hosts contains addresses and account names, but no secrets. Desktop loads only
+the files that are included in the program, displays diagnostics as plain text and keeps results
+in memory. **Activity** keeps the action, hostname, times and status of the last 20 changes until
+the window closes. It does not include messages from Scuro, policy text, paths or tokens. Desktop
+saves the selected host with its Linux user and UID. Check the visible machine names and host
+details before you share a screenshot.

@@ -3,7 +3,8 @@
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
   import Rules from './Rules.svelte'
-  import { desktop, memory, onHost, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile } from './desktop'
+  import { desktop, memory, onHost, sameTarget, sentence, type BuildPreview, type BuildRecipe, type Launch, type Overview, type SpecFile, type Target } from './desktop'
+  import RemoteTag from './RemoteTag.svelte'
 
   let { data, refresh, rebuild = '', restart, createWithImage, close }: {
     data: Overview,
@@ -34,16 +35,14 @@
   let launch = $state<Launch>()
   let launched = $state(false)
   let tokenConsumed = $state(false)
-  let launchTarget = $state<{ distribution?: string, user?: string, uid?: number }>()
+  let launchTarget = $state.raw<Target | null>()
   let beforeImage = $state<{ ref: string, release: number, error: string } | null>(null)
   let refreshing = $state(false)
 
   const baseName = (path: string) => path.split(path.includes('\\') ? '\\' : '/').at(-1) ?? path
   const readyToPreview = $derived(mode === 'recipe' ? !!selectedRecipe : !!spec?.ref)
-  const sameHost = (a?: { distribution?: string, user?: string, uid?: number }, b?: { distribution?: string, user?: string, uid?: number } | null) =>
-    !!a && !!b && (a.distribution ?? '') === (b.distribution ?? '') && (a.user ?? '') === (b.user ?? '') && a.uid === b.uid
   const buildOutcome = $derived.by((): 'waiting' | 'installed' | 'updated' | 'existing' => {
-    if (!launched || !review || !sameHost(launchTarget, data.target)) return 'waiting'
+    if (!launched || !review || !launchTarget || !data.target || !sameTarget(launchTarget, data.target)) return 'waiting'
     const cur = data.inventory?.images?.find(x => x.name === review!.name)
     if (!cur || cur.error) return 'waiting'
     if (!beforeImage || beforeImage.error) return 'installed'
@@ -150,7 +149,7 @@
     const mine = ++request
     const prev = data.inventory?.images?.find(x => x.name === review!.name)
     beforeImage = prev ? { ref: prev.ref, release: prev.release, error: prev.error } : null
-    launchTarget = data.target ? { distribution: data.target.distribution, user: data.target.user, uid: data.target.uid } : undefined
+    launchTarget = data.target
     busy = 'Opening terminal…'
     tokenConsumed = true
     launch = undefined
@@ -191,6 +190,7 @@
 <dialog class="wide" bind:this={dialog} aria-labelledby="build-title" aria-busy={!!busy || refreshing} onclose={close}>
   <div class="dialog-title">
     <h2 id="build-title">{(review ? rebuild ? 'Review Rebuild: ' : 'Review Image Build: ' : rebuild ? 'Rebuild Image: ' : 'Build Image') + (review?.name ?? rebuild)}</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { results } from './activity'
   import { bytes, desktop, type Deletion, type Image, type Outcome } from './desktop'
 
@@ -55,6 +56,7 @@
 <dialog class="wide" bind:this={dialog} aria-labelledby="clean-title" aria-busy={step === 'reading' || step === 'deleting'} onclose={close}>
   <div class="dialog-title">
     <h2 id="clean-title">Delete Unusable Images</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <p class="empty">No machine can start from these images. Scuro deletes them one after the other. You cannot undo this. To use an image again, build or install it, or import the original disk.</p>

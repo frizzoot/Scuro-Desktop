@@ -71,7 +71,7 @@ func TestRecipe(t *testing.T) {
 	if len(w.bad) != 0 {
 		t.Fatal(w.bad)
 	}
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	s.Overview()
 	if p := s.PreviewNew(form(r, "Other")); p.Error == "" {
 		t.Fatal("a file survived the change of host")

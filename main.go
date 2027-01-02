@@ -1,5 +1,5 @@
-// Scuro Desktop reads and manages a local Scuro installation through its
-// public CLI.
+// Scuro Desktop reads and manages Scuro on this computer, in WSL and on other
+// Linux hosts through its public CLI.
 package main
 
 import (
@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -21,6 +22,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	dialog "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -28,8 +30,8 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// icon is for the window on Linux. Windows reads it from the .syso file, which
-// the build adds to the program.
+// icon is for the window on Linux, and for About on a Mac. Windows reads it from the
+// .syso file, which the build adds to the program.
 //
 //go:embed icon/icon.png
 var icon []byte
@@ -47,11 +49,44 @@ type Desktop struct {
 	file  preferences.WindowFile
 }
 
-func (d *Desktop) Overview() scuro.Overview                 { return d.session.Overview() }
-func (d *Desktop) Waking(refs []string) bool                { return d.session.Waking(refs) }
-func (d *Desktop) Targets() scuro.Targets                   { return d.session.Targets() }
-func (d *Desktop) SelectTarget(name string) scuro.Selection { return d.session.Select(name) }
-func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.Details(ref) }
+func (d *Desktop) Overview() scuro.Overview  { return d.session.Overview() }
+func (d *Desktop) Waking(refs []string) bool { return d.session.Waking(refs) }
+func (d *Desktop) Targets() scuro.Targets    { return d.session.Targets() }
+
+// SelectTarget chooses a host by its kind and its name in Targets.
+func (d *Desktop) SelectTarget(kind, name string) scuro.Selection {
+	return d.session.Select(kind, name)
+}
+
+// CheckHost reads the key of a new host. AddHost signs in and keeps the host, after
+// the user compared the fingerprint. It returns a problem or "".
+func (d *Desktop) CheckHost(q scuro.HostRequest) scuro.HostCheck { return d.session.CheckHost(q) }
+func (d *Desktop) AddHost(token, fingerprint string) string {
+	return d.session.AddHost(token, fingerprint)
+}
+func (d *Desktop) RemoveHost(name string) string { return d.session.RemoveHost(name) }
+
+// PickKeyFile lets the user pick the private key for a host. Only ssh reads it.
+func (d *Desktop) PickKeyFile() scuro.KeyFile {
+	folder := ""
+	if home, err := os.UserHomeDir(); err == nil {
+		if at := filepath.Join(home, ".ssh"); isFolder(at) {
+			folder = at
+		}
+	}
+	path, err := dialog.OpenFileDialog(d.window, dialog.OpenDialogOptions{Title: "Select SSH Key", DefaultDirectory: folder, ShowHiddenFiles: true})
+	if err != nil {
+		return scuro.KeyFile{Error: "The file dialog did not open."}
+	}
+	return d.session.PickKeyFile(path)
+}
+
+func isFolder(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func (d *Desktop) MachineDetails(ref string) scuro.Details { return d.session.Details(ref) }
 func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
 	return d.session.NetworkActivity(ref)
 }
@@ -345,7 +380,12 @@ func main() {
 		Frameless: runtime.GOOS == "windows",
 		Windows:   &windows.Options{DisableFramelessWindowDecorations: true, WebviewUserDataPath: preferences.PageFolder()},
 		Linux:     &linux.Options{Icon: icon, ProgramName: "scuro-desktop"},
-		Width:     window.Width, Height: window.Height, MinWidth: window.MinWidth, MinHeight: window.MinHeight,
+		Mac: &mac.Options{
+			About: &mac.AboutInfo{Title: "Scuro Desktop", Message: app.About().Version, Icon: icon},
+			// Escape closes a dialog. It must not change the window too.
+			DisableEscapeExitsFullscreen: true,
+		},
+		Width: window.Width, Height: window.Height, MinWidth: window.MinWidth, MinHeight: window.MinHeight,
 		AssetServer:      &assetserver.Options{Assets: ui},
 		BackgroundColour: options.NewRGB(15, 15, 18),
 		// A file that is dropped on the window must not replace the page.

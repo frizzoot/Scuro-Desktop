@@ -33,9 +33,19 @@ func (h here) stage(ctx context.Context, what staged, text []byte) (string, func
 	return h.s.stage(what, text, func(file string) (string, bool) { return h.path(ctx, file) })
 }
 
+func (h here) send(ctx context.Context, files []string, _ int64) outgoing {
+	return shared(files, func(folder string) (string, bool) { return h.path(ctx, folder) }, h.phrases().noFiles)
+}
+
+func (h here) receive(ctx context.Context, folder string) incoming {
+	return sharedFolder(folder, func(folder string) (string, bool) { return h.path(ctx, folder) }, h.phrases().noFolder)
+}
+
 func (here) first() time.Duration { return readLimit }
 func (here) intact(string) bool   { return true }
-func (here) kind() string         { return "linux" }
+func (here) kind() string         { return kindHere }
+
+const noFolder = "Scuro cannot reach this folder. Choose another one."
 
 func (here) phrases() phrases {
 	const noFile = "Desktop cannot pass this file name to Scuro. Rename the file without quotation marks, backslashes or control characters."
@@ -44,6 +54,7 @@ func (here) phrases() phrases {
 		noTerminal: "Run this command in a terminal on this host.",
 		noFile:     noFile,
 		noFiles:    noFile,
+		noFolder:   noFolder,
 		noPlace:    "Use a name and a folder without quotation marks, backslashes or control characters.",
 	}
 }
@@ -58,5 +69,5 @@ func thisAccount() (*Target, *Problem) {
 	if err != nil {
 		return nil, &Problem{kindRetry, "Desktop could not identify the current account."}
 	}
-	return &Target{User: line(u.Username), UID: uid}, nil
+	return &Target{Kind: kindHere, User: line(u.Username), UID: uid}, nil
 }

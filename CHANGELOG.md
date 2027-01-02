@@ -26,6 +26,12 @@
   Scuro v0.1.0-alpha.5.
 - **Build Image** can save the recipe of a custom spec file with the image. **Review Rebuild** can
   then build the image again without the file. The review shows whether the recipe is saved.
+- **Remote hosts.** Desktop can now manage Scuro on another Linux computer over SSH. **Add Host**
+  in the host menu of the header adds the computer after its host key was compared once. Machines,
+  policies, **Live View**, terminals and file copies then work in the same way as on the local
+  computer. Desktop uses the SSH client of the operating system and an SSH key, never a password.
+  **Change Host** is now also available on Linux. Requires Scuro v0.1.0-alpha.5 on the remote
+  computer. With an older version, file copies and changes to policies are not available there.
 - **Guest Health** now changes from **Starting** automatically as soon as the machine responds.
   Previously, it did not change until the next refresh.
 - **New Machine** now selects the policy that belongs to the selected image, and reports this

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { activityView, changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type Asked, type ActivityRow, type AllActivity, type Seek, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { activityView, changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type Asked, type ActivityRow, type AllActivity, type Seek, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type HostKind, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
+  import { remote } from './remote.svelte'
   import { enter, forwardFrame, land, follow, machineFrame, nearest, peerFrame, projectFrame, relabel, renamed, routeFrame, storageFrame, type Frame, type Item } from './navigation'
   import Icon from './Icon.svelte'
   import Backdrop from './Backdrop.svelte'
@@ -114,8 +115,9 @@
   const working = $derived(pending || copying) // the host cannot change now
   const read = $derived(classify(data, failure))
   // The name of the host and the user, as the header and Live View show them.
-  const host = $derived(data?.selectable ? data.target ? hostName(data.target) + ' · ' + data.target.user : ''
-    : inventory?.host ? [inventory.user, inventory.host].filter(Boolean).join('@') : '')
+  const host = $derived(data?.target?.kind === 'linux' && inventory?.host ? [inventory.user, inventory.host].filter(Boolean).join('@')
+    : data?.target ? hostName(data.target) + ' · ' + data.target.user : '')
+  $effect.pre(() => { remote.host = data?.target?.kind === 'ssh' ? host : '' })
   const system = $derived(data?.doctor?.os ?? (data?.target ? hostName(data.target) : ''))
   const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building && !rebuilding && !vaultJob ? op : undefined)
   const copyNotice = $derived(transfer?.name !== machine?.name ? transfer : undefined)
@@ -280,7 +282,7 @@
     creatable && { name: 'file' as const, label: 'Check Policy File' },
     { name: 'refresh' as const, label: 'Refresh', key: 'Ctrl+R' },
     { name: 'activity' as const, label: 'Activity' },
-    data?.selectable && !working && { name: 'host' as const, label: 'Change Host' },
+    !working && { name: 'host' as const, label: 'Change Host' },
     { name: 'theme' as const, label: light ? 'Use Dark Theme' : 'Use Light Theme' },
   ].filter(x => !!x))
   const doShortcut: Record<Shortcut, () => void> = {
@@ -483,19 +485,28 @@
     if (text) messageAt = ++news
   }
 
-  async function selectHost(name: string) {
+  async function selectHost(kind: HostKind | '', name: string) {
     const mine = ++turn
     forget()
     data = undefined
     failure = ''
     loading = selecting = true
-    const selection = await desktop().SelectTarget(name).catch(() => undefined)
+    const selection = await desktop().SelectTarget(kind, name).catch(() => undefined)
     if (mine !== turn) return
     selecting = false
     tell(selection?.error?.message ?? selection?.notice ?? '')
     await refresh()
     // The recovery notice already gives the reason.
     if ((data as Overview | undefined)?.targetError) message = ''
+  }
+
+  // Without the selected host, the default of this computer applies again.
+  function hostRemoved(name: string) {
+    if (data?.target && (data.target.kind !== 'ssh' || data.target.name !== name)) return
+    forget()
+    choosing = true // the list stays open for another choice
+    data = undefined
+    void refresh()
   }
 
   // Every change goes through here. One runs at a time. It gets one result,
@@ -769,14 +780,10 @@
     <div class="brand">Scuro <span>Desktop</span></div>
     <div class="connection">
       <Icon name="Host" />
-      {#if data?.selectable}
-        <button class="host-button" title="Change Host" disabled={working} onclick={() => choosing = true}>
-          <bdi>{host || 'Change Host'}</bdi>
-          <span class="sr">Change Host</span><Icon name="Next" size={14}/>
-        </button>
-      {:else}
-        <bdi>{host || 'Local Host'}</bdi>
-      {/if}
+      <button class="host-button" title="Change Host" disabled={working} onclick={() => choosing = true}>
+        <bdi>{host || 'Change Host'}</bdi>
+        <span class="sr">Change Host</span><Icon name="Next" size={14}/>
+      </button>
     </div>
     <div class="tools">
       <button aria-label="Find" title="Find (Ctrl+K)" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onclick={() => finding = true}><Icon name="Search" size={16}/></button>
@@ -811,7 +818,7 @@
         <h1>{page}</h1>
         <div class="notice warning" role="alert"><h2>Host unavailable</h2><p>{data.targetError.message}</p>
           <div class="actions">
-            {#if data.selectable}<button class="primary" disabled={working} onclick={() => choosing = true}>Change Host</button>{/if}
+            <button class="primary" disabled={working} onclick={() => choosing = true}>Change Host</button>
             <button onclick={refresh} disabled={loading}>Retry</button>
           </div>
         </div>
@@ -864,7 +871,7 @@
     {#key menu}<Menu m={menu.m} at={menu.at} busy={pending} run={choose} close={closeMenu} />{/key}
   {/if}
   {#if viewing === 'read'}
-    <ReadDialog {read} {loading} {attempted} {usable} {go} retry={refresh} chooseHost={data?.selectable && !working ? () => choosing = true : undefined}
+    <ReadDialog {read} {loading} {attempted} {usable} {go} retry={refresh} chooseHost={!working ? () => choosing = true : undefined}
       close={() => {
         viewing = ''
         keepFocus() // a complete read removes the control that opened this
@@ -882,7 +889,7 @@
   {:else if naming}
     <NewProject taken={data?.projects?.list.map(p => p.name) ?? []} {op} create={createProject} close={() => naming = false} />
   {:else if forwarding}
-    <AddForward machines={reachable} {op} add={addForward} close={() => forwarding = false} />
+    <AddForward machines={reachable} target={data?.target ?? null} {op} add={addForward} close={() => forwarding = false} />
   {:else if cleaning}
     <CleanImages {...cleaning} busy={pending} remove={deleteImage} finished={mine => { if (mine === epoch) void refresh() }} close={() => { cleaning = undefined; keepFocus() }} />
   {:else if rebuilding && !building && data}
@@ -892,7 +899,7 @@
   {:else if vaultJob}
     <VaultBackup ref={vaultJob.ref} close={closeVaultJob} />
   {:else if choosing}
-    <HostDialog target={data?.target} select={selectHost} close={() => choosing = false} />
+    <HostDialog target={data?.target} select={selectHost} removed={hostRemoved} close={() => choosing = false} />
   {:else if policy}
     <PolicyDialog {...policy} {op} {apply} machines={data?.machines ?? []} close={applied => { policy = undefined; if (applied) void refresh() }} />
   {:else if top && data && relations}

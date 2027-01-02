@@ -49,7 +49,7 @@ func TestPeers(t *testing.T) {
 	if c := s.CheckPeer(lab); c.OK || !strings.Contains(c.Message, "changed since the last read") {
 		t.Fatalf("%+v", c)
 	}
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	if c := s.CheckPeer(lab); c.OK || len(w.bad) != 0 {
 		t.Fatalf("%+v %q", c, w.bad)
 	}

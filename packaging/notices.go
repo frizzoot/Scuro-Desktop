@@ -24,6 +24,7 @@ type target struct{ system, cgo, tags string }
 var targets = []target{
 	{"linux", "1", "desktop,production,webkit2_41"},
 	{"windows", "0", "desktop,production"},
+	{"darwin", "1", "desktop,production"},
 }
 
 var notice = regexp.MustCompile(`(?i)^(licen[sc]e|copying|notice|patents)`)

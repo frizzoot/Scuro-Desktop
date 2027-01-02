@@ -190,7 +190,7 @@ test('no read replaces a change of host that runs', async t => {
   await frame()
   assert.equal(await page.evaluate(() => window.reads), 0)
   await page.evaluate(() => {
-    window.reply.target = { distribution: 'Test Distribution', user: 'other', uid: 1001 }
+    window.reply.target = { kind: 'wsl', distribution: 'Test Distribution', user: 'other', uid: 1001, name: '', address: '', port: 0, fingerprint: '' }
     window.selected({ target: window.reply.target, error: null, notice: 'This choice is not saved.' })
   })
   await button('Development').waitFor()

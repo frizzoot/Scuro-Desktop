@@ -16,7 +16,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
   })
 
   const view = {
-    stale: false, target: { distribution: '', user: 'local', uid: 1000 }, targetError: null, selectable: false,
+    stale: false, target: { kind: 'linux', distribution: '', user: 'local', uid: 1000, name: '', address: '', port: 0, fingerprint: '' }, targetError: null,
     version: 'v0.1.0', machineError: '', hostError: '',
     projects: { list: [], issues: [] }, projectError: '',
     inventoryError: '',
@@ -138,7 +138,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       PreviewRebuild: () => ({ error: 'Not configured', token: '' }),
       OpenRebuild: () => ({ error: '', command: '' }),
       ReadRecipe: () => window.recipe,
-      Targets: () => ({ choices: ['Ubuntu', 'Test Distribution'], saved: true, error: '' }),
+      Targets: () => ({ here: platform === 'linux', wsl: platform === 'windows', choices: platform === 'windows' ? ['Ubuntu', 'Test Distribution'] : [], saved: true, error: '', hosts: [], hosts_error: '' }),
     }
     const Desktop = new Proxy({}, {
       get: (_, name) => async (...args) => {
@@ -153,7 +153,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
   return { page, errors }
 }
 
-export const ubuntu = { selectable: true, target: { distribution: 'Ubuntu', user: 'dev', uid: 1000 } }
+export const ubuntu = { target: { kind: 'wsl', distribution: 'Ubuntu', user: 'dev', uid: 1000, name: '', address: '', port: 0, fingerprint: '' } }
 
 // Tells if the user can see all of an element: it is inside its window, and
 // nothing is in front of it.

@@ -60,8 +60,7 @@ jobs:
       - run: go vet ./internal/...
       - run: go test ./internal/...
 
-  # There is no application for a Mac yet. This keeps the parts that it will
-  # share with Linux and Windows working there.
+  # No release has an application for a Mac yet. This builds one and starts its program.
   macos:
     runs-on: macos-26
     timeout-minutes: 20
@@ -73,7 +72,19 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       - name: Name the Mac
         run: uname -m; sw_vers; xcrun --show-sdk-version; sysctl kern.hv_support
       - run: go vet ./internal/...
       - run: go test ./internal/...
+      - run: make setup mac
+      - name: Inspect the application and run its program
+        run: |
+          app="bin/Scuro Desktop.app"
+          codesign --display --verbose=2 "$app"
+          otool -L "$app/Contents/MacOS/scuro-desktop"
+          test "$(lipo -archs "$app/Contents/MacOS/scuro-desktop")" = arm64
+          "$app/Contents/MacOS/scuro-desktop" -version | grep -F "$(cat VERSION)"

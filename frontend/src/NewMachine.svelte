@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte'
   import Amount from './Amount.svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import Rules from './Rules.svelte'
   import SiteFields from './SiteFields.svelte'
   import { desktop, hostName, memory, newSite, sentence, siteText, typedSite, type MachineForm, type Outcome, type Plan, type Policy, type Project, type Recipe, type Target } from './desktop'
@@ -188,6 +189,7 @@
 <dialog class="wide" bind:this={dialog} aria-labelledby="new-title" aria-busy={!!busy} onclose={close}>
   <div class="dialog-title">
     <h2 id="new-title">New Machine</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   {#snippet trouble()}

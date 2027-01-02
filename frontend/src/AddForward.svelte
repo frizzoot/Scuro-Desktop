@@ -2,11 +2,12 @@
   import { onMount, untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import Notice from './Notice.svelte'
-  import { forwardPorts, type Machine, type Operation, type Outcome } from './desktop'
+  import RemoteTag from './RemoteTag.svelte'
+  import { forwardPorts, type Machine, type Operation, type Outcome, type Target } from './desktop'
 
   // A background forward from a port on the host to a port in a machine.
-  let { machines, op, add, close }: {
-    machines: Machine[], op?: Operation, add: (m: Machine, port: number, local: number) => Promise<Outcome | undefined>, close: () => void,
+  let { machines, target, op, add, close }: {
+    machines: Machine[], target: Target | null, op?: Operation, add: (m: Machine, port: number, local: number) => Promise<Outcome | undefined>, close: () => void,
   } = $props()
   const lowest = 1024 // the first port that an ordinary account can use
   const near = (port: number) => port < lowest ? port + 8000 : port
@@ -15,6 +16,7 @@
   let port = $state(untrack(() => forwardPorts(machines[0])[0]))
   let local = $state<number | null>(untrack(() => near(port)))
   let sent = $state(false) // the operation on screen started here
+  const host = $derived(target?.kind === 'ssh' ? target.name : 'this host') // 127.0.0.1 is the one there
   const machine = $derived(machines.find(m => m.name === name))
   const ports = $derived(forwardPorts(machine))
   const busy = $derived(!!op && !op.outcome)
@@ -36,6 +38,7 @@
 <dialog bind:this={dialog} aria-labelledby="add-forward" aria-busy={sent && busy} onclose={close}>
   <div class="dialog-title">
     <h2 id="add-forward">Add Forward</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <form onsubmit={save}>
@@ -49,8 +52,8 @@
           {#each ports as p}<option value={p}>{p}</option>{/each}
         </select></label>
       <label class="field">Port on This Host<input type="number" min={lowest} max="65535" step="1" required bind:value={local} readonly={busy}></label>
-      <p>Programs on this host reach the service at <code>127.0.0.1:{local ?? 'PORT'}</code>. The forward supports only HTTP. Each request needs a key, which Scuro saves in a file. A browser cannot send this key.</p>
-      <p>The forward continues after you close Desktop. It ends when you stop it or sign out of this host.</p>
+      <p>Programs on {host} reach the service at <code>127.0.0.1:{local ?? 'PORT'}</code>. The forward supports only HTTP. Each request needs a key, which Scuro saves in a file. A browser cannot send this key.</p>
+      <p>The forward continues after you close Desktop. It ends when you stop it or sign out of {host}.</p>
     </div>
     <div class="actions sticky">
       {#if sent && op}<Notice {op} />{/if}

@@ -140,7 +140,7 @@ func TestCheckWindowsFile(t *testing.T) {
 	if d := s.CheckFile(`\\server\share\web.json`); d.Error == "" || d.Ref != "" {
 		t.Fatalf("%+v", d)
 	}
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	if c := s.ComparePolicy(d.Ref, ref(t, s, "dev")); c.Error == "" {
 		t.Fatal("a file survived the change of host")
 	}

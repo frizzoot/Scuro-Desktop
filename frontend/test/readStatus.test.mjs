@@ -5,7 +5,7 @@ import { classify } from '../src/readStatus.ts'
 
 function view(change = () => {}) {
   const data = {
-    stale: false, target: { distribution: '', user: 'dev', uid: 1000 }, targetError: null, selectable: false, version: 'v1',
+    stale: false, target: { kind: 'linux', distribution: '', user: 'dev', uid: 1000, name: '', address: '', port: 0, fingerprint: '' }, targetError: null, version: 'v1',
     machines: [], doctor: { os: 'Linux', kernel: '6', ok: true, findings: [] }, projects: { list: [], issues: [] }, upgrades: { outdated: 0, items: [] },
     inventory: { summary: resources.map(r => ({ resource: r.name, complete: true, scope: 'Own', problem: '' })), ...Object.fromEntries(resources.map(r => [r.key, []])) },
     inventoryError: '', machineError: '', hostError: '', projectError: '', upgradeError: '',

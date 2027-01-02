@@ -56,8 +56,8 @@ func TestRoutesStart(t *testing.T) {
 		kind   string
 		sleeps bool
 	}{
-		{Target{User: "dev", UID: 1000}, nil, readLimit, "linux", false},
-		{Target{Distribution: "Ubuntu", User: "dev", UID: 1000}, ubuntu, probeLimit, "wsl", true},
+		{Target{Kind: kindHere, User: "dev", UID: 1000}, nil, readLimit, "linux", false},
+		{Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev", UID: 1000}, ubuntu, probeLimit, "wsl", true},
 	} {
 		t.Run(x.kind, func(t *testing.T) {
 			s, started := recorded(t)
@@ -108,7 +108,7 @@ func TestRoutesStart(t *testing.T) {
 func TestRoutesTakeFiles(t *testing.T) {
 	const key = `\\wsl.localhost\Ubuntu\home\dev\a.key`
 	s, started := recorded(t)
-	linux := s.newRoute(Target{User: "dev"})
+	linux := s.newRoute(Target{Kind: kindHere, User: "dev"})
 	for file, want := range map[string]bool{"/home/dev/a.json": true, `/a\b`: false, `C:\a`: false, "a": false, "/a\nb": false} {
 		if at, ok := linux.path(t.Context(), file); ok != want || ok && at != file {
 			t.Errorf("%q is %q, %v", file, at, ok)
@@ -118,7 +118,7 @@ func TestRoutesTakeFiles(t *testing.T) {
 		t.Errorf("a key is at %q, %v", at, ok)
 	}
 
-	wsl := s.newRoute(Target{Distribution: "Ubuntu", User: "dev"})
+	wsl := s.newRoute(Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev"})
 	asked := func(file string) {
 		t.Helper()
 		started("run 40s", "--distribution", "Ubuntu", "--user", "dev", "--exec", "wslpath", "-a", "-u", file)
@@ -136,7 +136,7 @@ func TestRoutesTakeFiles(t *testing.T) {
 	if at, ok := wsl.vaultPath(t.Context(), key); !ok || at != "/home/dev/a.key" || !wsl.keeps(key) {
 		t.Errorf("a key is at %q, %v", at, ok)
 	}
-	if other := s.newRoute(Target{Distribution: "Debian", User: "dev"}); other.keeps(key) {
+	if other := s.newRoute(Target{Kind: kindWSL, Distribution: "Debian", User: "dev"}); other.keeps(key) {
 		t.Error("a key of another distribution")
 	}
 
@@ -165,7 +165,7 @@ func TestRoutesTakeFiles(t *testing.T) {
 
 func TestRoutePhrases(t *testing.T) {
 	s, _ := recorded(t)
-	linux, wsl := s.newRoute(Target{User: "dev"}).phrases(), s.newRoute(Target{Distribution: "Ubuntu", User: "dev"}).phrases()
+	linux, wsl := s.newRoute(Target{Kind: kindHere, User: "dev"}).phrases(), s.newRoute(Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev"}).phrases()
 	for text, want := range map[string]string{
 		linux.noScuro:    missing,
 		linux.noTerminal: "in a terminal on this host.",
@@ -185,14 +185,14 @@ func TestRoutePhrases(t *testing.T) {
 // A request keeps the route that it began with. Another host gets a route of its own.
 func TestRouteFollowsTheHost(t *testing.T) {
 	s, _ := recorded(t)
-	s.target = &Target{Distribution: "Ubuntu", User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev", UID: 1000}
 	first, _ := s.scope()
 	if second, _ := s.scope(); second.route != first.route {
 		t.Error("one host has two routes")
 	}
 	s.mu.Lock()
 	s.reset()
-	s.target = &Target{Distribution: "Ubuntu", User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev", UID: 1000}
 	s.mu.Unlock()
 	if again, _ := s.scope(); again.route == first.route {
 		t.Error("a new selection has the old route")
@@ -203,14 +203,15 @@ func TestRouteFollowsTheHost(t *testing.T) {
 }
 
 // Only a route starts programs, and only it knows what kind of host it reaches.
+// transfer.go is a part of remote, and hosts.go is for a host that has no route yet.
 func TestOnlyRoutesKnowTheHost(t *testing.T) {
-	inside := regexp.MustCompile(`\b(s|d\.s|c\.s|h\.s)\.(exec|held|stream|open|idle|leave)\(|\.wsl\(|\bwslpath\b|\.Distribution\s*(==|!=)\s*""`)
+	inside := regexp.MustCompile(`\b(s|d\.s|c\.s|h\.s|r\.s)\.(exec|held|stream|open|idle|leave|dial)\(|\.wsl\(|\bwslpath\b|\.Distribution\s*(==|!=)\s*""`)
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) == 0 {
 		t.Fatal(files, err)
 	}
 	for _, name := range files {
-		if strings.HasSuffix(name, "_test.go") || slices.Contains([]string{"here.go", "wsl.go", "route.go"}, name) {
+		if strings.HasSuffix(name, "_test.go") || slices.Contains([]string{"here.go", "wsl.go", "remote.go", "transfer.go", "hosts.go", "route.go"}, name) {
 			continue
 		}
 		text, err := os.ReadFile(name)

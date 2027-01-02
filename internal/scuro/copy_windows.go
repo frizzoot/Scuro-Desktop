@@ -10,6 +10,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// freeDisk is the space that this user can still fill. Tests replace it.
+var freeDisk = func(folder string) (free uint64, err error) {
+	name, err := windows.UTF16PtrFromString(folder)
+	if err != nil {
+		return 0, err
+	}
+	err = windows.GetDiskFreeSpaceEx(name, &free, nil, nil)
+	return free, err
+}
+
 // onlineOnly reports a file whose content is in OneDrive and not on this PC.
 func onlineOnly(info fs.FileInfo) bool {
 	data, ok := info.Sys().(*syscall.Win32FileAttributeData)

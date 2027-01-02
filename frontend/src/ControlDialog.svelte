@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import type { ControlAction, Controls } from './desktop'
 
   // The question before a change to all machines of this account.
@@ -44,6 +45,7 @@
 <dialog bind:this={dialog} role="alertdialog" aria-labelledby="control-title" aria-describedby="control-text" onclose={close}>
   <div class="dialog-title">
     <h2 id="control-title">{q.title}</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <div class="dialog-body">

@@ -14,8 +14,6 @@ type Overview struct {
 	Stale       bool     `json:"stale"`
 	Target      *Target  `json:"target"`
 	TargetError *Problem `json:"targetError"`
-	// Selectable: this platform has more than one possible host.
-	Selectable bool `json:"selectable"`
 
 	Inventory      *Inventory `json:"inventory"`
 	InventoryError string     `json:"inventoryError"`

@@ -23,7 +23,6 @@ step is to complete the [platform checks](platform-checks.md) for the next previ
 | Function | Reason |
 | --- | --- |
 | Desktop on an ARM computer | Scuro supports these computers with its terminal dashboard. Desktop packages for ARM would require separate builds and tests. |
-| Managing machines on another computer | Desktop uses the `scuro` command of one host and one account. A machine can still connect to a machine on a [paired host](guide.md#paired-hosts). |
 | Pairing hosts | Pairing requires root access, a terminal on both hosts and a comparison of the verification digits. |
 | A terminal inside the window | A separate terminal program has more functions, and the output of a machine does not reach the web page inside the window. |
 | Installation of Scuro or WSL | Both change the host. Their own installers explain and check these changes. |

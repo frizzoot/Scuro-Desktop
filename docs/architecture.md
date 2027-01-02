@@ -212,18 +212,19 @@ default window.
 
 ## The selected host
 
-A session has one target. On Linux it is the current account. On Windows it is
-a WSL distribution, a Linux user and a UID. Every command there starts with
-`wsl.exe --distribution D --user U --exec`, so a change to the WSL default
-cannot redirect it.
+A session has one target. Its `kind` is `linux` for the current account on this computer,
+`wsl` for a WSL distribution with a Linux user and a UID, or `ssh` for a remote host. Every
+command in WSL starts with `wsl.exe --distribution D --user U --exec`, so a change to the WSL
+default cannot redirect it.
 
 All access to that host goes through a `route` in `route.go`. It starts a program and
 waits for it, streams its output, opens it in a terminal, finds or writes a file
 where the host can read it, and supplies the sentences that name the host.
-`here.go` is the route to this computer and `wsl.go` is the route to a
-distribution. The other files name programs, arguments and paths as the host sees them,
-and never check which kind of host it is. A test enforces this. A new kind of host
-needs its own route. Do not detect a kind of host by an empty distribution.
+`here.go` is the route to this computer, `wsl.go` is the route to a distribution, and
+`remote.go` is the route to a remote host. The other files name programs, arguments and
+paths as the host sees them, and never check which kind of host it is. A test enforces
+this. A new kind of host needs its own route. Do not detect a kind of host by an empty
+field.
 
 A request uses the same route until it ends. Each selection of a host creates a new
 route, even for the same host, so no stored information of the previous route is used.
@@ -250,12 +251,62 @@ because WSL then does not stop a distribution.
 `internal/preferences` stores an explicit choice in `scuro-desktop/host.json`
 below the configuration directory of the user. The file is an untrusted input.
 Before use, the distribution must be in the WSL list and the account must have
-the saved UID. A choice that fails asks for a new one. It never falls back to
-another distribution.
+the saved UID. For a remote host, the file has only its name in the list. A choice that
+fails asks for a new one. It never falls back to another host.
+
+A dialog covers the header, so `RemoteTag.svelte` names a remote host in the title of each
+dialog that can change something. It shows nothing for this computer and for WSL.
 
 If a read returns another account, all references, reviews and drafts of the
 previous one end. A request that started before that sends nothing. If two reads
 run, the older one never replaces the newer one.
+
+### Remote hosts
+
+The file `hosts.json`, next to `host.json`, contains the list of remote hosts: the name, the
+address, the port, the account and its UID, the host key, and the path of the key file if the user
+selected one. It contains no secrets. The file is not trusted, so Desktop checks each field before
+it uses the field in a command line or a configuration.
+
+Desktop contains no SSH code. It runs the OpenSSH client of the operating system, with a separate
+configuration for each login in the directory `ssh` next to the list. The client does not read the
+SSH configuration of the user, so a `ProxyCommand`, a port forward or a shared connection in that
+file has no effect. Each configuration contains one host key. It allows only a login with an SSH
+key, and the client asks no questions.
+
+`CheckHost` reads the host key of a new host without a login, and the page displays its
+fingerprint. `AddHost` requires the token and the fingerprint of this check. Only then does Desktop
+log in, and it saves the host if the login succeeds. If the host later has a different key, Desktop
+closes the connection and explains the reason. The page has no option to ignore this.
+
+An SSH server refuses too many logins at the same time, and each login takes time. The route
+therefore keeps one connection open, which runs `scuro session -json`. `link.go` is the client of
+this session. It sends the arguments of each command with a number, and receives the output and the
+exit status. A command that changes something is marked with `keep`, so that it can finish after
+the connection is lost. Desktop never sends a request again after a lost connection. The next read
+opens a new connection. After a failure, Desktop reports the same failure for two seconds without
+another attempt, because one refresh runs several commands.
+
+Only one goroutine writes to the connection, and requests wait for it in a short queue. A host that
+stops reading therefore cannot delay a command longer than its time limit. If the connection ends,
+Desktop knows that a request in the queue was never sent, and reports that it did not start. For a
+request that was already sent, it reports that the result is not known. If the host does not
+confirm the end of a command within 20 seconds, Desktop closes the connection.
+
+The host cannot read a file on the local computer. Desktop therefore sends a policy or a spec file
+that the user selected to the session, which stores it as a private file. A build runs in a terminal
+with a separate login and can start after the session has ended. Its spec file is therefore marked
+with `keep`, and `scuro build` deletes it at the end. If the build does not start, Desktop deletes
+the file.
+
+For a file copy, the session creates a private directory on the host. A second connection transfers
+a tar archive with `scuro session -unpack` or `-pack`, so that a large copy does not delay other
+commands. Desktop checks the names in an archive from the host before it creates a file, and never
+replaces an existing file. If a copy from the host fails, Desktop deletes the incomplete file. The
+session deletes its files on the host when it ends.
+
+If Scuro on the host is too old for sessions, each command opens its own connection, and at most
+four commands run at the same time.
 
 ## Machine references
 
@@ -595,7 +646,9 @@ behind. The next edit removes files that are older than two hours.
   the revision that Go adds to the build.
 - `internal/scuro` owns command arguments, process lifetime, response limits
   and JSON decoding. Linux uses `scuro` on the PATH. Windows uses the system
-  copy of `wsl.exe` with `--exec scuro`. No shell interprets the arguments.
+  copy of `wsl.exe` with `--exec scuro`. No shell interprets the arguments. SSH gives
+  its command to the shell of the account, so `shellCommand` quotes each argument. It uses only
+  rules that `sh`, `zsh`, `fish` and `tcsh` share, and a test runs the shells that are installed.
   The files for Linux and a Mac end in `_unix.go`. There is no application for a Mac
   yet, but its tests of this package run there.
 - A read has 12 seconds. WSL startup and a preview have 40 seconds. Each command

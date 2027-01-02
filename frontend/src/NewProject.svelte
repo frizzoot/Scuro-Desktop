@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
   import Notice from './Notice.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { validName, type Operation, type Outcome } from './desktop'
 
   let { taken, op, create, close }: {
@@ -28,6 +29,7 @@
 <dialog bind:this={dialog} aria-labelledby="new-project" aria-busy={sent && busy} onclose={close}>
   <div class="dialog-title">
     <h2 id="new-project">New Project</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <form onsubmit={save}>

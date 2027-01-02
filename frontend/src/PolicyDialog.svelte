@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import Notice from './Notice.svelte'
   import PolicyReview from './PolicyReview.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import Rules from './Rules.svelte'
   import { desktop, memory, type Comparison, type Launch, type Machine, type Operation, type Outcome, type PolicyDocument } from './desktop'
 
@@ -69,6 +70,7 @@
 <dialog class="wide" bind:this={dialog} aria-labelledby="policy-title" aria-busy={!doc || comparing || (sent && busy)} onclose={() => close(!!launch)}>
   <div class="dialog-title">
     <h2 id="policy-title">Policy{doc?.name ? ' ' + doc.name : ''}</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   {#if !doc}

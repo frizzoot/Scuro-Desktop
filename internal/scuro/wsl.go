@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/frizzoot/Scuro-Desktop/internal/preferences"
 )
 
 // distribution is the route from Windows to an account in a WSL distribution.
@@ -90,11 +92,19 @@ func (d *distribution) stagedPath(ctx context.Context, file string) (string, boo
 	return at, usablePath(at)
 }
 
+func (d *distribution) send(ctx context.Context, files []string, _ int64) outgoing {
+	return shared(files, func(folder string) (string, bool) { return d.path(ctx, folder) }, d.phrases().noFiles)
+}
+
+func (d *distribution) receive(ctx context.Context, folder string) incoming {
+	return sharedFolder(folder, func(folder string) (string, bool) { return d.path(ctx, folder) }, d.phrases().noFolder)
+}
+
 // The first command can have to start an idle distribution.
 func (*distribution) first() time.Duration { return probeLimit }
 
 func (*distribution) intact(text string) bool { return !strings.ContainsAny(text, `"\`) }
-func (*distribution) kind() string            { return "wsl" }
+func (*distribution) kind() string            { return kindWSL }
 
 func (d *distribution) phrases() phrases {
 	name, account := d.target.Distribution, d.target.User
@@ -103,6 +113,7 @@ func (d *distribution) phrases() phrases {
 		noTerminal: "Run this command in " + name + " as " + account + ".",
 		noFile:     "Desktop could not find this file from " + name + ". Copy it to a folder that the distribution can read, then check it again.",
 		noFiles:    "Scuro cannot reach these files from " + name + ". Copy them to a folder on this PC and choose them again.",
+		noFolder:   noFolder,
 		noPlace:    "Scuro cannot use this name or folder from " + name + ". Choose another one on this PC.",
 		noKey:      "Choose the private key through the selected WSL distribution’s Linux filesystem.",
 	}
@@ -193,18 +204,14 @@ func (s *Session) distributions(ctx context.Context) ([]string, string) {
 }
 
 // findDistribution finds and verifies a distribution and its account.
-func (s *Session) findDistribution(ctx context.Context, wanted string) (*Target, *Problem) {
+func (s *Session) findDistribution(ctx context.Context, wanted string, saved *preferences.Host) (*Target, *Problem) {
 	names, problem := s.distributions(ctx)
 	if problem != "" {
 		return nil, &Problem{kindRetry, problem}
 	}
 	if wanted == "" {
-		saved, err := s.prefs.Load()
-		if err != nil {
-			return nil, &Problem{kindChoose, "Desktop could not read the saved host selection. Choose the distribution that contains Scuro."}
-		}
 		if saved != nil {
-			return s.verify(ctx, Target(*saved), names)
+			return s.verify(ctx, Target{Kind: kindWSL, Distribution: saved.Distribution, User: saved.User, UID: saved.UID}, names)
 		}
 		r := s.exec(ctx, probeLimit, []string{"--exec", "printenv", "WSL_DISTRO_NAME"})
 		if r.problem == "" && r.exit == 0 {
@@ -221,7 +228,7 @@ func (s *Session) findDistribution(ctx context.Context, wanted string) (*Target,
 	if err != nil {
 		return nil, &Problem{kindRetry, "Desktop could not read the Linux account in " + wanted + "."}
 	}
-	target := Target{Distribution: wanted, User: account}
+	target := Target{Kind: kindWSL, Distribution: wanted, User: account}
 	if target.UID, err = parseUID(s.exec(ctx, probeLimit, target.wsl("id", "-u"))); err != nil {
 		return nil, &Problem{kindRetry, "Desktop could not verify the Linux account " + account + " in " + wanted + "."}
 	}

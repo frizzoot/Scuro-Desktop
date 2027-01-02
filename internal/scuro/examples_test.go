@@ -96,7 +96,7 @@ type exampleHost struct {
 func onExamples(t *testing.T) (*Session, *exampleHost) {
 	h := &exampleHost{instead: map[string]string{}}
 	s, _ := local(t)
-	s.target = &Target{User: "user", UID: 1000}
+	s.target = &Target{Kind: kindHere, User: "user", UID: 1000}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result { return h.answer(t, argv[1:]) }
 	s.held = s.exec
 	return s, h

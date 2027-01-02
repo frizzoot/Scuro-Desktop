@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { land, type Frame } from './navigation'
 
   // The window of one frame in the trail of details.
@@ -36,6 +37,7 @@
   <div class="dialog-title">
     {#if parent}<button class="back" aria-label={'Back to ' + parent.label} title={'Back to ' + parent.label} onclick={back}><Icon name="Back" size={16}/><span>{parent.label}</span></button>{/if}
     <h2 id="detail-title" bind:this={heading}>{title}</h2>
+    <RemoteTag/>
     <button aria-label={closeLabel} onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   {#if note}<div class="notice warning" role="alert">{note}</div>{/if}

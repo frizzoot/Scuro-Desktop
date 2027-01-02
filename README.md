@@ -25,10 +25,12 @@ checks](docs/platform-checks.md) list what was tested and what has not been test
   The build then runs in a terminal window.
 - **Upgrades.** After an upgrade of Scuro, Desktop lists the kernels, images and machines that
   still use old versions, and opens the upgrade in a terminal.
+- **Remote hosts.** Desktop can manage other Linux computers that run Scuro, over SSH.
 - **Search** for machines, projects, routes, screens and actions with Ctrl+K.
 
-Desktop uses only the public `scuro` commands. It does not run a service and does not connect to
-the network itself. Scuro and its terminal dashboard do not depend on Desktop.
+Desktop uses only the public `scuro` commands and does not run a service. It connects to the
+network only to manage remote hosts, with the SSH client of the operating system. Scuro and its
+terminal dashboard do not depend on Desktop.
 
 ## Install
 

@@ -13,7 +13,7 @@ func TestTempHostPathCachedPerGeneration(t *testing.T) {
 	s := NewSession(context.Background())
 	s.wsl = true
 	s.temp = t.TempDir()
-	s.target = &Target{Distribution: "Ubuntu", User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindWSL, Distribution: "Ubuntu", User: "dev", UID: 1000}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
 		if slices.Contains(argv, "wslpath") {
 			wslCalls.Add(1)
@@ -46,7 +46,7 @@ func TestTempHostPathCachedPerGeneration(t *testing.T) {
 	// Host reset invalidates the cached temp host path.
 	s.mu.Lock()
 	s.reset()
-	s.target = &Target{Distribution: "Debian", User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindWSL, Distribution: "Debian", User: "dev", UID: 1000}
 	s.mu.Unlock()
 	c2, _ := s.scope()
 	_, rem3, err3 := c2.share(source{text: []byte(`{"version":1}`)})
@@ -63,7 +63,7 @@ func TestPrefetchConsumedOnce(t *testing.T) {
 	var reads atomic.Int32
 	s := NewSession(context.Background())
 	s.wsl = false
-	s.target = &Target{User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindHere, User: "dev", UID: 1000}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
 		if slices.Contains(argv, "version") {
 			reads.Add(1)
@@ -104,7 +104,7 @@ func TestPrefetchSharedIsNotKept(t *testing.T) {
 	started, finish := make(chan struct{}), make(chan struct{})
 	s := NewSession(context.Background())
 	s.wsl = false
-	s.target = &Target{User: "dev", UID: 1000}
+	s.target = &Target{Kind: kindHere, User: "dev", UID: 1000}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
 		if slices.Contains(argv, "version") {
 			if reads.Add(1) == 1 {

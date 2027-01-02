@@ -89,7 +89,7 @@ test('finds a lost create after a later change, without a second request', async
   assert.deepEqual(await writes(), ['CreateMachine plan-1', 'StopMachine dev-1'])
 
   // The other distribution also has a VM with this hostname.
-  const target = { distribution: 'Test Distribution', user: 'other', uid: 1001 }
+  const target = { kind: 'wsl', distribution: 'Test Distribution', user: 'other', uid: 1001, name: '', address: '', port: 0, fingerprint: '' }
   await answer('SelectTarget', { target, error: null, notice: '' })
   await page.evaluate(target => {
     window.reply.target = target
@@ -259,7 +259,7 @@ test('a result belongs to the host and account that were verified', async t => {
     assert.equal(await rows.count(), count)
     await escape()
   }
-  const failed = { stale: false, target: null, selectable: true, version: '', machines: null, doctor: null, inventory: null, machineError: '', hostError: '', inventoryError: '' }
+  const failed = { stale: false, target: null, version: '', machines: null, doctor: null, inventory: null, machineError: '', hostError: '', inventoryError: '' }
   await answer('ResumeMachine', { status: 'done', message: 'Research is running.', name: 'research' })
   const resume = async () => {
     await button('Research').click()
@@ -315,10 +315,10 @@ test('a result belongs to the host and account that were verified', async t => {
   await button('Research').click()
   await button('Resume').click()
   await escape()
-  await page.evaluate(() => { window.reply.target = { distribution: 'Ubuntu', user: 'dev', uid: 2000 } })
+  await page.evaluate(() => { window.reply.target = { kind: 'wsl', distribution: 'Ubuntu', user: 'dev', uid: 2000, name: '', address: '', port: 0, fingerprint: '' } })
   await button('Refresh').click()
   await page.locator('.shell:not(.busy)').waitFor()
-  await page.evaluate(() => { window.reply.target = { distribution: 'Ubuntu', user: 'dev', uid: 1000 } })
+  await page.evaluate(() => { window.reply.target = { kind: 'wsl', distribution: 'Ubuntu', user: 'dev', uid: 1000, name: '', address: '', port: 0, fingerprint: '' } })
   await button('Refresh').click()
   await page.evaluate(() => window.finish({ status: 'done', message: 'Late result.', name: 'research' }))
   await page.evaluate(() => new Promise(requestAnimationFrame))

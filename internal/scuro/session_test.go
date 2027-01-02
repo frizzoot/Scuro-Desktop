@@ -381,7 +381,7 @@ func local(t *testing.T, vms ...fakeVM) (*Session, *fakeHost) {
 	h := &fakeHost{uid: 1000, vms: vms}
 	s := NewSession(t.Context())
 	// Windows accounts have no UID, and these tests run there too.
-	s.wsl, s.target = false, &Target{User: "dev", UID: h.uid}
+	s.wsl, s.target = false, &Target{Kind: kindHere, User: "dev", UID: h.uid}
 	s.exec = func(_ context.Context, _ time.Duration, argv []string) result {
 		if argv[0] != "scuro" {
 			t.Errorf("unexpected program %q", argv)
@@ -505,7 +505,7 @@ func TestSwitchRejectsLateReads(t *testing.T) {
 	late := make(chan Overview)
 	go func() { late <- s.Overview() }()
 	<-entered
-	if sel := s.Select("Test Space é"); sel.Error != nil || sel.Notice != "" {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error != nil || sel.Notice != "" {
 		t.Fatalf("%+v", sel)
 	}
 	if _, _, p := s.lookup(old); p == nil {
@@ -532,7 +532,7 @@ func TestSwitchRejectsLateReads(t *testing.T) {
 
 func TestSavedHost(t *testing.T) {
 	s, w := windowsSession(t)
-	if sel := s.Select("Test Space é"); sel.Error != nil {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error != nil {
 		t.Fatal(sel.Error)
 	}
 	again := func() Overview {
@@ -551,14 +551,14 @@ func TestSavedHost(t *testing.T) {
 	if v := again(); v.Target != nil || v.TargetError.Kind != kindChoose {
 		t.Fatalf("replaced a missing host: %+v", v.Target)
 	}
-	if sel := s.Select("Test Space é"); sel.Error == nil {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error == nil {
 		t.Fatal("selected a missing host")
 	}
 	// A failed switch must not fall back on the next refresh.
 	if v := s.Overview(); v.Target != nil || v.TargetError == nil {
 		t.Fatalf("%+v", v.Target)
 	}
-	if sel := s.Select(""); sel.Error != nil || sel.Target.Distribution != "Ubuntu" || s.Targets().Saved {
+	if sel := s.Select("", ""); sel.Error != nil || sel.Target.Distribution != "Ubuntu" || s.Targets().Saved {
 		t.Fatalf("%+v", sel)
 	}
 }
@@ -566,13 +566,13 @@ func TestSavedHost(t *testing.T) {
 func TestSelectionWithoutScuroIsNotSaved(t *testing.T) {
 	s, w := windowsSession(t)
 	w.hosts["Ubuntu"].before = func([]string) *result { return &result{exit: 127} }
-	sel := s.Select("Ubuntu")
+	sel := s.Select(kindWSL, "Ubuntu")
 	if sel.Target == nil || !strings.Contains(sel.Notice, "Ubuntu") || s.Targets().Saved {
 		t.Fatalf("%+v", sel)
 	}
 	s.prefs = ""
 	w.hosts["Ubuntu"].before = nil
-	if sel := s.Select("Ubuntu"); sel.Error != nil || sel.Notice == "" {
+	if sel := s.Select(kindWSL, "Ubuntu"); sel.Error != nil || sel.Notice == "" {
 		t.Fatalf("a session-only choice was not identified: %+v", sel)
 	}
 }
@@ -586,7 +586,7 @@ func TestReportFromAnotherAccount(t *testing.T) {
 
 	// Nothing that belongs to the first account stays valid.
 	h.uid -= 7
-	account := Target{User: "dev", UID: h.uid}
+	account := Target{Kind: kindHere, User: "dev", UID: h.uid}
 	s.target = &account
 	old := ref(t, s, "dev")
 	recipe := s.ReadRecipe("")
@@ -651,7 +651,7 @@ func TestChangeOfADeselectedHost(t *testing.T) {
 	if problem != nil {
 		t.Fatal(problem)
 	}
-	if sel := s.Select("Test Space é"); sel.Error != nil {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error != nil {
 		t.Fatal(sel.Error)
 	}
 	if busy := c.begin("Development"); busy == nil || s.Pending() != "" {
@@ -668,7 +668,7 @@ func TestChangeOfADeselectedHost(t *testing.T) {
 // Of two selections, the file keeps the later one.
 func TestOlderSelectionIsNotSaved(t *testing.T) {
 	s, _ := windowsSession(t)
-	if sel := s.Select("Ubuntu"); sel.Error != nil || !s.Targets().Saved {
+	if sel := s.Select(kindWSL, "Ubuntu"); sel.Error != nil || !s.Targets().Saved {
 		t.Fatalf("%+v", sel)
 	}
 	if err := s.choose(s.gen-1, s.prefs.Clear); err != nil || !s.Targets().Saved {
@@ -680,7 +680,7 @@ func TestOlderSelectionIsNotSaved(t *testing.T) {
 // that host back.
 func TestForgottenHostStaysForgotten(t *testing.T) {
 	s, w := windowsSession(t)
-	if sel := s.Select("Test Space é"); sel.Error != nil {
+	if sel := s.Select(kindWSL, "Test Space é"); sel.Error != nil {
 		t.Fatal(sel.Error)
 	}
 	reached, release := make(chan bool), make(chan bool)
@@ -694,7 +694,7 @@ func TestForgottenHostStaysForgotten(t *testing.T) {
 	s.saving.Lock() // Select waits before it removes the file
 	gen := s.gen
 	selected, read := make(chan Selection), make(chan Overview)
-	go func() { selected <- s.Select("") }()
+	go func() { selected <- s.Select("", "") }()
 	for c := (scope{s: s, gen: gen}); c.current(); {
 		time.Sleep(time.Millisecond)
 	}
@@ -1094,7 +1094,7 @@ func TestOneChangeAtATime(t *testing.T) {
 			t.Fatalf("%+v", out)
 		}
 		s.wsl = true
-		if sel := s.Select("Ubuntu"); sel.Error == nil {
+		if sel := s.Select(kindWSL, "Ubuntu"); sel.Error == nil {
 			t.Fatal("the host changed during an action")
 		}
 		// The wait ends first. The command goes on and the session stays reserved.
@@ -1176,7 +1176,7 @@ func TestKeepRunning(t *testing.T) {
 	if got := next(started); got != "--distribution Ubuntu --user dev --exec cat" {
 		t.Errorf("got %q", got)
 	}
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	if got := next(ended); got != "Ubuntu" {
 		t.Errorf("ended %q", got)
 	}

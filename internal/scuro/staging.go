@@ -15,13 +15,17 @@ const (
 	stagedSpec   staged = "spec"
 )
 
+func (w staged) label() string {
+	if w == stagedSpec {
+		return "spec file"
+	}
+	return string(w)
+}
+
 // stage writes the text to a private file on this computer. at translates its
 // path for the host.
 func (s *Session) stage(what staged, text []byte, at func(file string) (string, bool)) (path string, remove func(), problem string) {
-	failed := "Desktop could not hand the policy to Scuro. "
-	if what == stagedSpec {
-		failed = "Desktop could not hand the spec file to Scuro. "
-	}
+	failed := "Desktop could not hand the " + what.label() + " to Scuro. "
 	dir := s.temp
 	if dir == "" || os.MkdirAll(dir, 0o700) != nil || !ownFolder(dir) {
 		return "", nil, failed + "Check that your account can write to its cache folder."

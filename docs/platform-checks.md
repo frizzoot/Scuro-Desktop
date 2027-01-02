@@ -61,6 +61,7 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 | N28. **Live View** of a running machine: a blocked site appears, **Allow Read-Only**, the log follows, the machine stops and starts, Desktop closes and no `scuro` command stays | Tests | Tests |
 | N29. **Block Network** of one machine: a download stops, **Open Terminal** still works, **Restore Network** | Tests | Tests |
 | N30. **Review Rebuild** of `workbench` from **Upgrades**: the review beside `scuro upgrade -check -image workbench`, the build in the terminal, **Refresh Images**, the restart of its machine. A change after the review builds nothing | Tests | Tests |
+| N31. A remote host: **Add Host** with the right and with a wrong fingerprint, machines, **Live View**, a terminal, a copy in both directions, **Save Policy**, a lost connection, a changed host key, a switch to another host, **Remove** | Part | Tests |
 
 ### Notes for Linux
 
@@ -96,6 +97,12 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
   was a VM on a Linux host.
 - **N14.** Desktop refused to delete an image that was built again after the
   review, and deleted it after a new one.
+- **N31.** The adapter and the page ran in a browser, with OpenSSH 9.6 and two emulated
+  Ubuntu hosts, one of them with a running machine. The list, **Live View**, copies of 20 MB in
+  both directions and **Save Policy** worked. While one host was frozen during a read, the other
+  host could be used immediately, and no data of the frozen host appeared later. The next read
+  after a lost connection worked. A changed host key was refused. The application window, a terminal
+  window and a real network are not tested yet.
 
 ### Notes for Windows 11
 

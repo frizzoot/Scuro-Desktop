@@ -1,8 +1,9 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
+  import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
   import { applyPreset, defaultPreferences, detectPreset, homeSectionLabels, moveHomeSection, normalizeHomeOrder, samePreferences, withFlag, type HideableHomeSection, type HomeSection, type NamedPreset, type Preferences } from './preferences'
-  import { desktop, tabs, type About, type Overview } from './desktop'
+  import { desktop, hostName, tabs, type About, type Overview } from './desktop'
 
   let { settings = $bindable(), saved, data, pending, chooseHost, initial = '', turned }: {
     settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void,
@@ -116,10 +117,14 @@
     <section class="panel">
       <div class="panel-heading">
         <h2>Host</h2>
-        {#if data?.selectable}<button class="text-button" disabled={pending} onclick={chooseHost}>Change Host</button>{/if}
+        <button class="text-button" disabled={pending} onclick={chooseHost}>Change Host</button>
       </div>
       <dl>
-        {#if data?.selectable}<dt>Distribution</dt><dd>{data.target?.distribution ?? 'Not selected'}</dd>{/if}
+        <dt>{data?.target?.kind === 'wsl' ? 'Distribution' : data?.target?.kind === 'ssh' ? 'Remote Host' : 'Location'}</dt><dd>{data?.target ? hostName(data.target) : 'Not selected'}</dd>
+        {#if data?.target?.kind === 'ssh'}
+          <dt>Address</dt><dd>{data.target.address}{data.target.port === 22 ? '' : ' port ' + data.target.port}</dd>
+          <dt>Host Key</dt><dd><CopyText text={data.target.fingerprint} what="Fingerprint" /></dd>
+        {/if}
         <dt>Linux Account</dt><dd>{data?.target ? data.target.user + ' (UID ' + data.target.uid + ')' : 'Not verified'}</dd>
         {#if data?.inventory?.host}<dt>Hostname</dt><dd>{data.inventory.host}</dd>{/if}
         {#if data?.doctor?.kernel}<dt>Kernel</dt><dd>{data.doctor.kernel}</dd>{/if}

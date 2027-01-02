@@ -103,8 +103,38 @@ func stream(stop context.Context, argv []string, read func(io.Reader)) result {
 	return result{stderr: decodeText(diag.data.Bytes()), exit: cmd.ProcessState.ExitCode()}
 }
 
+// dial starts a program that talks with Desktop on its standard input and output.
+func dial(argv []string) (*pipe, error) {
+	ctx, kill := context.WithCancel(context.Background())
+	cmd := command(ctx, argv)
+	diag := limitBuffer{limit: 16 << 10}
+	cmd.Stderr, cmd.WaitDelay = &diag, time.Second
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		kill()
+		return nil, err
+	}
+	out, err := cmd.StdoutPipe()
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
+		kill()
+		return nil, err
+	}
+	return &pipe{in, out, func() (string, int) {
+		_ = cmd.Wait()
+		kill()
+		return decodeText(diag.data.Bytes()), cmd.ProcessState.ExitCode()
+	}, kill}, nil
+}
+
 // keepOpen runs a command that reads its standard input until ctx or Desktop ends.
 func keepOpen(ctx context.Context, argv []string) { held(ctx, math.MaxInt64, argv) }
+
+// interrupted is for a command that a signal ended, for example at the shutdown of
+// the host. It can have changed something before that.
+const interrupted = "Scuro was stopped before it replied."
 
 func collect(ctx context.Context, cmd *exec.Cmd) result {
 	out := limitBuffer{limit: 4 << 20}
@@ -123,6 +153,8 @@ func collect(ctx context.Context, cmd *exec.Cmd) result {
 	case errors.Is(err, exec.ErrWaitDelay): // it ended, but a program that it started did not
 	case err != nil && !errors.As(err, &exit):
 		return result{problem: missing, unstarted: cmd.Process == nil}
+	case cmd.ProcessState.ExitCode() < 0:
+		return result{problem: interrupted}
 	}
 	return result{stdout: out.data.Bytes(), stderr: decodeText(diag.data.Bytes()), exit: cmd.ProcessState.ExitCode()}
 }

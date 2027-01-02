@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import CopyText from './CopyText.svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { desktop, toClipboard, type VaultJob, type VaultJobResult } from './desktop'
 
   let { ref, close }: { ref: string, close: () => void } = $props()
@@ -123,6 +124,7 @@
 <dialog class="vault-job" bind:this={dialog} aria-labelledby="vault-job-title" onclose={close} oncancel={escape}>
   <div class="dialog-title">
     <h2 id="vault-job-title">{backup ? 'Back Up Vault' : 'Verify Backup'}{job?.name ? ' · ' + job.name : ''}</h2>
+    <RemoteTag/>
     <button aria-label="Close" disabled={running || picking} onclick={() => dialog.close()}><Icon name="Close" /></button>
   </div>
 

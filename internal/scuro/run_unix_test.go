@@ -32,8 +32,12 @@ esac
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	view := NewSession(t.Context()).Overview()
-	if view.Version != "v0.1.0" || view.Machines == nil || view.Doctor == nil || *view.Doctor.OK || view.Selectable {
+	t.Setenv("HOME", dir) // for no settings of this account
+	t.Setenv("XDG_CONFIG_HOME", "")
+	s := NewSession(t.Context())
+	s.local = true // also on a Mac, which has no Scuro of its own
+	view := s.Overview()
+	if view.Version != "v0.1.0" || view.Machines == nil || view.Doctor == nil || *view.Doctor.OK {
 		t.Fatalf("%+v", view)
 	}
 	if view.Target == nil || view.Target.UID != os.Getuid() || view.Target.Distribution != "" {
@@ -45,7 +49,7 @@ esac
 		t.Fatal("a cancelled command is not a slow one", r)
 	}
 	t.Setenv("PATH", t.TempDir())
-	if NewSession(t.Context()).Overview().MachineError != missing {
+	if s.Overview().MachineError != missing {
 		t.Fatal("missing CLI was not reported")
 	}
 	if r := run(t.Context(), time.Second, []string{"scuro"}); !r.unstarted {

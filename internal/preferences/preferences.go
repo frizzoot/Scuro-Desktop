@@ -1,5 +1,6 @@
-// Package preferences keeps the WSL distribution that the user selected, and
-// the place of the window. The files hold no VM data and no credentials.
+// Package preferences keeps the host that the user selected, the remote hosts
+// that the user added, and the place of the window. The files hold no VM data and
+// no credentials.
 package preferences
 
 import (
@@ -13,14 +14,19 @@ import (
 
 const (
 	version = 1
-	most    = 16 << 10 // the size of a file
+	// remoteVersion is for a remote host. An earlier Desktop then asks for a host
+	// and does not take the selection for a distribution.
+	remoteVersion = 2
+	most          = 256 << 10 // the size of a file
 )
 
 var errNowhere = errors.New("no configuration directory")
 
-// Host is the selected installation, and the account that was verified then.
+// Host is the selected installation, and the account that was verified then. It is
+// a distribution or a remote host.
 type Host struct {
-	Distribution string `json:"distribution"`
+	Distribution string `json:"distribution,omitempty"`
+	Remote       string `json:"remote,omitempty"` // its name in the file with the remote hosts
 	User         string `json:"user"`
 	UID          int    `json:"uid"`
 }
@@ -53,7 +59,9 @@ func (f File) Load() (*Host, error) {
 	if found, err := read(string(f), &doc); err != nil || !found {
 		return nil, err
 	}
-	if doc.Version != version || doc.Distribution == "" || doc.User == "" || doc.UID == nil || *doc.UID < 0 {
+	known := doc.Version == version && doc.Distribution != "" && doc.Remote == "" ||
+		doc.Version == remoteVersion && doc.Remote != "" && doc.Distribution == ""
+	if !known || doc.User == "" || doc.UID == nil || *doc.UID < 0 {
 		return nil, errors.New("unsupported host selection")
 	}
 	doc.Host.UID = *doc.UID
@@ -62,10 +70,14 @@ func (f File) Load() (*Host, error) {
 
 // Save replaces the file in one step.
 func (f File) Save(h Host) error {
+	format := version
+	if h.Remote != "" {
+		format = remoteVersion
+	}
 	return write(string(f), struct {
 		Version int `json:"version"`
 		Host
-	}{version, h})
+	}{format, h})
 }
 
 // Clear forgets the selection.

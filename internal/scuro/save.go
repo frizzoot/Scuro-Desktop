@@ -46,9 +46,13 @@ func (s *Session) SavePolicy(ref, file string) Saved {
 	if gone != nil {
 		return Saved{Error: gone.Message}
 	}
-	folder, ok := c.hostPath(filepath.Dir(file))
-	target := path.Join(folder, filepath.Base(file))
-	if !ok || !usablePath(target) {
+	folder := c.route.receive(c.ctx, filepath.Dir(file))
+	if folder.problem != "" {
+		return Saved{Error: "Nothing was saved. " + folder.problem}
+	}
+	defer folder.remove()
+	target := path.Join(folder.path, filepath.Base(file))
+	if !usablePath(target) {
 		return Saved{Error: "Nothing was saved. " + c.route.phrases().noPlace}
 	}
 	if reason := c.unchanged(id); reason != "" {
@@ -70,6 +74,9 @@ func (s *Session) SavePolicy(ref, file string) Saved {
 		return Saved{Error: "Nothing was saved. " + r.failure()}
 	case json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Action != "policy save" || reply.Name != id.name || reply.File != target:
 		return Saved{Error: "The result is not confirmed. Look for the file before you try again. " + incompatible}
+	}
+	if problem := folder.fetch(c.ctx, filepath.Base(file)); problem != "" {
+		return Saved{Error: "Nothing was saved. " + problem}
 	}
 	// The command names a hostname and not a boot.
 	if reason := c.unchanged(id); reason != "" {

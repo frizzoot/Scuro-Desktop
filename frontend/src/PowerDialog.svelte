@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
+  import RemoteTag from './RemoteTag.svelte'
   import { changes, desktop, powerEffect, type Asked, type Machine } from './desktop'
 
   // The question before a stop, a restart or a block of the network from a list.
@@ -21,6 +22,7 @@
 <dialog bind:this={dialog} role="alertdialog" aria-labelledby="power-title" aria-describedby="power-text" onclose={close}>
   <div class="dialog-title">
     <h2 id="power-title">{label}{action === 'block-network' ? ' of' : ''} {m.label || m.name}?</h2>
+    <RemoteTag/>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <div class="dialog-body">

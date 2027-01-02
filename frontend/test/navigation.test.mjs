@@ -298,7 +298,7 @@ test('another host ends the trail, and a late close does not end a new one', asy
   assert.equal(await app.modals(), 1)
   await button('dev to web on port 80').click()
   await heading('dev to web')
-  await reread(() => { window.reply.target = { distribution: 'Test Distribution', user: 'dev', uid: 1000 } })
+  await reread(() => { window.reply.target = { kind: 'wsl', distribution: 'Test Distribution', user: 'dev', uid: 1000, name: '', address: '', port: 0, fingerprint: '' } })
   await closed()
   assert.equal(await page.getByRole('region', { name: 'Notifications' }).getByText(/dev to web|stack1/).count(), 0)
   await button('stack1').click()

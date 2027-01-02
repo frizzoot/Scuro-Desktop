@@ -96,7 +96,7 @@ func TestSelectKeepsMachines(t *testing.T) {
 	left := make(chan []string, 9)
 	s.leave = func(argv []string) error { left <- argv; return nil }
 	s.Overview()
-	s.Select("Test Space é")
+	s.Select(kindWSL, "Test Space é")
 	select {
 	case argv := <-left:
 		if argv[1] != "Ubuntu" || argv[len(argv)-1] != whileRunning {
@@ -107,7 +107,7 @@ func TestSelectKeepsMachines(t *testing.T) {
 	}
 	w.hosts["Test Space é"].set(func() { w.hosts["Test Space é"].vms[0].State = "stopped" })
 	s.Overview()
-	s.Select("Ubuntu")
+	s.Select(kindWSL, "Ubuntu")
 	time.Sleep(50 * time.Millisecond)
 	if len(left) != 0 {
 		t.Error("kept a host without a running machine")

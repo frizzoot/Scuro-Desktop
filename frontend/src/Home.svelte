@@ -69,7 +69,7 @@
   <div class="notice"><h2>Scuro unavailable</h2><p>{data.machineError}</p>
     <div class="actions">
       <button onclick={retry}>Retry</button>
-      {#if data.selectable && chooseHost}<button onclick={chooseHost}>Change Host</button>{/if}
+      {#if chooseHost}<button onclick={chooseHost}>Change Host</button>{/if}
     </div>
   </div>
 {:else}
