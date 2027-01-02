@@ -180,6 +180,55 @@ Some entries have no action. A site that failed is already allowed. A blocked si
 more than one rule, for example if a stored secret is used for it. Use **Edit Policy** in these
 cases.
 
+### Live View
+
+**Live View** displays the status of one running or paused machine and updates automatically. Open
+it with the tab **Live View** in the details of the machine, or with **Open Live View** in the
+menu of its row. Live View does not start any program in the machine, and the machine keeps
+running when you close it.
+
+- The line at the top shows whether the values are current. **Live** means that they are current.
+  **Not Connected** means that the values are old and that Desktop is trying to connect again.
+  **Ended** means that the machine has stopped. Its last values remain visible.
+- The meters show the use of the CPU, the memory, the scratch disk, the vault and the [data
+  budget](#data-budget-in-live-view). If the machine does not report a value, the meter shows
+  **Not known** instead of zero.
+- **Console Log** displays the last lines of the console and adds new lines as they are written.
+  If you scroll up, the list stops following new lines until you select **Latest**. If Desktop
+  cannot read the log, the text that it read before stays. **Old output** and the reason then
+  appear beside the title until Desktop can read the log again.
+- **Blocked Requests** lists the sites that Scuro blocked, and **Recent Activity** lists the
+  connections that were made or failed.
+
+The rows of a list do not move while you point to the list or use it with the keyboard. New rows
+are then counted on a button, such as **2 New**. Select the button to display them.
+
+**Allow Read-Only** is available for a blocked site where read-only access can be enough. It opens
+the same review as in **Network Activity**, and nothing changes until you apply it. Afterwards,
+try the request again in the machine. **New connection observed** means that the machine has
+connected to the site since the review. To give full access or to block a site, use **Network
+Activity**.
+
+The three buttons at the top right change the layout: **Balanced**, **Network Only** and **Console
+Log Only**. To change the width of the two sides, drag the line between them, or select the line
+and use the arrow keys. A double-click restores the default width.
+
+After a restart of the machine in Desktop, Live View switches to the new start automatically. If
+the machine was restarted outside Desktop, for example with `scuro restart`, the old values can
+remain until you select **Watch New Start**. Until then, the actions for the machine are not
+available, so that no action applies to a start of the machine that is not on the screen.
+
+#### Data budget in Live View
+
+A policy can limit how much data a machine may send and receive in a period. Live View shows how
+much of each limit is used and when the next period begins. **None used yet** means that no data has
+counted toward a limit. When a limit is reached, Scuro blocks the connections that it applies to
+until the next period. After a restart of its daemon, Scuro no longer knows how much was used. Live
+View then shows **Not known** instead of an unused budget, and these connections stay blocked until
+the next period.
+
+Live View requires Scuro v0.1.0-alpha.5. With an older version, the tab is not available.
+
 ### Open a shell without SSH
 
 **Open Shell** opens a shell in a running machine in a separate terminal window. It uses
@@ -237,6 +286,20 @@ that all machines on the host can use. If a limit is set, Home and Machines show
 in use, for example `6 / 12 vCPUs`. The numbers include the running and paused machines of other
 users. A machine that would exceed a limit cannot start, and its review reports this. Desktop
 cannot change the limits.
+
+### Network block for one machine
+
+Select **Block Network** in the details of a running machine or in the menu of its row, and
+confirm. The machine then loses its connections to the Internet, to services on the host and to
+other machines, and its port forwards stop. Logins, commands and file copies from this host still
+work, so you can examine the machine while it cannot send data anywhere.
+
+The block ends when you select **Restore Network** or when the machine stops. Until then, the
+details of the machine and Live View show that its network is blocked. **Restore Network** ends
+only the block of this machine. A block for all your machines, or a block that root set for the
+host, remains active.
+
+This action requires Scuro v0.1.0-alpha.5.
 
 ## Review and change access, edit a label, and remove a machine
 

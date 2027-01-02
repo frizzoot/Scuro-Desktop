@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  const titles = { details: 'Details', live: 'Live View', network: 'Network Activity' }
+  export type View = keyof typeof titles
+</script>
+
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
@@ -12,12 +17,15 @@
   import CopyText from './CopyText.svelte'
   import NetworkActivity from './NetworkActivity.svelte'
   import ReviewRule from './ReviewRule.svelte'
+  import LiveView from './LiveView.svelte'
+  import { blockText } from './live'
+  import { Watch } from './watch.svelte'
   import { asks, commandOf, icons, slots, waits, type Command } from './finder'
-  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
+  import { changes, desktop, inTerminal, memory, openIn, powerEffect, savePolicy, saveText, sentence, upgradeState, upgradeSteps, type Action, type Asked, type Check, type CheckPart, type Clone, type Comparison, type CopyRequest, type Details, type Launch, type Machine, type Mark, type NetworkActivity as Network, type NetworkActivityRow, type Seek, type SiteAction, type Operation, type Outcome, type Peer, type Removal, type Saved, type TerminalAction, type Upgrade } from './desktop'
   import type { CollapsibleSection, SectionFlags } from './preferences'
 
   // Everything here belongs to one reference. Another boot gets a new component.
-  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, rebuild, suggestion, form, seek, made, openCopied, collapsed = {}, toggleSection, children }: {
+  let { m, replaced, op, busy, transfer, copy, endCopy, connect, change, remove, apply, setLabel, clone, refresh, machines, peers, upgrades, rebuild, suggestion, form, view = $bindable(), host, seek, made, openCopied, collapsed = {}, toggleSection, children }: {
     m: Machine, op?: Operation, busy: boolean, connect: boolean,
     replaced: boolean, // outside Desktop, while this window was open
     transfer?: Operation, // the latest copy, which can be with another machine
@@ -33,6 +41,8 @@
     rebuild?: (image: string) => void, // opens the review of a new build of an image
     suggestion: string, // opens the policy for an edit with this advice
     form: string, // the action that a list asked for
+    view: View, // the tab, which stays when the machine starts again
+    host: string, // the selected host and the user
     seek?: Seek, // the row of the network activity that a list asked for
     made: string, openCopied: () => void, // the hostname of the copy that the last clone saved
     collapsed?: SectionFlags<CollapsibleSection>, toggleSection?: (id: CollapsibleSection) => void,
@@ -42,49 +52,67 @@
   const old = $derived(m.ref ? upgrades.find(u => u.component === 'machines' && u.name === m.name && u.state === 'outdated') : undefined)
   let alive = true
   let details = $state<Details>()
-  let confirming = $state<'stop' | 'restart'>()
+  let confirming = $state<Asked>()
   let removal = $state<Removal>()
   let reviewing = $state(false)
   let advice = $state(untrack(() => suggestion))
   const wanted = untrack(() => form)
   let editing = $state(untrack(() => !!suggestion || wanted === 'edit'))
   let ruling = $state.raw<{ row: NetworkActivityRow, action: SiteAction }>() // the site whose access is under review
-  const names = ['Details', 'Network Activity']
-  let chosen = $state(wanted === 'network' ? 1 : 0)
   let filter = $state('')
   let find = $state.raw(untrack(() => seek))
   let network = $state.raw<Network>()
   let mark = $state.raw<Mark>()
+  let back = $state.raw<Seek>() // the row of Live View that had the review
   let facts = $state<HTMLElement>()
   // Only a live machine has a record of the network.
   const live = $derived(!!m.ref && (m.state === 'running' || m.state === 'paused') && (!details || !!details.error || details.live))
-  const tab = $derived(live ? chosen : 0)
+  // Live View keeps its last values after the machine has stopped.
+  const watch = new Watch(untrack(() => m.ref))
+  const tabs = $derived((['details', 'live', 'network'] as const).filter(t => t === 'details' || (t === 'live' ? live && m.actions.includes('watch') || !!watch.state : live)))
+  const tab = $derived(tabs.includes(view) ? view : 'details')
+  let hidden = $state(document.hidden)
+  const watching = $derived(tab === 'live' && !hidden)
+  $effect(() => {
+    if (!watching) return
+    untrack(() => void watch.start())
+    return () => watch.stop()
+  })
+  // The machine ended by itself or outside Desktop, and the lists do not say so yet.
+  const over = $derived(watch.state === 'ended' && !watch.again && live)
+  $effect(() => { if (over) untrack(() => { if (!busy) refresh() }) })
+  // Live View shows a start of the machine that has ended, but the machine runs
+  // again or its new state is not read yet. An action here would be for a start
+  // that is not on screen, so none is possible until the new state is.
+  const past = $derived(watch.state === 'ended' && live)
+  $effect(() => { if (past) untrack(() => { confirming = removal = undefined }) })
   // Each tab keeps its place. The window scrolls the details, and the list of
-  // the network scrolls by itself.
-  let places = [0, 0]
-  const scroller = (at: number) => (at ? facts?.querySelector('.list') : facts?.closest('dialog')) ?? undefined
-  const leave = () => { places[tab] = scroller(tab)?.scrollTop ?? 0 }
-  async function select(to: number) {
+  // the network scrolls by itself. Live View begins at the newest.
+  const places = { details: 0, network: 0 }
+  const scroller = () => (tab === 'network' ? facts?.querySelector('#view-network .list') : facts?.closest('dialog')) ?? undefined
+  const leave = () => { if (tab !== 'live') places[tab] = scroller()?.scrollTop ?? 0 }
+  async function select(to: View) {
     if (to !== tab) {
       leave()
-      chosen = to
+      view = to
       await settle()
     }
-    facts?.querySelectorAll<HTMLElement>('[role=tab]')[to]?.focus({ preventScroll: true })
+    facts?.querySelector<HTMLElement>('#tab-' + to)?.focus({ preventScroll: true })
   }
   async function settle() {
     await tick()
-    const now = scroller(tab)
+    if (tab === 'live') return
+    const now = scroller()
     if (now) now.scrollTop = places[tab]
   }
   // The arrow keys only move the focus. A tab opens when the user selects it.
   function move(event: KeyboardEvent) {
-    const tabs = [...facts!.querySelectorAll<HTMLElement>('[role=tab]')]
-    const at = tabs.indexOf(event.target as HTMLElement)
-    const to = { ArrowRight: (at + 1) % 2, ArrowLeft: (at + 1) % 2, Home: 0, End: 1 }[event.key]
+    const all = [...facts!.querySelectorAll<HTMLElement>('[role=tab]')]
+    const at = all.indexOf(event.target as HTMLElement), n = all.length
+    const to = { ArrowRight: (at + 1) % n, ArrowLeft: (at + n - 1) % n, Home: 0, End: n - 1 }[event.key]
     if (to === undefined) return
     event.preventDefault()
-    tabs[to].focus()
+    all[to].focus()
   }
   let labelling = $state(wanted === 'label')
   let cloning = $state(wanted === 'clone')
@@ -102,13 +130,18 @@
   let boot = $state.raw<CheckPart[]>()
   // The details scroll, and the actions stay beside them. Each action has its
   // own place, so the list looks the same for every state of a machine.
-  const groups = $derived(slots(m))
-  const has = (c: Command) => (m.actions as string[]).includes(c)
+  // Live View knows first who blocks the network, also from outside Desktop.
+  const blocks = $derived((watching && watch.state === 'live' && watch.blocks) || m.network_blocks || [])
+  const actions = $derived(m.actions.map(a => a !== 'block-network' && a !== 'restore-network' ? a : blocks.includes('vm') ? 'restore-network' : 'block-network'))
+  const groups = $derived(slots({ ...m, actions }))
+  const has = (c: Command) => (actions as string[]).includes(c)
   const first = $derived((['terminal', 'shell', 'console', 'start', 'resume'] as Command[]).find(has))
-  const why = (c: Command) => has(c) ? c === 'copy' && noCopy || (c === 'shell' ? 'Opens in a terminal with scuro exec. It uses no SSH' : undefined)
+  const why = (c: Command) => past ? watch.again ? 'Select Watch New Start in Live View first' : 'The machine has stopped'
+    : has(c) ? c === 'copy' && noCopy || (c === 'shell' ? 'Opens in a terminal with scuro exec. It uses no SSH' : undefined)
     : c === 'remove' ? 'Stop the machine first'
     : m.state !== 'running' ? 'Available when the machine runs'
     : c === 'terminal' ? 'The policy does not open SSH to this host'
+    : c === 'block-network' ? 'Update Scuro to block the network of one machine'
     : c !== 'shell' ? 'Not available for this machine'
     : details && !details.error && !details.host_exec ? 'The policy does not allow commands from this host' : 'Update Scuro to open a shell in this machine'
   const buttons = $state<Partial<Record<Command, HTMLButtonElement>>>({})
@@ -236,7 +269,7 @@
   }
 
   function run(c: Command) {
-    if (c === 'open') return
+    if (c === 'open' || c === 'watch') return // the tabs
     if (inTerminal(c)) return void terminal(c)
     if (c === 'copy') return openCopy()
     if (c === 'save') return void save()
@@ -266,7 +299,7 @@
     if (transfer?.outcome) endCopy()
   }
   // The focus goes back to the button that asked.
-  function decline(c: 'stop' | 'restart' | 'remove') {
+  function decline(c: Asked | 'remove') {
     confirming = removal = undefined
     void tick().then(() => buttons[c]?.focus({ preventScroll: true }))
   }
@@ -301,7 +334,9 @@
     }
     ruling = undefined
     await settle()
-    find = { dest: row.dest, result: row.result, request: row.request, action }
+    const seek = { dest: row.dest, result: row.result, request: row.request, action }
+    if (tab === 'live') back = seek
+    else find = seek
   }
   function closeCopy() {
     copying = false
@@ -324,11 +359,15 @@
     if (wanted === 'remove') void review()
     if (wanted === 'restart' && m.actions.includes('restart')) run('restart')
     if (connect && m.actions.includes('terminal')) void check(true)
-    return () => { alive = false }
+    return () => {
+      alive = false
+      watch.close()
+    }
   })
   const setting = (value: string) => ({ off: 'Off (insecure)', required: 'Required', default: 'Host default' })[value] ?? (value || '—')
 </script>
 
+<svelte:document onvisibilitychange={() => hidden = document.hidden} />
 {#snippet progress()}
   {#if replaced}<div class="notice warning" role="alert">This machine restarted or was replaced outside Desktop. These are its current details.</div>{/if}
   {#if transfer?.name === m.name}<Notice op={transfer} cancel={endCopy} />{/if}
@@ -346,13 +385,13 @@
 {:else if copying}
   <div data-form><CopyFiles {m} way={details?.copy ?? ''} {transfer} {copy} close={closeCopy} news={progress} /></div>
 {:else}
-<div class={['whole-window', { controlled: groups.length, bounded: tab === 1 }]}>
+<div class={['whole-window', { controlled: groups.length, bounded: tab !== 'details' }]}>
 {#if groups.length}
   <div class="side commands" role="group" aria-label="Actions" aria-busy={reviewing}>
     {#each groups as group, i}
       {#if i}<hr>{/if}
       {#each group as c (c)}
-        <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
+        <button bind:this={buttons[c]} data-action={c} class={{ primary: c === first }} disabled={!has(c) || past || busy && waits(c) || c === 'remove' && reviewing || c === 'save' && saving}
           aria-disabled={has(c) && c === 'copy' && !!noCopy || undefined} title={why(c)}
           onclick={event => { if (event.detail < 2 || !inTerminal(c)) run(c) }}>
           <Icon name={icons[c]} size={16}/>{c === 'remove' && reviewing ? 'Reviewing…' : c === 'shell' && launching.shell ? commandOf(c, m).replace('Open', 'Opening') + '…' : commandOf(c, m)}</button>
@@ -361,14 +400,14 @@
   </div>
 {/if}
 <div class="facts" bind:this={facts}>
-{#if live}
+{#if tabs.length > 1}
   <div class="tabs" role="tablist" aria-label={name} tabindex="-1" onkeydown={move}>
-    {#each names as text, i (text)}
-      <button role="tab" id={'tab-' + i} aria-controls={'view-' + i} aria-selected={tab === i} tabindex={tab === i ? 0 : -1} onclick={() => select(i)}>{text}</button>
+    {#each tabs as t (t)}
+      <button role="tab" id={'tab-' + t} aria-controls={'view-' + t} aria-selected={tab === t} tabindex={tab === t ? 0 : -1} onclick={() => select(t)}>{titles[t]}</button>
     {/each}
   </div>
 {/if}
-<div class="view" id="view-0" role={live ? 'tabpanel' : undefined} aria-labelledby={live ? 'tab-0' : undefined} hidden={tab !== 0}>
+<div class="view" id="view-details" role={tabs.length > 1 ? 'tabpanel' : undefined} aria-labelledby={tabs.length > 1 ? 'tab-details' : undefined} hidden={tab !== 'details'}>
 {#if checkable}
   <div class="probes" style:--across={checkable < 4 ? checkable : checkable === 4 ? 2 : 3}>
     {#if m.actions.includes('terminal')}
@@ -412,6 +451,7 @@
   <dt>Image</dt><dd>{m.image || '—'}</dd>
   {#if m.kernel}<dt>Guest Kernel</dt><dd>{m.kernel}</dd>{/if}
   {#if m.health}<dt>Guest Health</dt><dd>{m.health === 'ok' ? 'OK' : m.health === 'no-reply' ? 'No reply' : sentence(m.health)}</dd>{/if}
+  {#if blocks.length}<dt>Network</dt><dd><span class="state warning">Blocked</span><small>{blockText(blocks)}</small></dd>{/if}
   {#if old}<dt>Scuro Versions</dt><dd><span class="state warning">{upgradeState.outdated}</span><small>{upgradeSteps(old, upgrades, machines).join(' ')}</small></dd>{/if}
 </dl>
 </div>
@@ -482,7 +522,7 @@
 {:else if !details}
   <p class="empty" role="status" aria-busy="true">Reading the policy…</p>
 {:else if !details.error}
-  {#if live}<button class="text-button" onclick={() => select(1)}>Inspect Network Activity <Icon name="Arrow" size={14}/></button>{/if}
+  {#if live}<button class="text-button" onclick={() => select('network')}>Inspect Network Activity <Icon name="Arrow" size={14}/></button>{/if}
   <p class="empty">{details.live ? 'Rules of the running machine. A rule does not confirm that a service responds.' : 'Rules saved for the next start.'}</p>
   <Rules rules={{ egress: details.egress, full_internet: details.full_internet, routes: details.routes, listen: details.listen, host_exec: details.host_exec }} />
   {#if details.budget?.length}
@@ -517,13 +557,18 @@
 </div>
 </div>
 </div>
+{#if tabs.includes('live')}
+<div class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live" hidden={tab !== 'live'}>
+  {#if tab === 'live'}<LiveView {watch} {name} {host} busy={busy || !!confirming || !!removal} {mark} bind:seek={back} review={row => reviewRule(row, 'read')} {refresh} />{/if}
+</div>
+{/if}
 {#if live}
-<div class="view" id="view-1" role="tabpanel" aria-labelledby="tab-1" hidden={tab !== 1}>
+<div class="view" id="view-network" role="tabpanel" aria-labelledby="tab-network" hidden={tab !== 'network'}>
   {#if !details}<p class="empty" role="status" aria-busy="true">Reading the machine…</p>
   {:else if details.error}
     <div class="empty"><strong>Network activity unavailable</strong><p>{details.error.message}</p>
       <button class="text-button" onclick={load}>Retry Details</button></div>
-  {:else}<NetworkActivity ref={m.ref} denied={details.denied} busy={busy || !!confirming || !!removal} {mark} visible={tab === 1} bind:read={network} bind:filter bind:seek={find} again={readAgain} review={reviewRule} />{/if}
+  {:else}<NetworkActivity ref={m.ref} denied={details.denied} busy={busy || !!confirming || !!removal} {mark} visible={tab === 'network'} bind:read={network} bind:filter bind:seek={find} again={readAgain} review={reviewRule} />{/if}
 </div>
 {/if}
 <div class="news">
@@ -535,14 +580,14 @@
   {#if launch?.error}
     <div class="notice warning" role="alert">{launch.error}{#if launch.command}<br><CopyText text={launch.command} what="Command" />{/if}
       {#if launch.rebuild && rebuild}<div class="actions"><button onclick={() => rebuild!(launch!.rebuild!)}>Review Rebuild</button></div>
-      {:else if launch.restart}<div class="actions"><button disabled={busy} onclick={() => { launch = undefined; run('restart') }}>Restart {name}</button></div>{/if}</div>
+      {:else if launch.restart}<div class="actions"><button disabled={busy || past} onclick={() => { launch = undefined; run('restart') }}>Restart {name}</button></div>{/if}</div>
   {/if}
   {#if removal?.error}<div class="notice warning" role="alert">{removal.error}</div>{/if}
   {#if words && !confirming && (!removal || removal.error)}<button class="dismiss" aria-label="Dismiss" title="Dismiss" onclick={dismiss}><Icon name="Close" size={14}/></button>{/if}
   {#if confirming}
     {#key confirming}
-    <div class="notice warning" role="alertdialog" aria-label={changes[confirming].label + ' ' + name} tabindex="-1" {@attach box => box.focus({ preventScroll: true })}>
-      <strong>{changes[confirming].label} {name}?</strong>
+    <div class="notice warning" role="alertdialog" aria-label={changes[confirming].label + (confirming === 'block-network' ? ' of ' : ' ') + name} tabindex="-1" {@attach box => box.focus({ preventScroll: true })}>
+      <strong>{changes[confirming].label}{confirming === 'block-network' ? ' of' : ''} {name}?</strong>
       <p>{powerEffect(m, confirming, transfer?.name === m.name && !transfer.outcome, details?.next_start === 'different')}</p>
       <div class="actions">
         <button class="primary" data-action={confirming} disabled={busy} onclick={() => request(confirming!)}>{changes[confirming].label}</button>

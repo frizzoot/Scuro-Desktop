@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from 'svelte'
-  import { activityView, changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type ActivityRow, type AllActivity, type Seek, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
+  import { activityView, changes, desktop, forwardPorts, hostName, inTerminal, openIn, pages, savePolicy, saveText, routeKey, sameTarget, settle, storageName, type TerminalAction, type Action, type Asked, type ActivityRow, type AllActivity, type Seek, type Clone, type ControlAction, type CopyRequest, type Forward, type Image, type Machine, type Operation, type Outcome, type Overview, type Page, type Peer, type Plan, type PolicyDocument, type Project, type ProjectReview, type Route, type StorageKind, type Target } from './desktop'
   import { record, subjectOf, type ActivityAction, type ActivityEntry, type Destination } from './activity'
   import { classify } from './readStatus'
   import { relate } from './relations'
@@ -78,7 +78,7 @@
   let form = $state('') // the action that a list asked for, which its details do
   let finding = $state(false)
   let controlling = $state<ControlAction>()
-  let asking = $state.raw<{ m: Machine, action: 'stop' | 'restart' }>()
+  let asking = $state.raw<{ m: Machine, action: Asked }>()
   let menu = $state.raw<{ m: Machine, at: Anchor, opener: HTMLElement }>()
   let saved = $state(true)
   const systemTheme = matchMedia('(prefers-color-scheme: light)')
@@ -111,6 +111,9 @@
   const copying = $derived(!!transfer && !transfer.outcome)
   const working = $derived(pending || copying) // the host cannot change now
   const read = $derived(classify(data, failure))
+  // The name of the host and the user, as the header and Live View show them.
+  const host = $derived(data?.selectable ? data.target ? hostName(data.target) + ' · ' + data.target.user : ''
+    : inventory?.host ? [inventory.user, inventory.host].filter(Boolean).join('@') : '')
   const system = $derived(data?.doctor?.os ?? (data?.target ? hostName(data.target) : ''))
   const notification = $derived(op && op.name !== machine?.name && !creating && !naming && !policy && !vault && !disk && !image && !project && !forward && !forwarding && !cleaning && !building && !vaultJob ? op : undefined)
   const copyNotice = $derived(transfer?.name !== machine?.name ? transfer : undefined)
@@ -222,7 +225,7 @@
   // A question or a form has its own place. The rest happens at once, and the
   // bottom bar shows the result.
   function command(m: Machine, what: Command) {
-    if (what === 'start' || what === 'pause' || what === 'resume') void change(m, what)
+    if (what === 'start' || what === 'pause' || what === 'resume' || what === 'restore-network') void change(m, what)
     else if (asks(what)) asking = { m, action: what }
     else if (what === 'save') void save(m)
     else if (inTerminal(what)) void openTerminal(m, what)
@@ -748,11 +751,11 @@
       <Icon name="Host" />
       {#if data?.selectable}
         <button class="host-button" title="Change Host" disabled={working} onclick={() => choosing = true}>
-          <bdi>{data.target ? hostName(data.target) + ' · ' + data.target.user : 'Change Host'}</bdi>
+          <bdi>{host || 'Change Host'}</bdi>
           <span class="sr">Change Host</span><Icon name="Next" size={14}/>
         </button>
       {:else}
-        <bdi>{inventory?.host ? [inventory.user, inventory.host].filter(Boolean).join('@') : 'Local Host'}</bdi>
+        <bdi>{host || 'Local Host'}</bdi>
       {/if}
     </div>
     <div class="tools">
@@ -884,7 +887,7 @@
       {:else if peer}
         <PeerDialog {peer} trail={links} {relations} {openRoute} />
       {:else if machine}
-        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? name => { form = connect = ''; rebuilding = name; building = true } : undefined} collapsed={settings.collapsed} {toggleSection} />
+        <Inspector {machine} trail={links} {relations} {openProject} {openRoute} {op} {transfer} {copy} {endCopy} connect={connect === machine.name} {change} {remove} {apply} {setLabel} {clone} {refresh} {suggestion} {form} {host} {seek} made={made && op?.attempt.id === made.attempt ? made.m.name : ''} {openCopied} ours={ours === machine.name} machines={data.machines ?? []} peers={inventory?.peers ?? []} upgrades={data.upgrades?.items ?? []} rebuild={data.can_build ? name => { form = connect = ''; rebuilding = name; building = true } : undefined} collapsed={settings.collapsed} {toggleSection} />
       {/if}
     {/key}
   {/if}

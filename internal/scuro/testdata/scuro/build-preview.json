@@ -82,6 +82,7 @@
       "path": "/usr/share/scuro/images/workbench/policy.json"
     },
     "release": "trixie",
+    "saves_recipe": true,
     "signing": {
       "key_present": false,
       "trusted_for_name": false,

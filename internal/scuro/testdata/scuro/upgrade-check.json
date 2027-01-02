@@ -68,11 +68,37 @@
         "action": "none",
         "note": "Its build file is not on this host",
         "ready": false
+      },
+      {
+        "component": "images",
+        "name": "workbench",
+        "state": "outdated",
+        "installed": "Release 2",
+        "reason": "Contains an outdated guest agent",
+        "action": "manual",
+        "command": "scuro upgrade -image workbench",
+        "rebuild": {
+          "state": "needs_review",
+          "recipe": "workbench of Scuro",
+          "problems": [
+            "No recipe is saved for this image"
+          ],
+          "inputs": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "snapshot": "20261227T000000Z",
+          "newer_snapshot": "20270101T000000Z",
+          "new_packages": true,
+          "kernel_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "agent_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "signer": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "note": "No recipe is saved for this image. After a review, the isolated builder can build it again",
+        "ready": false
       }
     ],
     "offline": true,
-    "outdated": 4,
+    "outdated": 5,
     "ready": 1,
+    "unknown": 1,
     "up_to_date": false
   }
 }

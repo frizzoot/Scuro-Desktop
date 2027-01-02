@@ -1,0 +1,42 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "network",
+    "restore",
+    "-y",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 1,
+  "output": {
+    "schema_version": 1,
+    "action": "network-restore",
+    "complete": false,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": false,
+      "traffic_blocked": false,
+      "vm": [
+        {
+          "managed": false,
+          "name": "web",
+          "network_blocked": true,
+          "network_by_root": true,
+          "state": "running",
+          "traffic_blocked": true
+        }
+      ],
+      "vms": false
+    },
+    "error": "root blocked the network of web. Only root can restore it",
+    "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "name": "web"
+  },
+  "errors": "Error: Root blocked the network of web. Only root can restore it\n"
+}

@@ -16,9 +16,11 @@ test('a menu has only what Go lists for the machine, in one order', () => {
 test('the details keep a place for each action in every state', () => {
   const flat = m => slots(m).flat()
   const running = flat(vm('dev')), stopped = flat(vm('dev', '', { actions: ['start', 'edit', 'remove'] })), paused = flat(vm('dev', '', { actions: ['resume', 'stop'] }))
-  assert.deepEqual(running, ['terminal', 'copy', 'logs', 'stop', 'restart', 'pause', 'edit', 'save', 'label', 'remove'])
+  assert.deepEqual(running, ['terminal', 'copy', 'logs', 'stop', 'restart', 'pause', 'block-network', 'edit', 'save', 'label', 'remove'])
   assert.deepEqual(stopped, running.with(3, 'start'))
   assert.deepEqual(paused, running.with(5, 'resume'))
+  assert.deepEqual(flat(vm('cut', '', { actions: ['stop', 'restore-network'] })), running.with(6, 'restore-network'))
+  assert.deepEqual(menuOf(vm('dev', '', { actions: ['watch', 'logs', 'pause', 'block-network'] })), [['open', 'watch', 'logs'], ['pause', 'block-network']])
   assert.deepEqual(flat(vm('old', '', { actions: ['logs', 'console', 'stop'] })).slice(0, 4), ['terminal', 'console', 'copy', 'logs'])
   assert.deepEqual(slots(vm('odd', '', { actions: [] })), [])
 })

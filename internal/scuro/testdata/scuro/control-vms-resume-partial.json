@@ -24,25 +24,28 @@
         {
           "managed": false,
           "name": "disk",
-          "state": "paused"
+          "state": "paused",
+          "traffic_blocked": true
         },
         {
           "gpu": true,
           "managed": false,
           "name": "model",
-          "state": "running"
+          "state": "running",
+          "traffic_blocked": true
         },
         {
           "managed": true,
           "name": "web",
           "problem": "QMP unavailable",
           "resumes": true,
-          "state": "paused"
+          "state": "paused",
+          "traffic_blocked": true
         }
       ],
       "vms": true
     },
-    "error": "control change incomplete. Networking stays blocked: web: QMP unavailable"
+    "error": "the change is not complete, so the network stays blocked: web: QMP unavailable"
   },
-  "errors": "Error: Control change incomplete. Networking stays blocked: web: QMP unavailable\n"
+  "errors": "Error: The change is not complete, so the network stays blocked: web: QMP unavailable\n"
 }

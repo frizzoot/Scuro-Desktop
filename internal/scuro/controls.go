@@ -9,6 +9,9 @@ import (
 // structured result.
 const controlJSON = "control.json"
 
+// vmNetwork is the feature of a Scuro that can block the network of one machine.
+const vmNetwork = "control.vm.network"
+
 // Controls are the holds on all running machines of this account. What the
 // account asked for and what is active are separate, because the
 // root user of the host can hold them too.
@@ -53,6 +56,7 @@ type controlReply struct {
 		Name    displayText `json:"name"`
 		State   string      `json:"state"`
 		Resumes bool        `json:"resumes"`
+		Blocked bool        `json:"network_blocked"` // on its own
 		GPU     bool        `json:"gpu"`
 		Problem displayText `json:"problem"`
 	} `json:"vm"`
@@ -145,4 +149,57 @@ func (what control) outcome(r result) Outcome {
 		message += " Machines that were already paused stay paused."
 	}
 	return Outcome{Status: done, Message: message}
+}
+
+// BlockNetwork cuts the network of one machine off, or ends that. The block goes
+// with this boot. Logins, commands and copies from this host still work.
+func (s *Session) BlockNetwork(ref string, block bool) Outcome {
+	c, id, problem := s.lookup(ref)
+	if problem != nil {
+		return refuse(problem)
+	}
+	if !slices.Contains(id.actions, BlockNetwork) && !slices.Contains(id.actions, RestoreNetwork) {
+		return refuse(&Problem{kindRetry, "This action is not available for " + id.label + "."})
+	}
+	if busy := c.begin(id.label); busy != nil {
+		return refuse(busy)
+	}
+	verb := map[bool]string{true: "block", false: "restore"}[block]
+	r := c.write("control", "network", verb, "-y", "-json", "-instance", id.boot, "@"+id.name)
+	out := networkChange(r, id, verb)
+	out.Name = id.name
+	return out
+}
+
+func networkChange(r result, id identity, verb string) Outcome {
+	if r.unstarted {
+		return Outcome{Status: rejected, Message: r.problem}
+	}
+	var reply struct {
+		Schema   int          `json:"schema_version"`
+		Action   string       `json:"action"`
+		Name     string       `json:"name"`
+		Instance string       `json:"instance"`
+		Complete *bool        `json:"complete"`
+		Control  controlReply `json:"control"`
+	}
+	if r.problem == "" && r.exit == 1 && len(r.stdout) == 0 {
+		return Outcome{Status: rejected, Message: "Nothing changed. " + r.failure()}
+	}
+	if r.problem != "" || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Action != "network-"+verb || reply.Name != id.name || reply.Instance != id.boot ||
+		reply.Complete == nil || !reply.Control.valid() || *reply.Complete != (r.exit == 0) || len(reply.Control.VM) != 1 {
+		return Outcome{Status: unknown, Message: "The result is not confirmed. Refresh and check the network of " + id.label + " before you try again. " + r.guarded()}
+	}
+	now, block := reply.Control.VM[0].Blocked, verb == "block"
+	switch {
+	case !*reply.Complete && now != block:
+		return Outcome{Status: rejected, Message: "The network of " + id.label + " is " + map[bool]string{true: "still blocked. ", false: "not blocked. "}[now] + r.failure()}
+	case !*reply.Complete:
+		return Outcome{Status: partial, Message: "The change is not complete. " + r.failure()}
+	case block:
+		return Outcome{Status: done, Message: "The network of " + id.label + " is blocked until you restore it or the machine stops. Logins, commands and copies from this host still work."}
+	case *reply.Control.Blocked:
+		return Outcome{Status: done, Message: "Your block of " + id.label + " ended. Its network is still blocked, because another block covers all your machines or this host."}
+	}
+	return Outcome{Status: done, Message: "The network of " + id.label + " is restored."}
 }

@@ -8,6 +8,15 @@
   allows commands from the host, the action is named **Open Shell**. If the image is too old for
   this function, Desktop offers **Review Rebuild**. If the image already has a new build that the
   machine does not use yet, Desktop offers **Restart**. Requires Scuro v0.1.0-alpha.5.
+- **Live View** is a new tab in the details of a running machine, which updates automatically. It
+  displays the use of the CPU, the memory, the disks and the data budget, the blocked requests,
+  the recent network activity and the console log. **Allow Read-Only** opens the review of a rule
+  for a blocked site. Three layouts and a movable divider change the space for each part. Requires
+  Scuro v0.1.0-alpha.5.
+- **Block Network** blocks the network of a single running machine, and **Restore Network** ends
+  the block. Previously, a block always applied to all machines of the user. Logins, commands and
+  file copies from the host still work, so the machine can be examined while it cannot send data
+  anywhere. Requires Scuro v0.1.0-alpha.5.
 - **Guest Health** now changes from **Starting** automatically as soon as the machine responds.
   Previously, it did not change until the next refresh.
 - **New Machine** now selects the policy that belongs to the selected image, and reports this

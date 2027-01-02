@@ -2,7 +2,7 @@ import type { Outcome, Page } from './desktop'
 
 export type ActivityAction =
   | 'create-start' | 'save-stopped' | 'start' | 'stop' | 'restart' | 'pause' | 'resume'
-  | 'block' | 'restore' | 'pause-all' | 'resume-all'
+  | 'block' | 'restore' | 'pause-all' | 'resume-all' | 'block-network' | 'restore-network'
   | 'apply-policy' | 'edit-label' | 'clone' | 'remove-machine' | 'delete-vault' | 'delete-disk' | 'delete-image'
   | 'create-project' | 'rename-project' | 'delete-project' | 'join-project' | 'leave-project'
   | 'connect-project' | 'disconnect-project' | 'accept-project' | 'add-forward' | 'stop-forward' | 'copy-to' | 'copy-from'
@@ -35,6 +35,8 @@ export const titles: Record<ActivityAction, string> = {
   // These are for all machines, so they have no subject.
   block: 'Block Networking',
   restore: 'Restore Networking',
+  'block-network': 'Block Network',
+  'restore-network': 'Restore Network',
   'pause-all': 'Pause All Machines',
   'resume-all': 'Resume All Machines',
   'apply-policy': 'Apply Policy',

@@ -1,40 +1,44 @@
-import { endName, inTerminal, pages, resources, routeKey, type Action, type Machine, type Overview, type Page } from './desktop.ts'
+import { endName, inTerminal, pages, resources, routeKey, type Asked, type Machine, type Overview, type Page } from './desktop.ts'
 
 // What a menu or Find can do with one machine. Go says which of these a machine
 // has. The words are the same as in its details.
 export type Command = 'open' | Exclude<Machine['actions'][number], 'boot'>
 export const commands: Record<Command, string> = {
-  open: 'Open Details', terminal: 'Open Terminal', shell: 'Open Shell', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
+  open: 'Open Details', watch: 'Open Live View', terminal: 'Open Terminal', shell: 'Open Shell', console: 'Open Console', copy: 'Copy Files', logs: 'Open Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Resume',
+  'block-network': 'Block Network', 'restore-network': 'Restore Network',
   edit: 'Edit Policy', save: 'Save Policy', label: 'Edit Label', clone: 'Clone Machine', remove: 'Remove Machine',
 }
 // The shell of the built-in Workbench has its name, because the guides use it.
 export const commandOf = (c: Command, m: Machine) => c === 'shell' && m.image === 'workbench' ? 'Open Workbench Shell' : commands[c]
 // The icon of each, in the details of a machine and in the menu of its row.
 export const icons = {
-  open: 'Machines', terminal: 'Terminal', shell: 'Terminal', console: 'Console', copy: 'Transfer', logs: 'Logs',
+  open: 'Machines', watch: 'Live', terminal: 'Terminal', shell: 'Terminal', console: 'Console', copy: 'Transfer', logs: 'Logs',
   start: 'Start', stop: 'Stop', restart: 'Restart', pause: 'Pause', resume: 'Start',
+  'block-network': 'Blocked', 'restore-network': 'Network',
   edit: 'Edit', save: 'Save', label: 'Label', clone: 'Clone', remove: 'Remove',
 } as const satisfies Record<Command, string>
-const groups: Command[][] = [['open', 'terminal', 'shell', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause'], ['edit', 'save', 'label', 'clone'], ['remove']]
+const groups: Command[][] = [['open', 'watch', 'terminal', 'shell', 'console', 'copy', 'logs'], ['start', 'resume', 'stop', 'restart', 'pause', 'block-network', 'restore-network'], ['edit', 'save', 'label', 'clone'], ['remove']]
 export const menuOf = (m: Machine) => groups
   .map(group => group.filter(c => c === 'open' || (m.actions as string[]).includes(c)))
   .filter(group => group.length)
 // The details of a machine show each action in its own place, also one that is
-// not possible now. Start and Stop share a place, and so do Pause and Resume. For
-// an image without an SSH server, the shell has the place of the terminal.
+// not possible now. Start and Stop share a place, and so do Pause and Resume, and
+// the two changes of the network. For
+// an image without an SSH server, the shell has the place of the terminal. Live
+// View is a tab there.
 export function slots(m: Machine): Command[][] {
   const has = (c: Command) => (m.actions as string[]).includes(c)
   if (!m.actions.length) return []
   return [
     [...m.ssh === 'no' ? [] : ['terminal' as const], ...m.ssh === 'no' || has('shell') ? ['shell' as const] : [], ...has('console') ? ['console' as const] : [], 'copy', 'logs'],
-    [has('stop') ? 'stop' : 'start', 'restart', has('resume') ? 'resume' : 'pause'],
+    [has('stop') ? 'stop' : 'start', 'restart', has('resume') ? 'resume' : 'pause', has('restore-network') ? 'restore-network' : 'block-network'],
     ['edit', 'save', 'label', ...has('clone') ? ['clone' as const] : []], ['remove'],
   ]
 }
 // These wait while another change runs. The others change nothing by themselves.
-export const waits = (c: Command) => c !== 'open' && c !== 'copy' && c !== 'save' && !inTerminal(c)
-export const asks = (c: Command): c is Extract<Action, 'stop' | 'restart'> => c === 'stop' || c === 'restart'
+export const waits = (c: Command) => c !== 'open' && c !== 'watch' && c !== 'copy' && c !== 'save' && !inTerminal(c)
+export const asks = (c: Command): c is Asked => c === 'stop' || c === 'restart' || c === 'block-network'
 
 export type Shortcut = 'create' | 'project' | 'file' | 'refresh' | 'activity' | 'host' | 'theme'
 export type Goal =

@@ -110,7 +110,7 @@
       },
       {
         "exec_state": "pending",
-        "recovery": "Reconnected after daemon restart",
+        "recovery": "The network was reconnected after a restart of the daemon",
         "owner_uid": 1000,
         "instance": "MODELRUNAAAAAAAAAAAAAAAAAA",
         "name": "model",
@@ -127,6 +127,10 @@
         "channel": "waiting",
         "tpm": "waiting",
         "owner": "user",
+        "network_blocks": [
+          "user",
+          "vm"
+        ],
         "state": "running",
         "health": "starting",
         "release": 2,

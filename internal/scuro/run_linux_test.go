@@ -1,12 +1,15 @@
 package scuro
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -107,6 +110,28 @@ func TestHeld(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	if r := held(t.Context(), 50*time.Millisecond, []string{"sleep", "9"}); r.problem == "" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestStream(t *testing.T) {
+	stop, cancel := context.WithCancel(t.Context())
+	var got []string
+	r := stream(stop, []string{"sh", "-c", "echo one; cat; echo two; echo cleaned up >&2; exit 130"}, func(out io.Reader) {
+		lines := bufio.NewScanner(out)
+		for lines.Scan() {
+			got = append(got, lines.Text())
+			cancel() // the input closes only now
+		}
+	})
+	if r.exit != 130 || r.stderr != "cleaned up\n" || !slices.Equal(got, []string{"one", "two"}) {
+		t.Fatalf("%+v %q", r, got)
+	}
+	// Without a reader, the command ends too.
+	if r := stream(t.Context(), []string{"sh", "-c", "echo one; cat; echo two; exit 3"}, func(io.Reader) {}); r.exit != 3 {
+		t.Fatalf("%+v", r)
+	}
+	if r := stream(t.Context(), []string{"/no/such/program"}, func(io.Reader) { t.Error("there is no output") }); !r.unstarted {
 		t.Fatalf("%+v", r)
 	}
 }

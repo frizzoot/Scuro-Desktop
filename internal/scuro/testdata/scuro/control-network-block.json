@@ -23,18 +23,21 @@
         {
           "managed": false,
           "name": "disk",
-          "state": "paused"
+          "state": "paused",
+          "traffic_blocked": true
         },
         {
           "gpu": true,
           "managed": false,
           "name": "model",
-          "state": "running"
+          "state": "running",
+          "traffic_blocked": true
         },
         {
           "managed": false,
           "name": "web",
-          "state": "running"
+          "state": "running",
+          "traffic_blocked": true
         }
       ],
       "vms": false

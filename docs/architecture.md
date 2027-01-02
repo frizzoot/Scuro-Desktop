@@ -130,9 +130,10 @@ question opens. These rules keep the controls where they are.
   and reason. It stays at the bottom, above the details that scroll.
 - `slots` in `finder.ts` gives each action of a machine one place. An action that
   is not possible is disabled, not left out.
-- A live machine has the tabs **Details** and **Network Activity**. The window scrolls the
-  details. The network has the height of the window, and only its list scrolls. `.news` is
-  below both. Each tab keeps its place, also behind a review.
+- A live machine has the tabs **Details**, **Live View** and **Network Activity**. The window
+  scrolls the details. The other two have the height of the window, and only their lists scroll.
+  `.news` is below all of them. Each tab keeps its place, also behind a review. `Inspector.svelte`
+  holds the selected tab, so it stays when the machine starts again.
 - An answer of a check has a line of its own. Columns and buttons with a value
   that changes have a minimum width.
 
@@ -164,7 +165,7 @@ neither the menu nor Find asks the host for anything.
   Go checks the reference again when the user selects an item.
 - An item that needs another change to finish stays in the menu and cannot be
   selected. Opening a terminal and copying files do not wait.
-- **Stop** and **Restart** ask first, in a small dialog with **Cancel** selected.
+- **Stop**, **Restart** and **Block Network** ask first, in a small dialog with **Cancel** selected.
   Edits and removals open the details at the same form or review as before.
 - The rows of the machine list have the hostname as their key, so the focus stays
   on its machine when a read or a sort moves the row.
@@ -276,6 +277,8 @@ Scuro also checks the boot with `-instance`, and the saved definition with
 | `CheckPort` | `scuro forward check -json @NAME PORT`, then `scuro ps -a -json` | Exit 0 with the code `ok` for the same hostname and port, and the same boot is listed. Exit 1 with another code gives the reason. Nothing changes. |
 | `NetworkActivity` | `scuro net activity -json -instance ID @NAME`, only with the feature `net.activity` | Exit 0 for the same hostname and boot. Exit 1 with `supported: false` is an older running service. Only this, or a Scuro without the feature, shows the refusals of `scuro info` in its place. Every other failure shows its reason. Nothing changes. |
 | `ControlMachines` | `scuro control network block`, `network restore`, `vms pause` or `vms resume`, each with `-y -json`, only with the feature `control.json` | Exit 0 with `complete` and the same action. Exit 1 with a reply that is not complete is a partial result. Everything else is not confirmed and never sent again. |
+| `Live`, `EndLive` | `scuro watch -json -stdin-cancel -instance ID @NAME` and `scuro logs -f -stdin-cancel -n 300 -instance ID @NAME`, only with the feature `watch.json` | Each record names the same hostname and boot. An `end` record ends the view. Everything else is a lost connection, and the command runs again. Nothing changes. |
+| `BlockNetwork` | `scuro control network block` or `network restore`, with `-y -json -instance ID @NAME`, only with the feature `control.vm.network` | Exit 0 with `complete`, the same action and the same machine. Exit 1 without a reply changed nothing. Everything else is not confirmed and never sent again. |
 | `ReviewRule` | `scuro policy apply -dry-run -json -instance ID -allow-read HOST:PORT @NAME`, only for a row with `can_allow_read` and with the feature `policy.allow.read`. For full access and for **Block**, `scuro policy show -json @NAME` and then the dry run of an edited policy, as in `ReviewEdit` | Exit 0 for that hostname. Nothing changes. |
 | `CheckBoot` | `scuro attest -json @NAME`, then `scuro ps -a -json` | Exit 0 with a verified record of this boot and an image that matched, and the same boot is listed. Without the feature `attest.json` the command has no `-json`, and only its exit status counts. Nothing changes. |
 | `OpenLogs` | `scuro logs -n 200 -f @NAME` in a terminal that waits for Enter after it, without `-f` if Scuro does not have the feature `logs.follow` | The terminal opened. |
@@ -326,6 +329,38 @@ never put them in a message, the history, a setting or a log. The page reads
 them when the user first opens the tab, selects **Refresh** or comes back to the
 window while the list is open. There is no timer. A result that Desktop does not
 know shows as its kind, without a note.
+
+### Live View
+
+`live.go` manages one view for one boot of a machine. While the view is open, it runs two
+commands, and keeps the latest values and the last lines of the log. To end a command, it closes
+its standard input, because this also works through `wsl.exe`.
+
+- The page requests the values with `Live(ref, cursor)`. Go replies when something has changed since
+  the cursor, or after 20 seconds. Parts that have not changed are null. The reply always contains
+  the latest values instead of a queue of events, so a slow page delays nothing and never
+  displays an outdated state.
+- Only one request runs at a time. The view ends with `EndLive`, when the user opens another
+  machine or selects another host, or after 30 seconds without a request.
+- If a command ends without an `end` record, Desktop starts it again after 1, 2, 4, 8 and then
+  every 15 seconds. Until then, the old values remain visible and the state is `lost`.
+- `watch.svelte.ts` stores the values for the page. It belongs to `Machine.svelte`, so the values
+  are still there after the user closes a review. It sends requests only while the tab is open and
+  the window is visible.
+- If the boot has ended and the lists still show the machine as running, `Machine.svelte` disables
+  its actions and closes an open question. The user first has to open the new start. Go also
+  compares the boot before each change, so Desktop refuses such an action in any case.
+- A problem with the log stays visible until the log has new text, or until a new log command has
+  run for five seconds. The second condition is necessary because a log can be empty.
+- `live.ts` contains the texts and the calculations, so they can be tested without the page. A value
+  that Scuro does not know is never displayed as zero.
+- `LiveRows.svelte` does not move its rows while the pointer or the focus is in the list, so that a
+  button cannot move while the user selects it.
+- If a request fails or Go refuses it, the badge, the color and the time show that the values are
+  old. No row can start a review until **Try Again** returns new values. Actions that do not depend
+  on the rows, such as **Block Network**, remain available.
+- A rule starts from the references of `ReviewRule`, as in the tab **Network Activity**. Live View
+  offers only read-only access.
 
 `AllNetworkActivity` reads the same record for each running machine of the
 account, at most four at a time. The page calls it after a read of the host,
@@ -509,8 +544,8 @@ The review shows the document that Scuro returns. A field that the desktop does
 not know appears by name under **Not Explained**. Secret names stay in Go, also when a comparison lists
 them. A change then names the hosts of the secret.
 
-A comparison returns a `base` from Scuro. It covers the boot, the policy in
-force, the saved policy and the exact text of the new one. **Apply** compares
+A comparison returns a `base` from Scuro. It covers the boot, the active
+policy, the saved policy and the exact text of the new one. **Apply** compares
 again, and then sends that base. Scuro refuses the request if any of them
 changed. `-y` answers the question about added access, which the review on
 screen replaces. Never send `-y` without `-base`: it would approve whatever is

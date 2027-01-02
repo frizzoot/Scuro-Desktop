@@ -1,0 +1,40 @@
+{
+  "command": [
+    "scuro",
+    "control",
+    "network",
+    "block",
+    "-y",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 0,
+  "output": {
+    "schema_version": 1,
+    "action": "network-block",
+    "complete": true,
+    "control": {
+      "all": false,
+      "durable": true,
+      "host_network": false,
+      "host_vms": false,
+      "network": false,
+      "traffic_blocked": false,
+      "vm": [
+        {
+          "managed": false,
+          "name": "web",
+          "network_blocked": true,
+          "state": "running",
+          "traffic_blocked": true
+        }
+      ],
+      "vms": false
+    },
+    "error": "",
+    "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "name": "web"
+  }
+}

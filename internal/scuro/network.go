@@ -343,10 +343,16 @@ func (c scope) reviewSite(at site, block bool) Comparison {
 // and for the next start: read-only access ("read"), full access ("full") or
 // none ("block"). The page sends the reference of a row.
 func (s *Session) ReviewRule(ref, action string) Comparison {
+	offers := func(at site) bool {
+		return map[string]bool{"read": at.read, "full": at.full, "block": at.block}[action]
+	}
 	s.mu.Lock()
-	want, ok := s.sites[ref]
+	want := s.sites[ref]
+	if s.live != nil && !offers(want) { // the row can be in Live View
+		want = s.live.sites[ref]
+	}
 	s.mu.Unlock()
-	if !ok || !map[string]bool{"read": want.read, "full": want.full, "block": want.block}[action] {
+	if !offers(want) {
 		return Comparison{Error: "This list is no longer current. Refresh the network activity."}
 	}
 	c, id, problem := s.lookup(want.id.ref)
@@ -372,22 +378,27 @@ type netEntry struct {
 	Read  bool      `json:"can_allow_read"`
 }
 
+// netRecord is the record of one boot, in scuro net activity and scuro watch.
+type netRecord struct {
+	Instance string    `json:"instance"`
+	Since    time.Time `json:"since"`
+	Epoch    string    `json:"epoch"`
+	Seq      int64     `json:"seq"`
+	Dropped  int       `json:"dropped"`
+	Events   struct {
+		Streams   int `json:"too_many_streams"`
+		Rate      int `json:"rate_limited"`
+		Malformed int `json:"malformed"`
+	} `json:"vm_events"`
+	Entries []netEntry `json:"entries"`
+}
+
 func (c scope) networkActivity(r result, id identity) (NetworkActivity, map[string]site, string) {
 	var reply struct {
-		Schema    int       `json:"schema_version"`
-		Name      string    `json:"name"`
-		Supported *bool     `json:"supported"`
-		Instance  string    `json:"instance"`
-		Since     time.Time `json:"since"`
-		Epoch     string    `json:"epoch"`
-		Seq       int64     `json:"seq"`
-		Dropped   int       `json:"dropped"`
-		Events    struct {
-			Streams   int `json:"too_many_streams"`
-			Rate      int `json:"rate_limited"`
-			Malformed int `json:"malformed"`
-		} `json:"vm_events"`
-		Entries []netEntry `json:"entries"`
+		Schema    int    `json:"schema_version"`
+		Name      string `json:"name"`
+		Supported *bool  `json:"supported"`
+		netRecord
 	}
 	if r.problem != "" || json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 || reply.Name != id.name || reply.Supported == nil {
 		return NetworkActivity{}, nil, r.failure()
@@ -398,9 +409,15 @@ func (c scope) networkActivity(r result, id identity) (NetworkActivity, map[stri
 	if r.exit != 0 || !*reply.Supported || reply.Instance != id.boot || reply.Entries == nil {
 		return NetworkActivity{}, nil, r.failure()
 	}
-	out := NetworkActivity{Since: reply.Since.Unix(), Epoch: line(reply.Epoch), Seq: reply.Seq, Dropped: reply.Dropped, Rows: []NetworkActivityRow{}, Events: []NetworkEvent{}}
+	a, sites := c.activity(reply.netRecord, id)
+	return a, sites, ""
+}
+
+// activity makes the rows of a record, and the destinations that a rule can name.
+func (c scope) activity(rec netRecord, id identity) (NetworkActivity, map[string]site) {
+	out := NetworkActivity{Since: rec.Since.Unix(), Epoch: line(rec.Epoch), Seq: rec.Seq, Dropped: rec.Dropped, Rows: []NetworkActivityRow{}, Events: []NetworkEvent{}}
 	sites := map[string]site{}
-	for _, e := range reply.Entries {
+	for _, e := range rec.Entries {
 		row := e.row()
 		if e.Host != "" {
 			row.Site = digest(id.ref, e.Host, e.Port)
@@ -421,15 +438,15 @@ func (c scope) networkActivity(r result, id identity) (NetworkActivity, map[stri
 		out.Rows = append(out.Rows, row)
 	}
 	for _, e := range []NetworkEvent{
-		{"Too many open connections", reply.Events.Streams},
-		{"Too many new connections", reply.Events.Rate},
-		{"Malformed requests", reply.Events.Malformed},
+		{"Too many open connections", rec.Events.Streams},
+		{"Too many new connections", rec.Events.Rate},
+		{"Malformed requests", rec.Events.Malformed},
 	} {
 		if e.Count != 0 {
 			out.Events = append(out.Events, e)
 		}
 	}
-	return out, sites, ""
+	return out, sites
 }
 
 func (e netEntry) row() NetworkActivityRow {

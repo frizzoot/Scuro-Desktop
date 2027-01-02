@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
-  import { changes, desktop, powerEffect, type Machine } from './desktop'
+  import { changes, desktop, powerEffect, type Asked, type Machine } from './desktop'
 
-  // The question before a stop or a restart from a list.
+  // The question before a stop, a restart or a block of the network from a list.
   let { m, action, copying, busy, confirm, close }: {
-    m: Machine, action: 'stop' | 'restart', copying: boolean, busy: boolean, confirm: () => void, close: () => void,
+    m: Machine, action: Asked, copying: boolean, busy: boolean, confirm: () => void, close: () => void,
   } = $props()
   const label = $derived(changes[action].label)
   let dialog: HTMLDialogElement
@@ -20,7 +20,7 @@
 
 <dialog bind:this={dialog} role="alertdialog" aria-labelledby="power-title" aria-describedby="power-text" onclose={close}>
   <div class="dialog-title">
-    <h2 id="power-title">{label} {m.label || m.name}?</h2>
+    <h2 id="power-title">{label}{action === 'block-network' ? ' of' : ''} {m.label || m.name}?</h2>
     <button aria-label="Close" onclick={() => dialog.close()}><Icon name="Close"/></button>
   </div>
   <div class="dialog-body">

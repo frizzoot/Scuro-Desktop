@@ -9,12 +9,12 @@ export function toClipboard(text: string): Promise<boolean> {
 export const pages = ['Home', 'Machines', 'Network', 'Assets', 'Access', 'Host', 'Settings'] as const
 export type Page = typeof pages[number]
 export type Navigate = (page: Page, section?: string) => void
-export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume'
+export type Action = 'start' | 'stop' | 'restart' | 'pause' | 'resume' | 'block-network' | 'restore-network'
 
 export interface Machine {
   // Names this boot or saved definition for a request. Empty if unavailable.
   ref: string
-  actions: (Action | 'terminal' | 'shell' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove')[]
+  actions: (Action | 'terminal' | 'shell' | 'console' | 'logs' | 'boot' | 'copy' | 'edit' | 'save' | 'label' | 'clone' | 'remove' | 'watch')[]
   name: string
   label: string
   state: 'running' | 'stopped' | 'paused' | 'unknown'
@@ -25,6 +25,7 @@ export interface Machine {
   channel: string
   tpm: string
   host_ports: number[] | null
+  network_blocks?: string[] | null // what cuts its network off: host, user or vm
   stats: { cpu_percent: number, mem_used_mib: number, mem_total_mib: number } | null
   spec: { vcpus: number, memory_mib: number, scratch_mib: number, vault_mib: number, egress: number, routes: number } | null
 }
@@ -427,6 +428,40 @@ export interface NetworkActivityRow {
 }
 export type SiteAction = 'read' | 'full' | 'block'
 
+// What changed in Live View since the cursor. A part without a change is null.
+export interface Live {
+  error: Problem | null
+  cursor: string
+  state: 'opening' | 'live' | 'lost' | 'ended'
+  reason: string // why the connection is lost
+  at: number
+  again: boolean // the machine ended and started again
+  vm: LiveVM | null
+  use: LiveUse | null
+  network: NetworkActivity | null
+  budget: LiveBudget | null
+  controls: { network_blocks: string[], actions: string[] | null } | null
+  log: { text: string, replace: boolean } | null
+  log_problem: string
+}
+export interface LiveVM { state: string, reason: string, health: string }
+export interface LiveUse {
+  allocated: { vcpus: number, memory_mib: number, scratch_mib: number, vault_mib: number }
+  // What the guest measured, or null without a measurement.
+  used: {
+    cpu_percent: number | null, memory_mib: number, memory_total_mib: number,
+    scratch_mib: number, scratch_total_mib: number, vault_mib: number, vault_total_mib: number,
+  } | null
+  reason: string
+}
+export interface LiveBudget {
+  limited: boolean
+  state: string
+  resets_at: string | null
+  counters: { scope: string, direction: string, used_bytes: number | null, limit_bytes: number }[]
+  more: number // destinations that are not in the list
+}
+
 // All running machines of this account, only for information.
 export interface AllActivity {
   missing: string
@@ -780,6 +815,9 @@ interface Bridge {
   NetworkActivity(ref: string): Promise<NetworkActivity>
   AllNetworkActivity(): Promise<AllActivity>
   ReviewRule(site: string, action: SiteAction): Promise<Comparison>
+  Live(ref: string, cursor: string): Promise<Live>
+  EndLive(ref: string): Promise<void>
+  BlockNetwork(ref: string, block: boolean): Promise<Outcome>
   ReadRecipe(ref: string): Promise<Recipe>
   OpenRecipe(): Promise<Recipe>
   PreviewMachine(form: MachineForm): Promise<Plan>
@@ -863,6 +901,8 @@ export const changes: Record<Action, { label: string, text: string, run(ref: str
   restart: { label: 'Restart', text: 'Restarting', run: ref => desktop().RestartMachine(ref) },
   pause: { label: 'Pause', text: 'Pausing', run: ref => desktop().PauseMachine(ref) },
   resume: { label: 'Resume', text: 'Resuming', run: ref => desktop().ResumeMachine(ref) },
+  'block-network': { label: 'Block Network', text: 'Blocking the network of', run: ref => desktop().BlockNetwork(ref, true) },
+  'restore-network': { label: 'Restore Network', text: 'Restoring the network of', run: ref => desktop().BlockNetwork(ref, false) },
 }
 
 // The actions that open a terminal. Desktop does not see what happens there.
@@ -875,13 +915,19 @@ export const openIn = (action: TerminalAction, ref: string): Promise<Launch> =>
 export const savePolicy = (ref: string): Promise<Saved> =>
   desktop().SavePolicy(ref).catch(() => ({ cancelled: false, file: '', error: 'Desktop could not save the policy. Look for the file before you try again.' }))
 
-// What the user has to know before a stop or a restart.
-export const powerEffect = (m: Machine, action: 'stop' | 'restart', copying: boolean, differs: boolean) => [
+// The actions with a question first.
+export type Asked = Extract<Action, 'stop' | 'restart' | 'block-network'>
+// What the user has to know before one of them.
+export const powerEffect = (m: Machine, action: Asked, copying: boolean, differs: boolean) => action === 'block-network'
+  ? 'The machine loses its connections to the Internet, to services on this host and to other machines, and its port forwards stop. '
+    + 'Logins, commands and copies from this host still work. The block ends when you restore the network or when the machine stops.'
+  : [
   'Programs in the machine end and its scratch disk is discarded.',
   m.spec?.vault_mib ? 'The vault stays.' : '',
   copying ? 'The copy that is running ends.' : '',
   action === 'stop' ? 'If the guest does not shut down in 30 seconds, it keeps running.' : 'If the guest does not shut down in 30 seconds, Scuro turns it off.',
   action === 'restart' && differs ? 'The saved policy changes take effect.' : '',
+  action === 'restart' && m.network_blocks?.includes('vm') ? 'The network is not blocked after that.' : '',
 ].filter(Boolean).join(' ')
 
 // A request without a result must not look like a request that failed.

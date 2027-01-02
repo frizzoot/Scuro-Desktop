@@ -1,0 +1,10 @@
+{
+  "command": [
+    "scuro",
+    "watch",
+    "-json",
+    "@web"
+  ],
+  "status": 1,
+  "errors": "Error: Web is not running. Only a running VM has a status stream\n    Hint: List running VMs: scuro ps\n"
+}

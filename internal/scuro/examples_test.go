@@ -54,6 +54,9 @@ func exampleName(args []string) string {
 		if args[1] != "status" {
 			name += "-" + args[2]
 		}
+		if strings.HasPrefix(last, "@") {
+			name += "-vm"
+		}
 	case "build":
 		if slices.Contains(args, "-list") {
 			return "build-list"
@@ -443,6 +446,12 @@ func TestChangeScuro(t *testing.T) {
 	h.instead["control-vms-resume"] = "control-vms-resume-partial"
 	is("resume all", partial, s.Control("resume"))
 	delete(h.instead, "control-vms-resume")
+	is("block one", done, s.BlockNetwork(web, true))
+	is("restore one", done, s.BlockNetwork(web, false))
+	h.instead["control-network-restore-vm"] = "control-network-restore-vm-refused"
+	if o := s.BlockNetwork(web, false); o.Status != rejected || !strings.Contains(o.Message, "Only root can restore it") {
+		t.Errorf("%+v", o)
+	}
 
 	copied := s.PreviewClone(db, "Database copy")
 	if copied.Error != "" || copied.Name != "database-copy" || copied.Keys != 1 || !copied.RulesDiffer {

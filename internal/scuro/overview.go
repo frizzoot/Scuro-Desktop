@@ -58,6 +58,8 @@ type Machine struct {
 	Spec    *Spec       `json:"spec"`
 	// SSH is the one of its image, or "" if the image is not in the list.
 	SSH string `json:"ssh"`
+	// Blocks are what cuts the network off: host, user or vm.
+	Blocks []displayText `json:"network_blocks"`
 }
 
 type Stats struct {
@@ -152,6 +154,7 @@ func read(call func(...string) result, unavailable string, known []string) (Over
 		images = view.Inventory.Images
 	}
 	reachable(view.Machines, ids, images, slices.Contains(features, execTerminal))
+	watchable(view.Machines, ids, features)
 	if view.Inventory != nil {
 		for i := range ids {
 			ids[i].sealed = slices.ContainsFunc(view.Inventory.Vaults, func(v Vault) bool { return string(v.Name) == ids[i].name && v.Mode == "sealed" })

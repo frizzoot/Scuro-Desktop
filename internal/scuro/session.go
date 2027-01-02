@@ -2,6 +2,7 @@ package scuro
 
 import (
 	"context"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -37,12 +38,14 @@ type Session struct {
 	exec  func(ctx context.Context, limit time.Duration, argv []string) result
 	open  func(argv []string) error // an interactive command in a terminal
 	held  func(stop context.Context, limit time.Duration, argv []string) result
-	show  func(folder string) error
-	idle  func(ctx context.Context, argv []string) // runs argv until ctx ends
-	leave func(argv []string) error                // runs argv on without Desktop
-	root  context.Context
-	wait  time.Duration // for the result of a change
-	temp  string        // a private folder for the text of a policy, or ""
+	// stream runs a command that prints until stop ends.
+	stream func(stop context.Context, argv []string, read func(io.Reader)) result
+	show   func(folder string) error
+	idle   func(ctx context.Context, argv []string) // runs argv until ctx ends
+	leave  func(argv []string) error                // runs argv on without Desktop
+	root   context.Context
+	wait   time.Duration // for the result of a change
+	temp   string        // a private folder for the text of a policy, or ""
 
 	wslconfig string // the file with the settings of WSL
 
@@ -73,6 +76,8 @@ type Session struct {
 	prefetched *Overview          // one-shot startup prefetch, cleared on read or reset
 	sites      map[string]site    // the destinations of the last network activity
 	reads      int                // the network activity that was asked for last
+	live       *live              // the open Live View, if any
+	lives      int                // numbers them
 	features   []string           // what this Scuro can do, from the last read
 	projects   map[string]Project // the projects of the last read, by reference
 	peers      map[string]string  // the names of the paired hosts, by reference
@@ -107,7 +112,7 @@ type reading struct {
 // read. It never ends a command that changes a VM.
 func NewSession(ctx context.Context) *Session {
 	prefs, _ := preferences.Default() // an empty path reports its own errors
-	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, show: showFolder, idle: keepOpen, leave: leaveRunning, wslconfig: wslConfig(), root: ctx, wait: writeWait}
+	s := &Session{wsl: onWindows, prefs: prefs, exec: run, open: openTerminal, held: held, stream: stream, show: showFolder, idle: keepOpen, leave: leaveRunning, wslconfig: wslConfig(), root: ctx, wait: writeWait}
 	if cache, err := os.UserCacheDir(); err == nil {
 		s.temp = filepath.Join(cache, "scuro-desktop")
 	}
@@ -127,7 +132,7 @@ func (s *Session) reset() {
 	s.ids, s.files, s.storage, s.forwards, s.projects, s.peers = nil, nil, nil, nil, nil, nil
 	s.images, s.gpus, s.limits, s.spec, s.building = nil, nil, nil, nil, nil
 	s.tempHost, s.prefetched = "", nil
-	s.features, s.sites, s.picked, s.received = nil, nil, "", ""
+	s.features, s.sites, s.live, s.picked, s.received = nil, nil, nil, "", ""
 	s.recipe, s.plan, s.cloning, s.removing, s.deleting, s.draft, s.grouping, s.review = nil, nil, nil, nil, nil, nil, nil, nil
 }
 

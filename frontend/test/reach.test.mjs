@@ -200,8 +200,8 @@ test('The actions of a machine stay at the side while its details scroll', async
   await page.getByRole('button', { name: 'Development', exact: true }).first().click()
   await dialog.getByText('Port 8080 not checked').waitFor()
   assert.deepEqual((await side.getByRole('button').allInnerTexts()).map(x => x.trim()),
-    ['Open Terminal', 'Copy Files', 'Open Logs', 'Stop', 'Restart', 'Pause', 'Edit Policy', 'Save Policy', 'Edit Label', 'Remove Machine'])
-  assert.equal(await side.locator('svg').count(), 10)
+    ['Open Terminal', 'Copy Files', 'Open Logs', 'Stop', 'Restart', 'Pause', 'Block Network', 'Edit Policy', 'Save Policy', 'Edit Label', 'Remove Machine'])
+  assert.equal(await side.locator('svg').count(), 11)
   assert.equal(await side.locator('hr').count(), 3)
   const top = () => side.evaluate(el => Math.round(el.getBoundingClientRect().top))
   const before = await top()

@@ -1,0 +1,218 @@
+{
+  "command": [
+    "scuro",
+    "watch",
+    "-json",
+    "-instance",
+    "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+    "@web"
+  ],
+  "status": 0,
+  "lines": [
+    {
+      "schema_version": 1,
+      "record": "snapshot",
+      "seq": 1,
+      "at": "2026-01-01T00:00:01Z",
+      "name": "web",
+      "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+      "vm": {
+        "label": "Web server",
+        "state": "running",
+        "started": "2025-12-31T23:00:00Z"
+      },
+      "resources": {
+        "allocated": {
+          "vcpus": 2,
+          "memory_mib": 1024,
+          "scratch_mib": 1024,
+          "vault_mib": 2048
+        },
+        "used": null,
+        "reason": "waiting"
+      },
+      "network": {
+        "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+        "epoch": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "seq": 42,
+        "since": "2026-01-01T00:00:00Z",
+        "dropped": 1,
+        "vm_events": {
+          "too_many_streams": 3,
+          "rate_limited": 2,
+          "malformed": 1
+        },
+        "entries": [
+          {
+            "host": "files.example.org",
+            "port": 443,
+            "kind": "refused",
+            "code": "no_rule",
+            "count": 2,
+            "first_seen": "2026-01-01T00:01:00Z",
+            "last_seen": "2026-01-01T00:01:01Z",
+            "last_seq": 42,
+            "can_allow_read": true
+          },
+          {
+            "host": "api.example.com",
+            "port": 443,
+            "kind": "opened",
+            "code": "opened",
+            "count": 30,
+            "first_seen": "2026-01-01T00:00:10Z",
+            "last_seen": "2026-01-01T00:00:50Z",
+            "last_seq": 40,
+            "can_allow_read": false
+          },
+          {
+            "host": "",
+            "port": 443,
+            "kind": "refused",
+            "code": "name_not_allowed",
+            "count": 1,
+            "first_seen": "2026-01-01T00:00:05Z",
+            "last_seen": "2026-01-01T00:00:05Z",
+            "last_seq": 3,
+            "can_allow_read": false
+          }
+        ],
+        "destinations": 4,
+        "repeats": 32,
+        "refused": [
+          {
+            "code": "denied",
+            "kind": "route",
+            "at": 1767225601,
+            "dest": "db:5432",
+            "reason": "No route to this VM"
+          }
+        ]
+      },
+      "budget": {
+        "limited": true,
+        "state": "ok",
+        "period": "day",
+        "resets_at": "2026-01-02T00:00:00Z",
+        "per_destination": true,
+        "counters": [
+          {
+            "scope": "host:api.example.com",
+            "direction": "upload",
+            "used_bytes": 12582912,
+            "limit_bytes": 104857600
+          },
+          {
+            "scope": "host:api.example.com",
+            "direction": "download",
+            "used_bytes": 0,
+            "limit_bytes": 104857600
+          }
+        ],
+        "more": 1
+      },
+      "controls": {
+        "network_blocks": [],
+        "actions": [
+          "stop",
+          "pause",
+          "network_block"
+        ],
+        "policy_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "saved_policy_hash": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record": "update",
+      "seq": 2,
+      "at": "2026-01-01T00:00:02Z",
+      "name": "web",
+      "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+      "vm": {
+        "label": "Web server",
+        "state": "running",
+        "health": "ok",
+        "exec_state": "ready",
+        "started": "2025-12-31T23:00:00Z"
+      },
+      "resources": {
+        "allocated": {
+          "vcpus": 2,
+          "memory_mib": 1024,
+          "scratch_mib": 1024,
+          "vault_mib": 2048
+        },
+        "used": {
+          "sampled_at": "2026-01-01T00:00:02Z",
+          "interval_ms": 1004,
+          "cpu_percent": 12,
+          "memory_mib": 300,
+          "memory_total_mib": 978,
+          "scratch_mib": 10,
+          "scratch_total_mib": 1024,
+          "vault_mib": 200,
+          "vault_total_mib": 2048
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "record": "update",
+      "seq": 3,
+      "at": "2026-01-01T00:00:03Z",
+      "name": "web",
+      "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+      "vm": {
+        "label": "Web server",
+        "state": "unavailable",
+        "reason": "The Scuro helper does not answer: connection refused",
+        "started": "2025-12-31T23:00:00Z"
+      },
+      "budget": {
+        "limited": true,
+        "state": "unknown",
+        "period": "run",
+        "counters": [
+          {
+            "scope": "vm",
+            "direction": "upload",
+            "used_bytes": null,
+            "limit_bytes": 104857600
+          }
+        ]
+      },
+      "controls": {
+        "network_blocks": [
+          "vm"
+        ],
+        "actions": [
+          "stop",
+          "pause",
+          "network_restore"
+        ],
+        "policy_hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "schema_version": 1,
+      "record": "heartbeat",
+      "seq": 4,
+      "at": "2026-01-01T00:00:04Z",
+      "name": "web",
+      "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "schema_version": 1,
+      "record": "end",
+      "seq": 5,
+      "at": "2026-01-01T00:00:05Z",
+      "name": "web",
+      "instance": "WEBRUNAAAAAAAAAAAAAAAAAAAA",
+      "end": {
+        "reason": "replaced",
+        "instance": "WEBNEXTAAAAAAAAAAAAAAAAAAA"
+      }
+    }
+  ]
+}

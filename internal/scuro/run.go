@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"math"
 	"os/exec"
 	"time"
@@ -68,6 +69,38 @@ func held(stop context.Context, limit time.Duration, argv []string) result {
 		time.AfterFunc(stopWait, kill)
 	})()
 	return collect(ctx, cmd)
+}
+
+// stream is held for a command that prints until it is stopped. read gets the
+// output while the command runs. The command stops when read returns.
+func stream(stop context.Context, argv []string, read func(io.Reader)) result {
+	ctx, kill := context.WithCancel(context.WithoutCancel(stop))
+	defer kill()
+	cmd := command(ctx, argv)
+	diag := limitBuffer{limit: 16 << 10}
+	cmd.Stderr, cmd.WaitDelay = &diag, time.Second
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return result{problem: missing, unstarted: true}
+	}
+	defer in.Close()
+	out, err := cmd.StdoutPipe()
+	if err != nil || cmd.Start() != nil {
+		return result{problem: missing, unstarted: true}
+	}
+	end := func() {
+		in.Close()
+		time.AfterFunc(stopWait, kill)
+	}
+	defer context.AfterFunc(stop, end)()
+	read(out)
+	end()
+	_, _ = io.Copy(io.Discard, out)
+	var exit *exec.ExitError
+	if err := cmd.Wait(); err != nil && !errors.As(err, &exit) && !errors.Is(err, exec.ErrWaitDelay) {
+		return result{problem: "The read was cancelled."}
+	}
+	return result{stderr: decodeText(diag.data.Bytes()), exit: cmd.ProcessState.ExitCode()}
 }
 
 // keepOpen runs a command that reads its standard input until ctx or Desktop ends.

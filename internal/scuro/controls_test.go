@@ -114,3 +114,58 @@ func TestControl(t *testing.T) {
 		}
 	}
 }
+
+func TestBlockNetwork(t *testing.T) {
+	s, h := local(t, dev("boot"), stopped("web"))
+	var answer result
+	h.before = func(args []string) *result {
+		if args[0] == "control" && args[1] != "status" {
+			return &answer
+		}
+		return nil
+	}
+	if o := s.BlockNetwork(ref(t, s, "dev"), true); o.Status != rejected || h.count("control") != 0 {
+		t.Fatalf("an older Scuro: %+v", o)
+	}
+	h.set(func() { h.features = []string{vmNetwork} })
+	if o := s.BlockNetwork(ref(t, s, "web"), true); o.Status != rejected || h.count("control") != 0 {
+		t.Fatalf("a stopped machine: %+v", o)
+	}
+	change := func(exit int, verb string, complete, blocked bool, state object) result {
+		if state == nil {
+			state = object{}
+		}
+		state["vm"] = []object{{"name": "dev", "state": "running", "network_blocked": blocked}}
+		r := reply(object{"schema_version": 1, "action": "network-" + verb, "name": "dev", "instance": "boot", "complete": complete, "control": controlState(state)})
+		if r.exit = exit; exit != 0 {
+			r.stderr = "Error: The disk is full\n"
+		}
+		return r
+	}
+	for name, c := range map[string]struct {
+		block   bool
+		answer  result
+		status  string
+		message string
+	}{
+		"block":                       {true, change(0, "block", true, true, nil), done, "until you restore it or the machine stops"},
+		"restore":                     {false, change(0, "restore", true, false, nil), done, "is restored"},
+		"restore under another block": {false, change(0, "restore", true, false, object{"network": true, "traffic_blocked": true}), done, "still blocked"},
+		"not saved":                   {true, change(1, "block", false, true, nil), partial, "disk is full"},
+		"not blocked":                 {true, change(1, "block", false, false, nil), rejected, "not blocked. The disk is full"},
+		"not restored":                {false, change(1, "restore", false, true, nil), rejected, "still blocked. The disk is full"},
+		"refused":                     {true, fail("dev has restarted"), rejected, "Nothing changed. dev has restarted"},
+		"the other action":            {true, change(0, "restore", true, false, nil), unknown, "not confirmed"},
+		"no answer":                   {true, result{problem: "Scuro is still working on this request."}, unknown, "still working"},
+	} {
+		answer = c.answer
+		if o := s.BlockNetwork(ref(t, s, "dev"), c.block); o.Status != c.status || !strings.Contains(o.Message, c.message) || o.Name != "dev" {
+			t.Errorf("%s: %+v", name, o)
+		}
+	}
+	if !slices.ContainsFunc(h.calls, func(args []string) bool {
+		return slices.Equal(args, []string{"control", "network", "block", "-y", "-json", "-instance", "boot", "@dev"})
+	}) {
+		t.Errorf("%q", h.calls)
+	}
+}

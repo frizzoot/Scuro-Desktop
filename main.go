@@ -55,6 +55,13 @@ func (d *Desktop) MachineDetails(ref string) scuro.Details  { return d.session.D
 func (d *Desktop) NetworkActivity(ref string) scuro.NetworkActivity {
 	return d.session.NetworkActivity(ref)
 }
+
+// Live waits for news of Live View, so it can take as long as 20 seconds.
+func (d *Desktop) Live(ref, cursor string) scuro.Live { return d.session.Live(ref, cursor) }
+func (d *Desktop) EndLive(ref string)                 { d.session.EndLive(ref) }
+func (d *Desktop) BlockNetwork(ref string, block bool) scuro.Outcome {
+	return d.session.BlockNetwork(ref, block)
+}
 func (d *Desktop) AllNetworkActivity() scuro.AllActivity { return d.session.AllNetworkActivity() }
 func (d *Desktop) ReviewRule(site, action string) scuro.Comparison {
 	return d.session.ReviewRule(site, action)

@@ -18,16 +18,21 @@
       "attest.json",
       "clone.review",
       "control.json",
+      "control.vm.network",
       "exec.pty",
       "host.limits",
       "image.build.builder",
       "image.build.json",
+      "image.key.replace",
+      "image.recipe",
       "image.trust.local",
       "internet.full",
       "logs.follow",
       "net.activity",
       "policy.allow.read",
-      "vault.backup.json"
+      "upgrade.portable",
+      "vault.backup.json",
+      "watch.json"
     ]
   }
 }

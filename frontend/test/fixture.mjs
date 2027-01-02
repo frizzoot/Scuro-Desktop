@@ -96,12 +96,26 @@ export async function desktop(t, platform = 'linux', extra = {}) {
       routes: [], listen: ['Port 22 from this host'], local_ports: [], host_exec: false, credentials: [], limits: [], image_rules: [], required: ['Boot TPM'], turned_off: [], unlisted: [],
     }
     window.calls = []
+    // Live View answers each request with the next change, and waits for more.
+    window.lives = []
+    window.send = (...parts) => {
+      window.lives.push(...parts)
+      window.dispatchEvent(new Event('live'))
+    }
+    const nextLive = async (_, cursor) => {
+      const at = Number(cursor || 0)
+      while (!window.lives[at]) await new Promise(next => window.addEventListener('live', next, { once: true }))
+      return { error: null, cursor: String(at + 1), state: 'live', reason: '', at: 1700000100, again: false, vm: null, use: null, network: null, budget: null, controls: null, log: null, log_problem: '', ...window.lives[at] }
+    }
     // A test can replace an answer, or hold it with a promise.
     window.answers = {
       Overview: () => structuredClone(window.reply),
       About: () => ({ version: 'v0.1.0', revision: '0123456789ab' }),
       MachineDetails: () => window.details,
       NetworkActivity: () => window.network,
+      Live: nextLive,
+      EndLive: () => {},
+      BlockNetwork: () => ({ status: 'done', message: '', name: 'dev', comparison: null }),
       AllNetworkActivity: () => window.all,
       CheckSSH: () => ({ ready: true, ended: false, detail: '' }),
       CheckPeer: () => ({ ok: true, message: 'lab answered with the key that this host trusts.' }),
@@ -126,7 +140,7 @@ export async function desktop(t, platform = 'linux', extra = {}) {
     }
     const Desktop = new Proxy({}, {
       get: (_, name) => async (...args) => {
-        if (!['Overview', 'About', 'AllNetworkActivity'].includes(name)) window.calls.push([name, ...args].join(' '))
+        if (!['Overview', 'About', 'AllNetworkActivity', 'Live'].includes(name)) window.calls.push([name, ...args].join(' '))
         return window.answers[name](...args)
       },
     })

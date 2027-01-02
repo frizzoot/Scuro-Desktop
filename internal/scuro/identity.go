@@ -54,6 +54,10 @@ const (
 	EditLabel  Action = "label"
 	// CloneMachine depends on the version of Scuro (clonable).
 	CloneMachine Action = "clone"
+	// These depend on the version of Scuro too (watchable).
+	Watch          Action = "watch"
+	BlockNetwork   Action = "block-network"
+	RestoreNetwork Action = "restore-network"
 )
 
 // hostname is Scuro's rule: a DNS label that starts with a letter.
