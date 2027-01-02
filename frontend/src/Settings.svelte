@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte'
   import { applyPreset, defaultPreferences, detectPreset, homeSectionLabels, moveHomeSection, normalizeHomeOrder, samePreferences, withFlag, type HideableHomeSection, type HomeSection, type NamedPreset, type Preferences } from './preferences'
   import { desktop, hostName, tabs, type About, type Overview } from './desktop'
+  import { mac, shown } from './keys'
 
   let { settings = $bindable(), saved, data, pending, chooseHost, initial = '', turned }: {
     settings: Preferences, saved: boolean, data?: Overview, pending: boolean, chooseHost: () => void,
@@ -137,11 +138,12 @@
       <dl>
         <dt>1 – 7</dt><dd>Open a screen in the sidebar</dd>
         <dt>/</dt><dd>Focus the search field</dd>
-        <dt>Ctrl + K</dt><dd>Find a machine, project, route, screen or action</dd>
-        <dt>Ctrl + B</dt><dd>Collapse or expand the sidebar</dd>
-        <dt>Ctrl + I</dt><dd>Collapse or expand the host panel</dd>
-        <dt>Ctrl + N</dt><dd>Create a machine</dd>
-        <dt>Ctrl + R, F5</dt><dd>Read the host again</dd>
+        <dt>{shown('K')}</dt><dd>Find a machine, project, route, screen or action</dd>
+        <dt>{shown('B')}</dt><dd>Collapse or expand the sidebar</dd>
+        <dt>{shown('I')}</dt><dd>Collapse or expand the host panel</dd>
+        <dt>{shown('N')}</dt><dd>Create a machine</dd>
+        <dt>{shown('R')}, F5</dt><dd>Read the host again</dd>
+        {#if mac}<dt>{shown(',')}</dt><dd>Open Settings</dd>{/if}
         <dt>Esc</dt><dd>Go back or close a dialog</dd>
       </dl>
     </section>

@@ -246,8 +246,8 @@ While the terminal shows **Active**, all keys are sent to the machine, except th
 | Keys | Effect |
 | --- | --- |
 | Ctrl+] or Ctrl+5 | Leave the terminal, so that Tab moves through the window again. Press the keys twice to send them to the machine |
-| Ctrl+Shift+C | Copy the selected text. On Windows, Ctrl+C also copies if text is selected |
-| Ctrl+Shift+V, Shift+Insert | Paste. On Windows, Ctrl+V also pastes |
+| Ctrl+Shift+C | Copy the selected text. On Windows, Ctrl+C also copies if text is selected. On a Mac, use Command+C |
+| Ctrl+Shift+V, Shift+Insert | Paste. On Windows, Ctrl+V also pastes. On a Mac, use Command+V |
 | Shift+Page Up, Shift+Page Down | Scroll to earlier or later lines. The mouse wheel has the same effect |
 
 - To use the terminal again, click in it or select **Use Terminal**.
@@ -636,10 +636,10 @@ example, enter `stop web` and press Enter. The search uses the data from the las
 something is missing, refresh first.
 
 Press Ctrl+N to create a machine. Press Ctrl+R or F5, or select the refresh icon at the bottom
-right, to refresh the data of the host. Settings lists all shortcuts. To refresh the data each
-time the window gets the focus, set **Refresh on Return** to **On** in Settings. It is off by
-default. While a dialog is open, this refresh waits until the dialog is closed. It is skipped if
-the last refresh was less than 10 seconds ago.
+right, to refresh the data of the host. On a Mac, use Command instead of Ctrl. Settings lists all
+shortcuts. To refresh the data each time the window gets the focus, set **Refresh on Return** to
+**On** in Settings. It is off by default. While a dialog is open, this refresh waits until the
+dialog is closed. It is skipped if the last refresh was less than 10 seconds ago.
 
 The icon next to a hostname, an SSH command or an address copies it. The SSH command works in a
 terminal on the host. The address of a route, such as `web.scuro:8080`, works only inside the

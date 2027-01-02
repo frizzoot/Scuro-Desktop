@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { listed, resources, type Navigate, type Overview } from './desktop'
+  import { shown, spoken } from './keys'
 
   // The inventory and the host checks, beside every screen. It mirrors the
   // sidebar. Closed, it keeps the icons, the counts and the marks for a problem.
@@ -52,8 +53,8 @@
       {@render count(data?.upgrades?.outdated)}
     </button>
   </div>
-  <button class="fold" aria-label={fold + ' Host Panel'} aria-keyshortcuts="Control+I" aria-disabled={narrow}
-    title={narrow ? 'Make the window wider to expand this panel' : fold + ' Host Panel (Ctrl+I)'} onclick={toggle}>
+  <button class="fold" aria-label={fold + ' Host Panel'} aria-keyshortcuts={spoken('I')} aria-disabled={narrow}
+    title={narrow ? 'Make the window wider to expand this panel' : `${fold} Host Panel (${shown('I')})`} onclick={toggle}>
     <Icon name={open ? 'CollapseRight' : 'ExpandRight'}/><span class={{ sr: !open }}>{fold}</span>
   </button>
 </aside>

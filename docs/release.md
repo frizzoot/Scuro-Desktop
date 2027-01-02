@@ -70,6 +70,47 @@ version of the program that makes the packages, and `tools/go.sum` its checksum.
 If a problem is found after the publication, release a new version. Do not replace
 files of a published release.
 
+## A Mac
+
+No release has an application for a Mac yet. On a Mac with Apple silicon and the command line
+tools of Xcode, this builds one and checks its ZIP file:
+
+```sh
+make setup mac-package
+```
+
+The CI runs it for every change. The result is `bin/release/scuro-desktop-VERSION-macos-arm64.zip`
+with **Scuro Desktop**, for macOS 14 or later. It has the hardened runtime of Apple and asks for no
+exception from it.
+
+A release needs these steps too:
+
+1. Join the Apple Developer Program and make a certificate of the type **Developer ID
+   Application**. Keep its key on one Mac. Without this signature, macOS refuses a downloaded copy
+   until its user allows it in **System Settings**, **Privacy & Security**.
+2. Save a password for the notary service of Apple on that Mac with
+   `xcrun notarytool store-credentials PROFILE`.
+3. Build the files from the tag, with the name of the certificate. Apple checks the ZIP file, and
+   its answer goes into the application, so the ZIP file is made again after that.
+
+   ```sh
+   SIGN_IDENTITY="Developer ID Application: NAME (TEAM)" make mac-package
+   xcrun notarytool submit bin/release/scuro-desktop-*-macos-arm64.zip --keychain-profile PROFILE --wait
+   xcrun stapler staple "bin/Scuro Desktop.app"
+   sh packaging/mac/package.sh bin/release
+   spctl --assess --type execute --verbose "bin/Scuro Desktop.app"
+   ```
+
+4. Add the file and its line in `SHA256SUMS` to the draft before you sign the list.
+5. Run the cases for a Mac in the [platform checks](platform-checks.md#mac) with a real host.
+6. Describe a Mac in [Install, update and remove](install.md). To install or update, the user puts
+   the application into **Applications**. To remove it, the user puts it into the Trash. Its settings
+   stay in `~/Library` then: `Application Support/scuro-desktop`, `WebKit/io.scuro.desktop`,
+   `Caches/io.scuro.desktop` and `Preferences/io.scuro.desktop.plist`.
+
+The draft workflow cannot do this, because it has no certificate. Do not give one to a workflow
+that runs for pull requests.
+
 ## Licenses
 
 `packaging/notices.go` collects the license of every Go module and frontend

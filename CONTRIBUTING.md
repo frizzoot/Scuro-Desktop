@@ -17,7 +17,8 @@ test replaces the Wails binding with local test data. Keep test data out of the 
 itself.
 
 Build Desktop for both systems with `make build` and `make windows`. `make packages` builds the
-[release files](docs/release.md) from a clean checkout.
+[release files](docs/release.md) from a clean checkout. On a Mac, `make mac` builds
+`bin/Scuro Desktop.app`.
 
 After a change of `VERSION`, `icon/icon.ico` or `icon/winres.json`, run `make resources` and
 commit `rsrc_windows_amd64.syso`. Windows reads the icon, the version and the manifest of the

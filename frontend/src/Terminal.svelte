@@ -2,7 +2,8 @@
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { fromClipboard, toClipboard } from './desktop'
-  import { asksFirst, joined, keyOf, pasteLimit, pieces, systemOf } from './terminal'
+  import { asksFirst, joined, keyOf, pasteLimit, pieces } from './terminal'
+  import { system } from './keys'
   import type { LiveTerminal } from './liveTerminal.svelte'
 
   // The terminal in Live View. While it is active, all keys go to the machine. Ctrl+]
@@ -12,7 +13,6 @@
     ask: (text: string, paste: () => void) => void, // the question for more than one line
     close: () => void,
   } = $props()
-  const system = systemOf(navigator.userAgent)
   const row = 17 // the height of a line, as in the style sheet
   let screen: HTMLElement
   let area = $state<HTMLElement>()

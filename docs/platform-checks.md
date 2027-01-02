@@ -147,6 +147,22 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
   machine restarted from Desktop and its shell opened. The programs in the shell and a
   `debian` machine are open.
 
+### Mac
+
+No release has an application for a Mac yet. On 2027-01-01, the application from `make mac` ran on
+a computer of GitHub with Apple silicon and macOS 26. The host was a stand-in on the same computer,
+which Desktop reached over a real SSH connection.
+
+| Case | Result |
+| --- | --- |
+| A saved remote host: the login, Home and the details of a machine | Stand-in |
+| **Live View** and a terminal in it: typed text, an accent with the Option key, a paste, colors, an editor, Ctrl+C, `exit` | Stand-in |
+| **Open Terminal** opens the login in Terminal | Stand-in |
+| **Save Policy** opens the dialog of macOS with the name of the file | Stand-in |
+| The Command key for the shortcuts, Tab to a button, both themes, **Quit** | Stand-in |
+| N31 and N32 with a real host and a real machine, also a copy and **Add Host** | Not Run |
+| A copy from a release that the user downloaded, its update and its removal | Not Run |
+
 ## Linux distributions
 
 One build ran on each distribution as a regular account, with the packages of that

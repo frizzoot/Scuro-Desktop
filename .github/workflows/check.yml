@@ -80,11 +80,12 @@ jobs:
         run: uname -m; sw_vers; xcrun --show-sdk-version; sysctl kern.hv_support
       - run: go vet ./internal/...
       - run: go test ./internal/...
-      - run: make setup mac
+      - run: make setup mac-package
       - name: Inspect the application and run its program
         run: |
           app="bin/Scuro Desktop.app"
-          codesign --display --verbose=2 "$app"
+          codesign --display --verbose=2 "$app" 2>&1 | tee bin/signature.txt
+          grep -F '(adhoc,runtime)' bin/signature.txt
           otool -L "$app/Contents/MacOS/scuro-desktop"
           test "$(lipo -archs "$app/Contents/MacOS/scuro-desktop")" = arm64
           "$app/Contents/MacOS/scuro-desktop" -version | grep -F "$(cat VERSION)"

@@ -2,7 +2,7 @@ GO ?= go
 NPM ?= npm
 VERSION := $(shell cat VERSION)
 
-.PHONY: setup frontend check build windows mac packages resources
+.PHONY: setup frontend check build windows mac mac-package packages resources
 
 setup:
 	$(NPM) --prefix frontend ci --ignore-scripts
@@ -31,6 +31,9 @@ mac: frontend
 	MACOSX_DEPLOYMENT_TARGET=14.0 CGO_LDFLAGS="-framework UniformTypeIdentifiers" \
 		$(GO) build -trimpath -tags desktop,production -o bin/scuro-desktop .
 	sh packaging/mac/bundle.sh
+
+mac-package: mac
+	sh packaging/mac/package.sh "$(or $(OUT),bin/release)"
 
 # This needs a clean checkout. OUT must not exist.
 packages:

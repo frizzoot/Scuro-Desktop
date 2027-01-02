@@ -42,6 +42,7 @@
   import Notice from './Notice.svelte'
   import ActivityDialog from './ActivityDialog.svelte'
   import ReadDialog from './ReadDialog.svelte'
+  import { commandKey, mac, shown, spoken } from './keys'
 
   let data = $state<Overview>()
   let loading = $state(false)
@@ -279,10 +280,10 @@
   }
 
   const shortcuts = $derived([
-    creatable && { name: 'create' as const, label: 'New Machine', key: 'Ctrl+N' },
+    creatable && { name: 'create' as const, label: 'New Machine', key: shown('N') },
     data?.projects && { name: 'project' as const, label: 'New Project' },
     creatable && { name: 'file' as const, label: 'Check Policy File' },
-    { name: 'refresh' as const, label: 'Refresh', key: 'Ctrl+R' },
+    { name: 'refresh' as const, label: 'Refresh', key: shown('R') },
     { name: 'activity' as const, label: 'Activity' },
     !working && { name: 'host' as const, label: 'Change Host' },
     { name: 'theme' as const, label: light ? 'Use Dark Theme' : 'Use Light Theme' },
@@ -736,18 +737,20 @@
   const togglePanel = () => { if (wide) settings.hostPanel = !settings.hostPanel }
 
   function shortcut(event: KeyboardEvent) {
+    const command = commandKey(event)
     // The webview must not load the page again, also when a dialog is open.
-    if (event.key === 'F5' || event.ctrlKey && ['r', 'n'].includes(event.key.toLowerCase())) event.preventDefault()
+    if (event.key === 'F5' || command && ['r', 'n'].includes(event.key.toLowerCase())) event.preventDefault()
     else if (event.defaultPrevented) return
-    if (modal || menu || event.metaKey || event.altKey || event.shiftKey || event.repeat) return
+    if (modal || menu || !command && (event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.repeat) return
     // These also work in a search field.
-    if (event.ctrlKey || event.key === 'F5') {
+    if (command || event.key === 'F5') {
       const key = event.key.toLowerCase()
       if (key === 'b') settings.sidebar = !settings.sidebar
       else if (key === 'i') togglePanel()
       else if (key === 'r' || key === 'f5') { if (!loading) void refresh() }
       else if (key === 'n') { if (creatable) creating = true }
       else if (key === 'k') finding = true
+      else if (key === ',' && mac) navigate('Settings')
       else return
       event.preventDefault()
       return
@@ -788,7 +791,7 @@
       </button>
     </div>
     <div class="tools">
-      <button aria-label="Find" title="Find (Ctrl+K)" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onclick={() => finding = true}><Icon name="Search" size={16}/></button>
+      <button aria-label="Find" title={`Find (${shown('K')})`} aria-haspopup="dialog" aria-keyshortcuts={spoken('K')} onclick={() => finding = true}><Icon name="Search" size={16}/></button>
       <button aria-label={light ? 'Use Dark Theme' : 'Use Light Theme'} onclick={() => settings.theme = light ? settings.night : 'light'}><Icon name={light ? 'Moon' : 'Sun'} size={16}/></button>
     </div>
     <WindowControls />
@@ -804,7 +807,7 @@
         </button>
       {/each}
       {const fold = $derived(settings.sidebar ? 'Collapse' : 'Expand')}
-      <button class="fold" aria-label={fold + ' Sidebar'} aria-keyshortcuts="Control+B" title={fold + ' Sidebar (Ctrl+B)'}
+      <button class="fold" aria-label={fold + ' Sidebar'} aria-keyshortcuts={spoken('B')} title={`${fold} Sidebar (${shown('B')})`}
         onclick={() => settings.sidebar = !settings.sidebar}>
         <Icon name={fold} /><span class={{sr: !settings.sidebar}}>{fold}</span>
       </button>

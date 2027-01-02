@@ -397,6 +397,8 @@ func main() {
 			About: &mac.AboutInfo{Title: "Scuro Desktop", Message: app.About().Version, Icon: icon},
 			// Escape closes a dialog. It must not change the window too.
 			DisableEscapeExitsFullscreen: true,
+			// Without this, Tab goes only to text fields.
+			Preferences: &mac.Preferences{TabFocusesLinks: mac.Enabled},
 		},
 		Width: window.Width, Height: window.Height, MinWidth: window.MinWidth, MinHeight: window.MinHeight,
 		AssetServer:      &assetserver.Options{Assets: ui},

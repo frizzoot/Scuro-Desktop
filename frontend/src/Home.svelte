@@ -8,6 +8,7 @@
   import type { Anchor } from './Menu.svelte'
   import { byAttention, endName, matchesMachine, listed, routeKey, stateTone, summary, type ActivityRow, type ActivityView, type Route, type ControlAction, type Machine, type Overview, type Navigate, type Project } from './desktop'
   import { normalizeHomeOrder, type CollapsibleSection, type HideableHomeSection, type HomeSection, type SectionFlags } from './preferences'
+  import { shown, spoken } from './keys'
 
   let { data, navigate, inspect, menu, openRoute, limit, openProject, create, newProject, retry, chooseHost, busy, control, activity, updating, loading, openActivity, collapsed, hidden, order, toggleSection }: {
     activity: ActivityView, updating: boolean, loading: boolean, openActivity: (row: ActivityRow) => void,
@@ -61,7 +62,7 @@
       {/each}
     </div>
   {/if}
-  {#if data.version}<button class="primary" title="New Machine (Ctrl+N)" aria-keyshortcuts="Control+N" onclick={create}><Icon name="Add" size={16}/>New Machine</button>{/if}
+  {#if data.version}<button class="primary" title={`New Machine (${shown('N')})`} aria-keyshortcuts={spoken('N')} onclick={create}><Icon name="Add" size={16}/>New Machine</button>{/if}
 </div>
 <!-- Scuro reads the controls by themselves, so they stay when the machine list fails. -->
 <Controls {data} part="banner" {busy} {loading} ask={control} {retry} />

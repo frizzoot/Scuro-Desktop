@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { icons, search, type Entry } from './finder'
+  import { commandKey } from './keys'
 
   // One field for everything that has a name. It searches the last read and asks
   // the host nothing.
@@ -44,7 +45,7 @@
       at = Math.abs(step) === 1 ? (now + step + shown.length) % (shown.length || 1) : Math.max(0, Math.min(last, now + step))
       void tick().then(() => list?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }))
     } else if (event.key === 'Enter') { if (!event.repeat) run(active) }
-    else if (event.ctrlKey && event.key.toLowerCase() === 'k') dialog.close()
+    else if (commandKey(event) && event.key.toLowerCase() === 'k') dialog.close()
     else return
     event.preventDefault()
   }

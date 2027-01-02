@@ -6,6 +6,7 @@
   import { byProject } from './finder'
   import type { Anchor } from './Menu.svelte'
   import { matchesMachine, type ControlAction, type Machine, type Overview, type Navigate } from './desktop'
+  import { shown, spoken } from './keys'
   let { data, navigate, inspect, menu, openProject, create, busy, loading, control, retry, grouped = $bindable() }: {
     busy: boolean, loading: boolean, control: (action: ControlAction) => void, retry: () => void,
     data: Overview, navigate: Navigate, inspect: (m: Machine) => void, menu: (m: Machine, at: Anchor, row: HTMLElement) => void,
@@ -23,7 +24,7 @@
 
 <div class="title">
   <h1>Machines</h1>
-  {#if data.version}<button class="primary" title="New Machine (Ctrl+N)" aria-keyshortcuts="Control+N" onclick={create}><Icon name="Add" size={16}/>New Machine</button>{/if}
+  {#if data.version}<button class="primary" title={`New Machine (${shown('N')})`} aria-keyshortcuts={spoken('N')} onclick={create}><Icon name="Add" size={16}/>New Machine</button>{/if}
 </div>
 <Controls {data} part="banner" {busy} {loading} ask={control} {retry} />
 {#if data.machineError}

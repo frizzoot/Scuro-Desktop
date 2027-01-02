@@ -682,8 +682,9 @@ behind. The next edit removes files that are older than two hours.
   copy of `wsl.exe` with `--exec scuro`. No shell interprets the arguments. SSH gives
   its command to the shell of the account, so `shellCommand` quotes each argument. It uses only
   rules that `sh`, `zsh`, `fish` and `tcsh` share, and a test runs the shells that are installed.
-  The files for Linux and a Mac end in `_unix.go`. There is no application for a Mac
-  yet, but its tests of this package run there.
+  The files for Linux and a Mac end in `_unix.go`. On a Mac, Desktop reaches only other
+  Linux hosts over SSH. No release has an application for a Mac yet, but the CI builds and
+  checks [one](release.md#a-mac).
 - A read has 12 seconds. WSL startup and a preview have 40 seconds. Each command
   has 4 MiB of stdout and 16 KiB of stderr. Discard oversized replies. Use exit status and JSON for decisions. Show diagnostic
   text only as text. Keep raw responses out of logs and preferences.
