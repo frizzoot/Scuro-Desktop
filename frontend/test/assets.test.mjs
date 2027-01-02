@@ -356,7 +356,7 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
   await page.evaluate(() => {
     // Pre-existing workbench image installed before rebuild.
     window.reply.inventory.images.push({ ref: 'image-old', keep: '', name: 'workbench', tier: 'native', release: 1, error: '', owner: 'dev', stored_bytes: 120 * 1048576 })
-    window.shortfall = ['Host vCPU limit would be exceeded: the builder VM needs 2 vCPUs, and 4 of 4 vCPUs are already in use.']
+    window.shortfall = ['The builder VM would exceed the vCPU limit of this host: it needs 2 vCPUs, and 4 of 4 vCPUs are already in use.']
     window.kernelMissing = false
     window.seq = 0
     window.answers.BuildRecipes = () => ({

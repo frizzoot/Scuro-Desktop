@@ -2,7 +2,7 @@
   import { held, type ControlAction, type Overview } from './desktop'
 
   // What holds all machines of this account, and why. The user asks for a hold
-  // here. The administrator of the host can have one too. Without a hold or a
+  // here. Root can have one too. Without a hold or a
   // problem there are only the two actions, on one line.
   let { data, part, busy, loading, ask, retry }: {
     data: Overview, part: 'banner' | 'quick', // where this is: above the lists, or beside the amounts
@@ -13,31 +13,31 @@
   const list = $derived(controls?.list ?? [])
   const paused = $derived(list.filter(m => m.state === 'paused').length)
   const alone = $derived(list.filter(m => m.state === 'paused' && !m.held).length)
-  const fixed = 'Scuro cannot save this setting on this host, so it accepts no change.'
+  const fixed = 'Scuro cannot save this setting on this host, so it cannot be changed.'
   const rows = $derived.by(() => {
     if (!controls) return []
     const c = controls
     const stays = c.host_network || c.machines || c.host_machines
     return [{
-      name: 'Networking', state: c.blocked ? 'Blocked' : 'Allowed', tone: c.blocked ? 'warning' : 'ok',
+      name: 'Network', state: c.blocked ? 'Blocked' : 'Allowed', tone: c.blocked ? 'warning' : 'ok',
       action: c.network ? 'restore' as const : 'block' as const, label: c.network ? 'Restore Networking' : 'Block Networking',
       why: [
         c.network && 'You blocked it.',
-        c.host_network && 'The administrator of this host blocks it.',
-        c.blocked && (c.machines || c.host_machines) && 'It stays blocked while the machines are held.',
-        c.network && stays && 'After Restore Networking, the other holds still block it.',
-        c.blocked && !c.network && !stays && 'Scuro blocks it for safety. Review the host checks.',
+        c.host_network && 'Root blocked it for all machines on this host.',
+        c.blocked && (c.machines || c.host_machines) && 'It stays blocked while the machines are paused.',
+        c.network && stays && 'Another block or pause is active, so it stays blocked after Restore Networking.',
+        c.blocked && !c.network && !stays && 'Scuro blocked it because of a problem on this host. Review the host checks.',
       ],
       off: c.fixed || !c.network && c.host_network,
     }, {
-      name: 'Execution', state: c.releasing ? 'Resume incomplete' : c.machines || c.host_machines ? 'Held' : 'Allowed', tone: c.releasing || c.machines || c.host_machines ? 'warning' : 'ok',
+      name: 'Machines', state: c.releasing ? 'Resume Incomplete' : c.machines || c.host_machines ? 'Paused' : 'Not Paused', tone: c.releasing || c.machines || c.host_machines ? 'warning' : 'ok',
       action: c.machines ? 'resume' as const : 'pause' as const, label: c.machines ? 'Resume All' : 'Pause All',
       why: [
         c.releasing ? 'Not every machine resumed. Select Resume All to try again.' : c.machines && 'You paused all machines. None can start.',
-        c.host_machines && 'The administrator of this host holds them.',
-        c.machines && c.host_machines && 'After Resume All, that hold stays.',
+        c.host_machines && 'Root paused all machines on this host.',
+        c.machines && c.host_machines && 'That pause stays active after Resume All.',
         (c.machines || c.host_machines) && list.length > 0 && `${paused} of ${list.length} ${list.length === 1 ? 'is' : 'are'} paused.`,
-        alone > 0 && (alone === 1 ? '1 was paused by itself and stays paused.' : `${alone} were paused by themselves and stay paused.`),
+        alone > 0 && (alone === 1 ? '1 machine was already paused and stays paused.' : `${alone} machines were already paused and stay paused.`),
         ...list.filter(m => m.problem).map(m => m.name + ': ' + m.problem),
       ],
       off: c.fixed || !c.machines && c.host_machines,

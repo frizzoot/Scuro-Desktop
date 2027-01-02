@@ -1,32 +1,32 @@
-# What comes next, and what is left out
+# Roadmap
 
-Desktop covers the daily work with machines, access, projects and storage. The
-work now is to finish the [platform checks](platform-checks.md) for the next
-preview. The [changelog](../CHANGELOG.md) has what is new in it.
+Desktop covers the everyday management of machines, access rules, projects and storage. The next
+step is to complete the [platform checks](platform-checks.md) for the next preview. The
+[changelog](../CHANGELOG.md) lists the changes in this preview.
 
-## Before Windows stops being experimental
+## Required before the Windows version is no longer experimental
 
-- Scuro itself must qualify its WSL2 host.
-- The open Windows cases must pass on a real PC: two distributions with the same
-  machine name, two monitors with different scales, and files that OneDrive has
-  only online.
-- The program needs a signature.
+- Scuro must complete the tests of its WSL2 support.
+- The remaining Windows tests must pass on a real PC: two distributions that contain a machine
+  with the same name, two monitors with different scaling, and files that OneDrive stores only
+  online.
+- The program must be code-signed.
 
 ## Later
 
-- **Recipes in the form for a new machine.** Today you pick a policy file. A
-  shared list needs recipes with versions.
-- **Refresh by itself.** This needs a measurement of what a read costs in WSL2.
+- **Recipes in the New Machine form.** Currently, a recipe must be selected as a policy file. A
+  shared list of recipes requires recipes with version numbers.
+- **Automatic refresh.** This first requires a measurement of how long a refresh takes in WSL2.
 
-## Left out
+## Not planned
 
-| Not planned | Reason |
+| Function | Reason |
 | --- | --- |
-| Desktop on an ARM computer | Scuro runs there from source, with its terminal dashboard. A package of Desktop needs its own builds and tests first. |
-| Managing machines on another computer | The boundary is the `scuro` command of one host and one account. A machine can still connect to one on a [paired host](guide.md#paired-hosts). |
-| Pairing hosts | It needs an administrator, a terminal on both hosts and a comparison of the check digits. |
-| A terminal inside the window | Your own terminal does this better, and the output of a machine stays out of the webview. |
-| Installing Scuro or WSL | Both change the host. Their own installers explain and check that. |
-| A service in the background | Nothing should run when the window is closed. |
-| Dropping files on the window | The page would then supply a path. You choose files in the system dialog. |
-| Repeating a change after a lost reply | Desktop cannot know if the first one took effect. It shows what it found. |
+| Desktop on an ARM computer | Scuro supports these computers with its terminal dashboard. Desktop packages for ARM would require separate builds and tests. |
+| Managing machines on another computer | Desktop uses the `scuro` command of one host and one account. A machine can still connect to a machine on a [paired host](guide.md#paired-hosts). |
+| Pairing hosts | Pairing requires root access, a terminal on both hosts and a comparison of the verification digits. |
+| A terminal inside the window | A separate terminal program has more functions, and the output of a machine does not reach the web page inside the window. |
+| Installation of Scuro or WSL | Both change the host. Their own installers explain and check these changes. |
+| Background service | No part of Desktop should run while its window is closed. |
+| Dropping files on the window | The web page inside the window would then provide the path of the file. Only the file dialog of the operating system can guarantee that the user selected the file. |
+| Repeating a change after a lost connection | Desktop cannot determine whether the first change took effect. It displays the current state of the host instead. |

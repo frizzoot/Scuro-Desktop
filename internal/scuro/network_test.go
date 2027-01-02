@@ -341,7 +341,7 @@ func TestAllowAndBlockSites(t *testing.T) {
 			t.Errorf("%+v", r)
 		}
 	}
-	if !strings.Contains(string(a.Rows[5].Note), "any more") {
+	if !strings.Contains(string(a.Rows[5].Note), "no longer allows") {
 		t.Errorf("%+v", a.Rows[5])
 	}
 	for _, x := range []struct {

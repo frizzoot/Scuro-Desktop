@@ -1,45 +1,44 @@
 # Security policy
 
-Scuro Desktop is a preview. Security fixes go to `main` and into the next
-release. Earlier previews get no fixes.
+Scuro Desktop is a preview. Security fixes are made on `main` and included in the next release.
+Earlier previews do not receive fixes.
 
 ## Report a vulnerability
 
-Use [private vulnerability reporting](https://github.com/frizzoot/Scuro-Desktop/security/advisories/new).
-If the form is unavailable, ask @frizzoot for a private channel before you send
-details. Keep sensitive information out of public issues. If the `scuro` command
-has the same problem in a terminal, [report it to
-Scuro](https://github.com/frizzoot/Scuro/security/advisories/new).
+Use [private vulnerability
+reporting](https://github.com/frizzoot/Scuro-Desktop/security/advisories/new). If the form is not
+available, ask @frizzoot for a private channel before you send details. Do not include sensitive
+information in public issues. If the same problem exists with the `scuro` command in a terminal,
+[report it to Scuro](https://github.com/frizzoot/Scuro/security/advisories/new) instead.
 
-Include the version and revision from **Settings**, the Scuro version, platform, expected result and
-observed result. Remove hostnames, paths, keys, policy contents and workload
-data from any example.
+Include the version and the revision from **Settings**, the version of Scuro, the operating
+system, the expected result and the actual result. Remove hostnames, paths, keys, policy contents
+and data of the VMs from all examples.
 
-## Operating limits
+## Security properties and limits
 
-Run the application as a regular user. Use a trusted Scuro installation. On
-Linux, check the PATH of the desktop session. On Windows, check the selected WSL
-distribution, Linux account and PATH. The application can read and change what
-that account can manage, through the commands listed in the
+Run Desktop as a regular user, with an installation of Scuro that you trust. Desktop runs the
+`scuro` command that it finds in the `PATH` of the desktop session on Linux, or of the selected
+WSL distribution and Linux account on Windows. It can read and change everything that this account
+can manage in Scuro, with the commands that are listed in the
 [architecture](docs/architecture.md).
 
-The full inventory includes metadata from `scuro report`. The Go adapter
-omits the secret list, policy paths, policy hashes and build fingerprints from
-its reply. A preview or a policy review shows where a VM can send credentials,
-not their names. A policy review shows the path of the open file.
-A comparison uses the words of Scuro. If a policy adds or removes a secret,
-they include its name. An edited policy is in a file in the cache folder of the
-account while a Scuro command reads it.
-Host diagnostics and policy validation messages can still contain paths.
-A copy reads only what you choose in the system dialog, and saves files from a
-machine in a new folder. Treat those files as untrusted.
+Desktop reads the inventory from `scuro report`. Before the data reaches the window, Desktop
+removes the list of secrets, the paths and hashes of policies, and the build fingerprints. A
+preview or a review of a policy shows which sites a VM can send credentials to, but not the names
+of the credentials. A review also shows the path of the opened policy file. A comparison displays
+the text of Scuro, which includes the name of a secret if the policy adds or removes it. While
+Scuro reads an edited policy, the policy is saved in a file in the cache directory of the account.
+Messages of the host checks and of the policy validation can still contain paths. A file copy
+reads only the files that were selected in the file dialog, and saves files from a machine in a
+new folder. These files are untrusted.
 
-The programs of a preview have no signature. [Check the
-download](docs/install.md#check-the-download) before you start one.
+The programs of this preview are not code-signed. [Check the
+download](docs/install.md#check-the-download) before the first start.
 
-The app has no remote management endpoint. It loads bundled assets, renders
-diagnostics as text and keeps the results in memory. **Activity** keeps the
-action, hostname, times and status of the last 20 changes until the window
-closes. It leaves out messages from Scuro, policy text, paths and tokens. On Windows, it saves the
-selected distribution, Linux user and UID. Review the visible machine
-names and host details before you share a screenshot.
+Desktop does not accept connections over the network. It loads only the files that are included in
+the program, displays diagnostics as plain text and keeps results in memory. **Activity** keeps
+the action, hostname, times and status of the last 20 changes until the window closes. It does not
+include messages from Scuro, policy text, paths or tokens. On Windows, Desktop saves the selected
+distribution with its Linux user and UID. Check the visible machine names and host details before
+you share a screenshot.

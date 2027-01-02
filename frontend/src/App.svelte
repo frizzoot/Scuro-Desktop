@@ -560,7 +560,7 @@
   }
 
   const controls = {
-    block: ['block', 'Blocking the networking of your machines…'], restore: ['restore', 'Restoring the networking of your machines…'],
+    block: ['block', 'Blocking the network of your machines…'], restore: ['restore', 'Restoring the network of your machines…'],
     pause: ['pause-all', 'Pausing your machines…'], resume: ['resume-all', 'Resuming your machines…'],
   } as const
   async function control(action: ControlAction) {

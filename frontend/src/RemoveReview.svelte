@@ -22,7 +22,7 @@
   </dl>
   {#each review.issues ?? [] as text}<p>{text}</p>{/each}
   {#if review.rules?.length}
-    <p>A new machine with the hostname {review.name} would be reached by these rules.</p>
+    <p>These rules would also apply to a new machine with the hostname {review.name}.</p>
   {/if}
   {#if kept}
     <p>To use the storage again, you need this policy. Save it before you continue.</p>

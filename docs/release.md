@@ -1,7 +1,8 @@
 # Release steps
 
-This page is for the maintainer. A release has one version, one revision and one
-set of files. If a file changes, make a new version.
+This page describes the release process for the maintainer. Each release has one
+version, one revision and one set of files. If a file must change after the
+release, a new version is necessary.
 
 ## What a release needs
 
@@ -66,8 +67,8 @@ version of the program that makes the packages, and `tools/go.sum` its checksum.
    `v0.1.0-alpha.3-dev`, run `make resources` and add its heading with
    "(in development)" to `CHANGELOG.md`.
 
-A problem after that needs a new version. Do not replace a file of a published
-release.
+If a problem is found after the publication, release a new version. Do not replace
+files of a published release.
 
 ## Licenses
 

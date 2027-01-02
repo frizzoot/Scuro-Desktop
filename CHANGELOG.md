@@ -2,118 +2,134 @@
 
 ## v0.1.0-alpha.5 (in development)
 
-- **Open Workbench Shell** opens a shell in a machine without an SSH server, in a terminal
-  window of its own. For other machines whose policy allows commands from the host, the
-  action is **Open Shell**. If the image is too old, Desktop offers **Review Rebuild**, and
-  **Restart** when the image has a new build that the machine does not run yet. This needs
-  Scuro v0.1.0-alpha.5.
-- **Guest Health** changes from **Starting** by itself when the machine answers. Before, it
-  stayed until the next refresh.
-- **New Machine** changes to the policy of the image that you select, and says so. It keeps
-  a policy that you selected, and says if it is for another image.
-- Desktop offers SSH only for an image that can have an SSH server. Before, it waited 15
-  minutes for a `workbench` machine. For an image that does not declare a server, it waits two
-  minutes and says that Scuro cannot confirm the server. Copies to a `workbench` machine use the
-  commands from the host, also if its policy opens port 22.
-- The review of **Build Image** shows the policy of the machines from the image: the sites,
-  the connections and the commands from the host. The access of the builder VM has a
-  section of its own. Desktop asks Scuro for the plan with the same options that the build
-  uses, and asks again before the build starts. If the plan changed, you review it again.
-- If Scuro cannot verify that a machine can open a shell, Desktop says so and does not ask
-  for a rebuild.
-- **Build Image** no longer lists `base`, because its machine only checks the host and powers off.
-  **New Machine** says this if you select an installed `base` image.
+- **Open Workbench Shell** opens a shell in a machine without an SSH server, such as a machine
+  with the `workbench` image. Previously, Desktop could only log in over SSH, so these machines
+  had no terminal. The shell opens in a separate terminal window. For other machines whose policy
+  allows commands from the host, the action is named **Open Shell**. If the image is too old for
+  this function, Desktop offers **Review Rebuild**. If the image already has a new build that the
+  machine does not use yet, Desktop offers **Restart**. Requires Scuro v0.1.0-alpha.5.
+- **Guest Health** now changes from **Starting** automatically as soon as the machine responds.
+  Previously, it did not change until the next refresh.
+- **New Machine** now selects the policy that belongs to the selected image, and reports this
+  change. Previously, it kept the policy of another image, which could be unsuitable for the new
+  machine. A policy that the user selected is not replaced, but the form displays a note if it is
+  made for another image.
+- Desktop now offers SSH only for images that can have an SSH server. Previously, it waited 15
+  minutes for SSH in a `workbench` machine, which has no SSH server. If Scuro cannot determine
+  whether an image has an SSH server, Desktop waits two minutes and reports this. File copies to a
+  `workbench` machine no longer use SSH, even if its policy opens port 22.
+- The review of **Build Image** now shows the policy of the machines that are created from the
+  image: the sites, the connections to other machines and the commands from the host. The access
+  of the temporary builder VM is in a separate section. Desktop checks the plan again before the
+  build starts. If it has changed, a new review is necessary.
+- If Scuro cannot verify whether a machine can open a shell, Desktop now reports this. It no
+  longer recommends a new build of the image in this case.
+- **Build Image** no longer lists the `base` recipe, because its machine only tests the host and
+  then powers off. **New Machine** displays this information for an installed `base` image.
 
 ## v0.1.0-alpha.4
 
-- Added a review-first **Build Image** dialog in **Assets › Images** (gated on
-  `image.build.json` and `image.build.builder`): discover built-in recipes or
-  pick a local `spec.json` file, review packages, Debian archives, kernel,
-  compression, policy, host limits and signing-key readiness, open signing-key
-  setup or the build in a host terminal without sudo prompts in the WebView, and
-  launch **New Machine** directly with the newly built image.
+- **Image builds.** **Assets › Images › Build Image** builds VM images from the recipes that are
+  supplied with Scuro or from a custom `spec.json` file. Previously, an image build required a
+  terminal and the source code of Scuro. Before the build, a review lists the packages, the Debian
+  archives, the kernel, the compression, the policy and the limits of the host, and reports
+  whether the host trusts the signing key. The build runs in a terminal window, so that `sudo` can
+  ask for a password there. Afterwards, **New Machine** opens with the new image. Requires Scuro
+  v0.1.0-alpha.4.
 
-- **Assets › Vaults** can save and verify sealed vault backups with a
-  compatible Scuro CLI. Both operations can be cancelled. Backups can also
-  include a separate copy of the matching image build.
+- **Vault backups.** **Assets › Vaults** can now create and verify backups of sealed vaults. A
+  backup can include the image build that the vault needs, because a sealed vault opens only with
+  that build. Both operations can be cancelled. Requires Scuro v0.1.0-alpha.4.
 
-- **Settings › Home Panels** changes the order of the panels on Home, hides them or
-  applies a layout preset. The sections of Home and other screens can be collapsed.
+- **Customizable Home screen.** **Settings › Home Panels** changes the order of the panels on
+  Home, hides individual panels or applies a preset layout. The sections of Home and of other
+  screens can also be collapsed.
 
-- The window opens and refreshes faster, because the desktop reads Scuro in parallel and
-  prepares the first view early.
+- The window opens and refreshes faster, because Desktop now loads the machines, images and
+  network information at the same time. Previously, it loaded them one after the other.
 
 ## v0.1.0-alpha.3
 
-- The details of a running machine have the tab **Network Activity**: the sites that its
-  programs tried to reach, with the exact result, a count and the last time. The
-  list is read when you open it, come back to the window or select **Refresh**. This
-  needs Scuro v0.1.0-alpha.3. With an older one, the recently blocked sites are there.
-- The Network screen lists the same for all your running machines, with a filter for one
-  machine, and Home shows the last sites that were blocked or failed.
-- **Allow Read-Only** or **Allow Full Access** in the list of a machine gives access to one
-  blocked site. **Block** ends the access to an allowed one. A review shows what changes now
-  and at the next start. After a new rule, the list says if a new connection was seen.
-- Home and Machines can block the networking of all your machines, or pause them all, and
-  undo it. It shows what you asked for, what the administrator of the host holds, and
-  why something stays blocked. This also needs Scuro v0.1.0-alpha.3.
-- **Clone Machine** saves a stopped copy of a machine with its saved policy and image, and
-  new storage. A review shows the access of the copy and the SSH keys that it accepts
-  too. This also needs Scuro v0.1.0-alpha.3.
-- When the administrator limits the vCPUs or the memory of all machines together, Home
-  and Machines show how much of each limit is in use.
+- **Network activity.** The details of a running machine have a new tab, **Network Activity**. It
+  lists the sites that programs in the machine tried to reach, with the result, the number of
+  attempts and the time of the last attempt. The list updates when the tab is opened, when the
+  window gets the focus, and with **Refresh**. Requires Scuro v0.1.0-alpha.3. With an older
+  version, the tab shows only the sites that were blocked recently.
+- The Network screen combines these lists for all running machines of the user and can filter them
+  by machine. Home shows the most recent connections that were blocked or failed.
+- **Access to a single site.** In the list of a machine, **Allow Read-Only** and **Allow Full
+  Access** allow a blocked site, and **Block** blocks an allowed site. Previously, this required a
+  change to the policy. A review lists the changes that take effect immediately and the changes
+  that take effect at the next start. After a site is allowed, the list reports whether the
+  machine has connected to it.
+- **Network block and pause for all machines.** Home and Machines have new controls that block the
+  network of all machines of the user, or pause these machines, and that reverse either action.
+  Root can also block or pause all machines on the host with `sudo scuro control`. When such a
+  block remains active, Desktop shows the reason. Requires Scuro v0.1.0-alpha.3.
+- **Clone Machine** creates a stopped copy of a machine with the same policy and image, and with
+  new, empty storage. Previously, this required a terminal. A review lists the access of the copy
+  and the SSH keys that it accepts. Requires Scuro v0.1.0-alpha.3.
+- **Host limits.** The command `scuro limits set` limits the total CPU and memory that all
+  machines on a host can use. If a limit is set, Home and Machines now show how much of it is in
+  use.
 
 ## v0.1.0-alpha.2
 
-- The check of the measured boot lists its parts: the record of the virtual TPM, the
-  image, and the kernel, policy and key exchange in use. This needs Scuro
-  v0.1.0-alpha.2.
-- **Open Logs** goes on with new text until the machine stops. This also needs Scuro
-  v0.1.0-alpha.2.
-- **New Machine** and **Edit Policy** can give a machine full access to any website. The
-  review says that the machine can send data to any site. It is never the default, and
-  it does not open the local network. Rules of the policy for the host and other machines
-  stay as they are. This also needs Scuro v0.1.0-alpha.2.
-- On Windows, the selected WSL distribution and its machines keep running while the
-  desktop is open. Before, Windows stopped them soon after the last terminal closed.
-  If machines run when you close the desktop, it can keep them running or stop them.
+- **Detailed boot verification.** Desktop can verify that a machine booted the correct image. It
+  now reports separate results for the virtual TPM, the image, the kernel, the policy and the key
+  exchange. Previously, it reported a single result, so a failed check did not show which part was
+  wrong. Requires Scuro v0.1.0-alpha.2.
+- **Open Logs** now displays new lines until the machine stops. Previously, it displayed only the
+  lines that existed when the log was opened. Requires Scuro v0.1.0-alpha.2.
+- **Full Internet access.** **New Machine** and **Edit Policy** have a new option that allows a
+  machine to connect to any public site. Previously, a policy had to list each site. The option is
+  off by default. The review displays a warning, because programs in the machine can then send
+  data to any public site. The option does not include the local network, and the rules for the
+  host and for other machines do not change. Requires Scuro v0.1.0-alpha.2.
+- On Windows, machines now continue to run while Desktop is open. Previously, Windows shut down
+  the WSL distribution and all machines in it shortly after the last terminal was closed. When
+  Desktop is closed while machines are running, it now asks whether to keep them running or stop
+  them.
 
 ## v0.1.0-alpha.1
 
-This is the first preview. Use it with Scuro v0.1.0-alpha.1.
+This is the first preview. It requires Scuro v0.1.0-alpha.1.
 
-- Create a machine from the default settings, a listed policy or a policy file.
-  Review the image, resources and access first, then start it and open a terminal
-  when SSH responds.
-- Start, stop, restart, pause and resume a machine, change its label, copy files
-  to or from it, and remove it. A change is refused if the machine was replaced
-  after you opened it.
-- Check that a port of a machine responds and that its measured boot is correct.
-  Open its logs, or the console of an imported machine, in a terminal.
-- Add and stop forwards from the host to a port in a machine.
-- Review a policy, compare it with a machine, edit its common rules and apply
-  exactly the changes on screen.
-- Create projects, add and connect machines, and see why a check fails.
-- Save the policy of a machine to a file, and start another machine from it.
-- See routes, host access, forwards, images, kernels, vaults, disks, GPUs and
-  the checks of the host. Delete a vault, a disk or an image after a review, or
-  all images that cannot start.
-- See which kernels, images and machines are older than the installed Scuro, and
-  open the upgrade in a terminal.
-- See the hosts that this one is paired with, check that one responds, and allow a
-  connection to or from a machine there. Peers are experimental in Scuro.
-- Find machines, projects, routes, screens and actions with Ctrl+K.
-- Choose the WSL2 distribution on Windows. Every command uses that distribution
-  and account.
-- Packages for Debian, Ubuntu, Fedora and Arch, an archive for other Linux
-  distributions and a ZIP file for Windows.
+- A machine can be created from the default settings, a saved policy or a policy file. A review
+  lists the image, the resources and the access rules before the machine is created. Desktop then
+  starts the machine and opens a terminal as soon as SSH responds.
+- Machines can be started, stopped, restarted, paused, resumed and removed, and their labels can
+  be changed. Files can be copied to and from a machine. Desktop refuses an action if the machine
+  was replaced by another one with the same name.
+- Desktop checks whether a port of a machine responds, and verifies that the machine booted the
+  correct image. It also opens the log of a machine, and the console of an imported machine, in a
+  terminal.
+- Ports of a machine can be forwarded to the host.
+- Policies can be reviewed, compared with a machine and edited. Desktop applies exactly the
+  changes that were reviewed.
+- Machines can be grouped in projects and connected to each other. Desktop shows the reason if a
+  check of a project fails.
+- The policy of a machine can be saved to a file and used to create another machine.
+- Desktop lists the routes, access to the host, port forwards, images, kernels, vaults, disks,
+  GPUs and host checks. Vaults, disks and images can be deleted after a review. One action deletes
+  all images that can no longer start.
+- Desktop lists the kernels, images and machines that are older than the installed version of
+  Scuro, and opens the upgrade in a terminal.
+- Desktop lists the hosts that are paired with this host, tests the connection to them, and can
+  allow connections between machines on different hosts. Pairing hosts is an experimental function
+  of Scuro.
+- Ctrl+K searches for machines, projects, routes, screens and actions.
+- On Windows, the WSL2 distribution that contains Scuro can be selected. All commands then run in
+  that distribution.
+- Packages are available for Debian, Ubuntu, Fedora and Arch Linux, with an archive for other
+  Linux distributions and a ZIP file for Windows.
 
 Known limits:
 
-- Windows is experimental, and no program has a signature.
-- A machine cannot be cloned here. Use `scuro clone` in a terminal.
-- Without a systemd user session on Linux, a read is partial and the reason for
-  the forwards is only `exit status 1`.
-- Only NVIDIA GPUs of the Turing generation (GTX 16, RTX 20) or newer can go to a
-  machine, and only on a Linux host. Machines without a GPU run on any host.
-- The [platform checks](docs/platform-checks.md) list what is not tested yet.
+- The Windows version is experimental, and its programs are not code-signed.
+- Desktop cannot clone a machine. The command `scuro clone` does this in a terminal.
+- On a Linux system without a systemd user session, Desktop cannot list the port forwards. It
+  shows the error `exit status 1` without the actual cause.
+- GPU passthrough requires a Linux host and an NVIDIA GPU of the Turing generation (GTX 16, RTX
+  20) or newer. Machines without a GPU run on any supported host.
+- The [platform checks](docs/platform-checks.md) list what has not been tested yet.

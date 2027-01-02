@@ -1,8 +1,8 @@
 # Architecture
 
-The desktop is an optional client. The installed Scuro CLI is the boundary
-between the desktop and the engine. There are no imports of Scuro internals,
-direct connections to its daemon or changes to its storage.
+Desktop is an optional client for Scuro. It uses only the commands of the installed
+Scuro CLI. It does not import internal packages of Scuro, connect to its daemon
+directly or change its storage.
 
 ## One refresh
 

@@ -129,7 +129,7 @@
           <div class="dialog-body">
             <p>This version of Scuro cannot apply a review from Desktop. Update Scuro, or continue in a terminal. Scuro compares again there and asks before a change that can add access.
               <strong>If the change only removes access, Scuro applies it without a question.</strong>
-              {comparison.live ? 'Open connections that the new rules deny are closed.' : ''}</p>
+              {comparison.live ? 'Open connections that are no longer allowed are closed.' : ''}</p>
             <div class="actions"><button onclick={terminal}><Icon name="Terminal" size={16}/>Apply in Terminal</button></div>
           </div>
         {/if}

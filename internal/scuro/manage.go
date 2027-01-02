@@ -287,9 +287,9 @@ func (c scope) review(r ProjectReview) ProjectReview {
 		}
 		for _, part := range x.Unknown {
 			text := map[displayText]displayText{
-				"files":   "Scuro cannot list the folder of the project, so the folder stays.",
+				"files":   "Scuro cannot list the directory of the project, so the directory is kept.",
 				"members": "Scuro cannot read the project file, so its members are not known.",
-				"access":  "Scuro cannot read every policy, so more access can stay.",
+				"access":  "Scuro cannot read every policy, so the machines can keep more access than listed.",
 			}[part]
 			if text == "" {
 				text = "Scuro could not read this: " + part + "."
@@ -460,7 +460,7 @@ func (r ProjectReview) success(x projectReply) string {
 	}
 	message := "The project " + project + " was deleted. Its machines and their policies were not changed."
 	if !x.Deleted.Folder {
-		message += " Its folder stays, with the other files."
+		message += " Its directory and the other files in it are kept."
 	}
 	return message
 }

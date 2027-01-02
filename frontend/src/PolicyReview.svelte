@@ -36,7 +36,7 @@
       {:else if review.live_only}The rule takes effect at once and ends when the machine stops.
       {:else if review.rule && review.now?.length}The rule takes effect at once and stays after a restart. Other changes that wait for the next start stay as they are.
       {:else if review.rule}The rule is saved for the next start. Other changes that wait for it stay as they are.
-      {:else if review.now?.length}The new rules take effect at once and stay after a restart. Open connections that they deny are closed.
+      {:else if review.now?.length}The new rules take effect at once and stay after a restart. Open connections that are no longer allowed are closed.
       {:else}The rules of the running machine do not change. Its next start uses this policy.{/if}
       {#if review.only_removes}<strong>These changes only remove access.</strong>{/if}
     </p>

@@ -83,16 +83,16 @@ type NetworkEvent struct {
 var netResults = map[string][2]string{
 	"opened": {"Allowed"},
 
-	"address_not_allowed":         {"Address not allowed", "The program used an IP address that no rule has."},
+	"address_not_allowed":         {"Address not allowed", "The program used an IP address that no rule allows."},
 	"budget_unknown":              {"Data budget unknown", "The service restarted during a budget period."},
 	"budget_used":                 {"Data budget used up"},
 	"inspection_off":              {"Inspection is off", "Read-only rules do not work on this host now."},
 	"name_not_allowed":            {"Name not allowed", "The text is not a valid name, so Scuro did not keep it."},
-	"networking_blocked":          {"Networking blocked by host controls"},
+	"networking_blocked":          {"Network block is active"},
 	"no_rule":                     {"No rule for this destination"},
 	"port_blocked":                {"Port always blocked", "The machine cannot use another DNS server. No rule can open this port."},
-	"port_not_in_rule":            {"Port not in the rule", "A rule has this name with other ports."},
-	"resolves_to_blocked_address": {"Name leads to a blocked address", "A public name with a private address."},
+	"port_not_in_rule":            {"Port not in the rule", "A rule allows this name only on other ports."},
+	"resolves_to_blocked_address": {"Name resolves to a blocked address", "The public name resolves to a private address."},
 
 	"connect_failed":   {"Could not connect", "The policy allows it, but the site did not answer."},
 	"guest_tls_failed": {"TLS failed in the machine", "The program does not accept the certificate of Scuro, which read-only access needs."},
@@ -243,7 +243,7 @@ func (c scope) offer(id identity, rows []NetworkActivityRow, sites map[string]si
 			}
 		}
 		if r.Block && known && !allowed {
-			r.Note = "The policy does not allow this any more."
+			r.Note = "The policy no longer allows this."
 		}
 		r.Full = r.Full && known && !full
 		r.Block = r.Block && allowed
@@ -320,7 +320,7 @@ func (c scope) reviewSite(at site, block bool) Comparison {
 	network := doc["network"].(map[string]any)
 	wide, changed := at.close(network, !block)
 	if block && !changed {
-		return Comparison{Error: "The policy does not allow this site any more. Refresh the network activity."}
+		return Comparison{Error: "The policy no longer allows this site. Refresh the network activity."}
 	}
 	if !block {
 		entry, problem := NewInternet{Host: at.host, Ports: strconv.Itoa(at.port)}.rule(d.CanFull)

@@ -11,13 +11,13 @@ const controlJSON = "control.json"
 
 // Controls are the holds on all running machines of this account. What the
 // account asked for and what is in force are separate, because the
-// administrator of the host can hold them too.
+// root user of the host can hold them too.
 type Controls struct {
 	Network  bool `json:"network"`  // this account blocked networking
 	Machines bool `json:"machines"` // this account paused its machines
 	// Releasing: a resume did not finish. Networking stays blocked.
 	Releasing    bool `json:"releasing"`
-	HostNetwork  bool `json:"host_network"` // the administrator did
+	HostNetwork  bool `json:"host_network"` // root did
 	HostMachines bool `json:"host_machines"`
 	Blocked      bool `json:"blocked"` // networking is blocked now, for any reason
 	// Fixed: Scuro cannot keep a change, so it accepts none.
@@ -81,10 +81,10 @@ type control struct {
 }
 
 var controlActions = map[string]control{
-	"block":   {[]string{"control", "network", "block"}, "network-block", "The networking of your machines is blocked."},
-	"restore": {[]string{"control", "network", "restore"}, "network-restore", "Your block of the networking ended."},
+	"block":   {[]string{"control", "network", "block"}, "network-block", "The network of your machines is blocked."},
+	"restore": {[]string{"control", "network", "restore"}, "network-restore", "Your network block ended."},
 	"pause":   {[]string{"control", "vms", "pause"}, "vms-pause", "Your machines are paused."},
-	"resume":  {[]string{"control", "vms", "resume"}, "vms-resume", "Your pause of the machines ended."},
+	"resume":  {[]string{"control", "vms", "resume"}, "vms-resume", "Your machines are no longer paused."},
 }
 
 // Control blocks or restores the networking of all machines of this account,
@@ -125,7 +125,7 @@ func (what control) outcome(r result) Outcome {
 	if !*reply.Complete {
 		message := "The change is not complete. "
 		if *now.Blocked {
-			message += "Networking stays blocked. "
+			message += "The network stays blocked. "
 		}
 		return Outcome{Status: partial, Message: message + r.failure()}
 	}
@@ -138,11 +138,11 @@ func (what control) outcome(r result) Outcome {
 	}
 	switch {
 	case what.id == "network-restore" && *now.Blocked:
-		message += " Networking is still blocked, because " + map[bool]string{true: "the administrator of this host holds it.", false: "the machines are paused."}[now.HostNetwork || now.HostVMs]
+		message += " The network is still blocked, because " + map[bool]string{true: "root blocked the network or paused all machines on this host.", false: "the machines are paused."}[now.HostNetwork || now.HostVMs]
 	case what.id == "vms-resume" && now.HostVMs:
-		message += " The administrator of this host still holds the machines."
+		message += " They cannot run yet, because root paused all machines on this host."
 	case what.id == "vms-resume" && paused != 0:
-		message += " Machines that were paused before stay paused."
+		message += " Machines that were already paused stay paused."
 	}
 	return Outcome{Status: done, Message: message}
 }

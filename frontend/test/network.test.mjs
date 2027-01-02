@@ -73,7 +73,7 @@ test('a refused site gets a reviewed rule, and the record shows a new connection
   await review.waitFor()
   assert.equal(await dialog.getByRole('button', { name: /^Allow / }).count(), 2)
   await review.click()
-  await dialog.getByText('Scuro has not looked up this name').waitFor()
+  await dialog.getByText('Scuro does not verify who operates this site').waitFor()
   await dialog.getByText('None. The next start already allows this.').waitFor()
   await dialog.getByText('Other changes that wait for the next start stay as they are.').waitFor()
   await button('Cancel').click()

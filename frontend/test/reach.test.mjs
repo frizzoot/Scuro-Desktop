@@ -117,7 +117,7 @@ test('A forward is added and stopped after one question', async t => {
   // SSH has a terminal, and the other machines do not run.
   assert.deepEqual(await dialog.getByRole('combobox', { name: /^Machine/ }).locator('option').allInnerTexts(), ['Development'])
   assert.deepEqual(await dialog.getByLabel('Port in the Machine').locator('option').allInnerTexts(), ['8080'])
-  await dialog.getByText('A browser cannot send it.').waitFor()
+  await dialog.getByText('A browser cannot send this key.').waitFor()
   await dialog.getByText('continues after you close Desktop').waitFor()
   const local = dialog.getByLabel('Port on This Host')
   await local.fill('80')
