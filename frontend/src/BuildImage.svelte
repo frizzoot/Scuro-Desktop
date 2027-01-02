@@ -252,7 +252,7 @@
           {#if !canBuild && !busy && !problem}
             <div class="notice warning">
               <strong>Preview only</strong>
-              <p>This version of Scuro supports build previews, but does not advertise the isolated builder backend yet. Update Scuro to build images from Desktop.</p>
+              <p>This version of Scuro can preview a build, but cannot run it in the isolated builder. Update Scuro to build images from Desktop.</p>
             </div>
           {/if}
         </div>
@@ -333,7 +333,7 @@
         {#if !review.signing.trusted_for_name}
           <div class="notice warning" role="alert">
             <strong>Signing key is not trusted for {review.name}</strong>
-            <p>{review.key_status?.action || 'Enroll your local signing key for this image name before building and installing.'}</p>
+            <p>{review.key_status?.action || 'The host must trust your signing key for this image name before the build.'}</p>
             {#if review.key_status?.next_command || review.signing.enroll_hint}
               <CopyText text={review.key_status?.next_command || review.signing.enroll_hint} what="Command" />
             {/if}
@@ -356,13 +356,13 @@
           <div class="notice" role="status">
             <strong>{buildOutcome === 'installed' ? 'Image ' + review.name + ' is installed' : buildOutcome === 'updated' ? 'Image ' + review.name + ' was updated' : 'Build opened in a terminal'}</strong>
             <p>{buildOutcome === 'installed'
-              ? 'Scuro Desktop sees the new image. You can create a machine with it now.'
+              ? 'The new image is installed. You can now create a machine from it.'
               : restartable ? restart!.label + ' keeps the old build until you restart it.'
               : buildOutcome === 'updated'
-                ? 'Scuro Desktop sees an updated build of this image. You can create a machine with it now. A machine that runs keeps the old build until you restart it.'
+                ? 'The new build of this image is installed. You can now create a machine from it. A running machine keeps the old build until you restart it.'
                 : buildOutcome === 'existing'
                   ? 'An image with this name is already installed. Check the terminal for the rebuild result.'
-                  : 'Watch build progress in the terminal, enter your password when asked to install, then click Refresh Images when it finishes.'}</p>
+                  : 'The terminal shows the progress and asks for your password before the installation. Select Refresh Images when the build is complete.'}</p>
             <div class="actions">
               <button type="button" disabled={refreshing} onclick={refreshImages}><Icon name="Refresh" size={16}/>{refreshing ? 'Refreshing…' : 'Refresh Images'}</button>
               {#if restartable}

@@ -382,12 +382,12 @@ func (c scope) applied(reviewed Comparison, r result) Outcome {
 		}
 		switch {
 		case r.exit == 1 && *reply.Live && reply.SaveFailed && reviewed.src.read != "":
-			return Outcome{Status: partial, Message: "The new rule of " + id.label + " is in force, but Scuro could not save it for the next start." +
+			return Outcome{Status: partial, Message: "The new rule of " + id.label + " is active, but Scuro could not save it for the next start." +
 				" The saved policy did not change. Check the host, then refresh the network activity and review the rule again.", Name: id.name}
 		case r.exit == 0 && reviewed.LiveOnly:
-			return Outcome{Status: done, Message: "The new rule of " + id.label + " is in force until the machine stops. Scuro cannot save it for the next start.", Name: id.name}
+			return Outcome{Status: done, Message: "The new rule of " + id.label + " is active until the machine stops. Scuro cannot save it for the next start.", Name: id.name}
 		case r.exit == 1 && *reply.Live && reply.SaveFailed:
-			return Outcome{Status: partial, Message: "The new network rules of " + id.label + " are in force, but Scuro could not save them." + closed +
+			return Outcome{Status: partial, Message: "The new network rules of " + id.label + " are active, but Scuro could not save them." + closed +
 				" A restart brings back the policy that was saved before. Check the host, then apply the policy again.", Name: id.name}
 		case r.exit != 0 || reply.SaveFailed:
 		case !*reply.Live:
@@ -395,9 +395,9 @@ func (c scope) applied(reviewed Comparison, r result) Outcome {
 		case len(reply.Changes) == 0 && reviewed.src.read != "":
 			return Outcome{Status: done, Message: "The rule is saved for the next start of " + id.label + ".", Name: id.name}
 		case len(reply.Changes) == 0:
-			return Outcome{Status: done, Message: "The rules in force are saved for the next start of " + id.label + ".", Name: id.name}
+			return Outcome{Status: done, Message: "The active rules are saved for the next start of " + id.label + ".", Name: id.name}
 		default:
-			return Outcome{Status: done, Message: "The new network rules of " + id.label + " are in force and saved." + closed, Name: id.name}
+			return Outcome{Status: done, Message: "The new network rules of " + id.label + " are active and saved." + closed, Name: id.name}
 		}
 	}
 	reason := " " + r.failure()

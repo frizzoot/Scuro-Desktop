@@ -447,7 +447,7 @@ func (s *Session) PreviewBuild(q BuildRequest) BuildPreview {
 func readHostLimits(c scope) (*Limits, string) {
 	r := c.read("limits", "show", "-json")
 	if r.problem != "" || r.exit != 0 {
-		return nil, "Could not read current host resource limits. Scuro still enforces them when the builder starts."
+		return nil, "Desktop could not read the limits of this host. Scuro checks them again when the builder starts."
 	}
 	var reply struct {
 		Schema             int     `json:"schema_version"`
@@ -459,7 +459,7 @@ func readHostLimits(c scope) (*Limits, string) {
 	if json.Unmarshal(r.stdout, &reply) != nil || reply.Schema != 1 ||
 		reply.VCPULimit == nil || reply.MemoryMiBLimit == nil ||
 		reply.VCPUsAllocated == nil || reply.MemoryMiBAllocated == nil {
-		return nil, "Host resource limits reply was unreadable. Scuro still enforces them when the builder starts."
+		return nil, "Desktop could not read the limits of this host. Scuro checks them again when the builder starts."
 	}
 	return &Limits{
 		VCPULimit:          *reply.VCPULimit,
@@ -476,12 +476,12 @@ func builderShortfall(l *Limits, vm *BuilderVMResources) []displayText {
 	out := []displayText{}
 	if l.VCPULimit > 0 && vm.VCPUs > 0 && l.VCPUsAllocated+uint64(vm.VCPUs) > l.VCPULimit {
 		out = append(out, displayText(fmt.Sprintf(
-			"Host vCPU limit would be exceeded: the builder VM needs %d vCPUs, and %d of %d vCPUs are already in use.",
+			"The builder VM would exceed the vCPU limit of this host: it needs %d vCPUs, and %d of %d vCPUs are already in use.",
 			vm.VCPUs, l.VCPUsAllocated, l.VCPULimit)))
 	}
 	if l.MemoryMiBLimit > 0 && vm.MemoryMiB > 0 && l.MemoryMiBAllocated+uint64(vm.MemoryMiB) > l.MemoryMiBLimit {
 		out = append(out, displayText(fmt.Sprintf(
-			"Host memory limit would be exceeded: the builder VM needs %d MiB, and %d of %d MiB are already in use.",
+			"The builder VM would exceed the memory limit of this host: it needs %d MiB, and %d of %d MiB are already in use.",
 			vm.MemoryMiB, l.MemoryMiBAllocated, l.MemoryMiBLimit)))
 	}
 	return out

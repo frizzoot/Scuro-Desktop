@@ -30,7 +30,7 @@ type Part struct {
 // portAnswers are the codes of scuro forward check.
 var portAnswers = map[string]string{
 	"ok":                  "A program in the machine accepted the connection.",
-	"denied":              "Scuro refused the connection. The rules in force do not open this port to the host.",
+	"denied":              "Scuro refused the connection. The active rules do not allow the host to connect to this port.",
 	"connect_failed":      "The machine did not answer. It can still be starting.",
 	"service_unavailable": "No program in the machine accepted the connection. Start the service, then check again.",
 	"unconfirmed":         "The machine did not confirm the result. Check the service in the machine.",

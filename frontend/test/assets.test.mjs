@@ -296,7 +296,7 @@ test('Vault verification explains a wrong key and confirms a matching one', asyn
   await button('Verify Backup').click()
   const dialog = page.getByRole('dialog', { name: 'Verify Backup' })
   await dialog.getByText('\\\\wsl.localhost\\Debian\\home', { exact: true }).waitFor()
-  await dialog.getByRole('button', { name: 'Copy WSL folder path' }).waitFor()
+  await dialog.getByRole('button', { name: 'Copy WSL directory path' }).waitFor()
   const chooseArchive = dialog.getByRole('button', { name: 'Choose Archive' })
   const chooseKey = dialog.getByRole('button', { name: 'Choose Private Key' })
   const verify = dialog.getByRole('button', { name: 'Verify Backup' })
@@ -356,7 +356,7 @@ test('Build Image handles rebuild identity, capacity re-check, and missing kerne
   await page.evaluate(() => {
     // Pre-existing workbench image installed before rebuild.
     window.reply.inventory.images.push({ ref: 'image-old', keep: '', name: 'workbench', tier: 'native', release: 1, error: '', owner: 'dev', stored_bytes: 120 * 1048576 })
-    window.shortfall = ['Host vCPU limit would be exceeded: the builder VM needs 2 vCPUs, and 4 of 4 vCPUs are already in use.']
+    window.shortfall = ['The builder VM would exceed the vCPU limit of this host: it needs 2 vCPUs, and 4 of 4 vCPUs are already in use.']
     window.kernelMissing = false
     window.seq = 0
     window.answers.BuildRecipes = () => ({

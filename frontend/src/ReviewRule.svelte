@@ -44,17 +44,17 @@
 </dl>
 <div class="dialog-body">
   {#if action === 'block'}
-  <p>Programs in the machine can then not connect to port {port} of this site. Open connections that become denied are closed.</p>
+  <p>Programs in the machine can then not connect to port {port} of this site. Open connections that are no longer allowed are closed.</p>
   {#if review?.wide?.length}<div class="notice warning"><strong>This affects more than this site</strong>
     <p>This also removes access to port {port} for {review.wide.map(others).join(', and for ')}.</p></div>{/if}
   {:else}
-  <p>Scuro has not looked up this name. Check that it is the site that you want.</p>
+  <p>Scuro does not verify who operates this site. Check that the name is correct.</p>
   {#if action === 'full'}<p>Programs in the machine can then send any data to this site on port {port}.</p>
   {:else}<p>Programs in the machine can then read from this site. They can still send data to it in web addresses and headers.
     A git clone over HTTPS and most APIs need full access, which <b>Edit Policy</b> can give.</p>{/if}
   {/if}
   {#if review?.replaces_saved}<div class="notice warning"><strong>This replaces changes that wait for the next start</strong>
-    <p>The policy saved for the next start is different. This change starts from the rules in force and replaces it.</p></div>{/if}
+    <p>The policy saved for the next start is different. This change starts from the active rules and replaces the saved policy.</p></div>{/if}
 </div>
 {#if !review}
   <p class="empty" role="status" aria-busy="true">Reading the review…</p>

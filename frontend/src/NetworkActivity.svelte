@@ -75,7 +75,7 @@
     const later = mark.unsaved ? ' Applied now · Not saved for next start.' : ''
     if (mark.action === 'block') return read === mark.read ? { tone: 'ok', text: 'Site blocked', more: 'Scuro refuses new connections to it.' + later } : undefined
     const unknown = { tone: 'warning', text: 'Result unknown', more: 'The record does not cover the time since the review. Check your program.' }
-    if (read === mark.read) return { tone: 'ok', text: 'Rule in force', more: 'Try again in the machine. The list is read again when you come back.' + later }
+    if (read === mark.read) return { tone: 'ok', text: 'Rule active', more: 'Try again in the machine. The list is read again when you come back.' + later }
     if (!mark.epoch || read.epoch !== mark.epoch) return unknown
     const newer = read.rows?.filter(r => r.site === mark.site && r.seq > mark.seq) ?? []
     if (newer.some(r => r.tone === 'ok')) return { tone: 'ok', text: 'New connection observed', more: 'Check your program to see if it has what it needs.' }

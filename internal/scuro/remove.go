@@ -135,7 +135,7 @@ func (s *Session) Remove(token string) Outcome {
 		if !s.keepRemoval(c, &again) {
 			return refuse(&Problem{kindRetry, "Another host was selected."})
 		}
-		return Outcome{Status: changed, Message: "What stays changed since the review. Review it again.", Name: id.name, Removal: &again}
+		return Outcome{Status: changed, Message: "The review is out of date, because the storage, the rules or the projects changed. Review the removal again.", Name: id.name, Removal: &again}
 	}
 	s.mu.Lock()
 	if s.removing != nil && s.removing.Token == token {

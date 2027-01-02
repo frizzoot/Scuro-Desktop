@@ -9,10 +9,10 @@ You need:
 
 To start:
 1. Run `scuro doctor` in a terminal. It must work without sudo.
-2. Run `./scuro-desktop` in this folder. Do not run it as root.
+2. Run `./scuro-desktop` in this directory. Do not run it as root.
 
-To remove Desktop, delete this folder. Your machines, vaults, policies and the
-Scuro installation stay. Desktop keeps its settings in these folders, which you
+To remove Desktop, delete this directory. Your machines, vaults, policies and the
+Scuro installation stay. Desktop keeps its settings in these directories, which you
 can also delete:
   ~/.config/scuro-desktop
   ~/.local/share/scuro-desktop

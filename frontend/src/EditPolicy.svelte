@@ -132,7 +132,7 @@
       <p>Make this change below if you want the connection. If the form does not have the setting, change the policy with <code>scuro policy save</code> and <code>scuro policy apply</code>.</p></div>
   {/if}
   {#if draft.saved_differs}
-    <div class="notice warning">The policy saved for the next start is different. This edit starts from the rules in force and replaces the saved policy.</div>
+    <div class="notice warning">The policy saved for the next start is different. This edit starts from the active rules and replaces the saved policy.</div>
   {/if}
   <form onsubmit={preview} aria-busy={reviewing}>
     <div class="columns">

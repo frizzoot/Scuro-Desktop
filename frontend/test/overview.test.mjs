@@ -669,7 +669,7 @@ test('review a policy, compare it with a machine and apply it', async t => {
   await button('Apply Now').dblclick()
   await dialog.getByText('Applying the policy to Development…').waitFor()
   assert.ok(await dialog.getByRole('combobox').isDisabled())
-  await page.evaluate(() => window.finish({ status: 'partial', message: 'The rules are in force, but Scuro could not save them.', name: 'dev', comparison: null }))
+  await page.evaluate(() => window.finish({ status: 'partial', message: 'The rules are active, but Scuro could not save them.', name: 'dev', comparison: null }))
   await dialog.getByRole('alert').getByText('could not save them').waitFor()
   assert.equal(await count('ApplyPolicy t-1'), 1)
   assert.equal(await count('ApplyPolicy t-2'), 1)
@@ -703,7 +703,7 @@ test('remove a stopped machine after a review', async t => {
     window.review = { error: '', token: 'r-1', label: 'Web Server', name: 'web', projects: ['work'], issues: [], vault_mib: 6144, disk_bytes: 0, rules: ['dev → web:443'], unknown: ['disks'] }
     window.answers.PreviewRemove = () => ({ ...window.review, error: 'web was replaced.' })
     window.answers.RemoveMachine = () => ({
-      status: 'changed', message: 'What stays changed since the review. Review it again.', name: 'web', plan: null,
+      status: 'changed', message: 'The review is out of date, because the storage, the rules or the projects changed. Review the removal again.', name: 'web', plan: null,
       removal: { ...window.review, token: 'r-2', vault_mib: 0, unknown: [] },
     })
   })
@@ -725,7 +725,7 @@ test('remove a stopped machine after a review', async t => {
 
   await button('Remove Machine').click()
   await review.getByRole('button', { name: 'Remove Machine' }).click()
-  await page.getByText(/What stays changed/).waitFor()
+  await page.getByText(/The review is out of date/).waitFor()
   await review.waitFor()
   assert.equal(await review.getByText('6 GiB').count(), 0)
   await page.evaluate(() => {
@@ -928,7 +928,7 @@ test('projects keep the reason for each result', async t => {
   // Only a VM that is listed leads to its details.
   await button('stack').click()
   for (const text of ['web does not serve port 5432', 'The project does not list this route.', 'policies/web.json', 'Not listed']) await dialog.getByText(text, { exact: true }).waitFor()
-  await dialog.getByText('but the policy turns them off').waitFor()
+  await dialog.getByText('but the policy does not allow them').waitFor()
   assert.equal(await dialog.locator('.name').count(), 1)
   await button('Development').last().click()
   await dialog.getByText('Hostname').waitFor()

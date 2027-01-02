@@ -75,12 +75,12 @@
 {/snippet}
 {#snippet machine()}
   {#if from}
-    <label class="field">File or Folder<input bind:value={file} placeholder={ssh ? '' : '/path/of/file'} maxlength="1024" autocomplete="off" spellcheck="false" readonly={running}></label>
-    <small>{ssh ? '~ is the home folder of your account in the machine. ' : ''}Treat files from a machine with care before you open them.</small>
+    <label class="field">File or Directory<input bind:value={file} placeholder={ssh ? '' : '/path/to/file'} maxlength="1024" autocomplete="off" spellcheck="false" readonly={running}></label>
+    <small>{ssh ? '~ is the home directory of your account in the machine. ' : ''}Treat files from a machine with care before you open them.</small>
   {:else}
-    <label class="field">Folder<input bind:value={folder} placeholder={ssh ? '' : '/path/of/folder'} maxlength="1024" autocomplete="off" spellcheck="false" readonly={running}></label>
-    <small>{ssh ? '~ is the home folder of your account in the machine. The files belong to that account.' : 'The files belong to the account that runs the programs of the machine. In a Debian machine, that is root.'}</small>
-    <small>A file with the same name in this folder is replaced.</small>
+    <label class="field">Directory<input bind:value={folder} placeholder={ssh ? '' : '/path/to/directory'} maxlength="1024" autocomplete="off" spellcheck="false" readonly={running}></label>
+    <small>{ssh ? '~ is the home directory of your account in the machine. The files belong to that account.' : 'The files belong to the account that runs the programs of the machine. In a Debian machine, that is root.'}</small>
+    <small>A file with the same name in this directory is replaced.</small>
   {/if}
 {/snippet}
 

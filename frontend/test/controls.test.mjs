@@ -25,13 +25,13 @@ test('all machines are paused and resumed after a question', async t => {
   await page.evaluate(free => {
     window.answers.ControlMachines = action => {
       window.reply.controls = action === 'pause' ? { ...free, machines: true, blocked: true, list: free.list.map(m => ({ ...m, state: 'paused', held: m.name === 'dev' })) } : free
-      return { status: 'done', message: action === 'pause' ? 'Your machines are paused.' : 'Your pause of the machines ended.', name: '' }
+      return { status: 'done', message: action === 'pause' ? 'Your machines are paused.' : 'Your machines are no longer paused.', name: '' }
     }
   }, free)
   await button('Pause All').click()
-  await dialog.getByText('This is not a backup or a snapshot.').waitFor()
+  await dialog.getByText('A pause is not a backup or a snapshot.').waitFor()
   await dialog.getByText('the 2 machines of this account').waitFor()
-  await dialog.getByText('Work that a graphics card already has can continue.').waitFor()
+  await dialog.getByText('A GPU can finish work that it has already received.').waitFor()
   assert.equal(await dialog.getByRole('button', { name: 'Cancel' }).evaluate(el => el === document.activeElement), true)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   assert.deepEqual(await calls(), [])
@@ -39,8 +39,8 @@ test('all machines are paused and resumed after a question', async t => {
   await button('Pause All').click()
   await dialog.getByRole('button', { name: 'Pause All' }).click()
   await page.getByText('Your machines are paused.').first().waitFor()
-  await box.getByText('You paused all machines. None can start. 2 of 2 are paused. 1 was paused by itself and stays paused.').waitFor()
-  await box.getByText('It stays blocked while the machines are held.').waitFor()
+  await box.getByText('You paused all machines. None can start. 2 of 2 are paused. 1 machine was already paused and stays paused.').waitFor()
+  await box.getByText('It stays blocked while the machines are paused.').waitFor()
   await button('Block Networking').waitFor() // a separate hold
   await button('Resume All').click()
   await dialog.getByRole('button', { name: 'Resume All' }).click()
@@ -51,15 +51,15 @@ test('all machines are paused and resumed after a question', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('what is asked for and what is in force are separate', async t => {
+test('what is asked for and what is active are separate', async t => {
   const { page, errors, box, button, show, calls } = await open(t, { ...free, host_network: true, host_machines: true, blocked: true })
   assert.equal(await button('Block Networking').isDisabled(), true)
   assert.equal(await button('Pause All').isDisabled(), true)
-  await box.getByText('The administrator of this host blocks it.').waitFor()
-  await box.getByText('The administrator of this host holds them.').waitFor()
+  await box.getByText('Root blocked it for all machines on this host.').waitFor()
+  await box.getByText('Root paused all machines on this host.').waitFor()
 
   await show({ ...free, network: true, host_network: true, blocked: true })
-  await box.getByText('You blocked it. The administrator of this host blocks it.').waitFor()
+  await box.getByText('You blocked it. Root blocked it for all machines on this host.').waitFor()
   assert.equal(await button('Restore Networking').isEnabled(), true)
 
   await show({ ...free, machines: true, releasing: true, blocked: true, list: [{ ...free.list[1], held: true, problem: 'QMP unavailable' }] })
@@ -120,7 +120,7 @@ test('machines that Scuro could not list are not counted as none', async t => {
   const { page, errors, box, button, dialog, show } = await open(t, { ...free, list: [], problem: 'Cannot inspect live VMs: timeout' })
   await box.getByText('Cannot inspect live VMs').waitFor()
   await button('Pause All').click()
-  await dialog.getByText('Scuro could not list them now.').waitFor()
+  await dialog.getByText('Scuro could not list the machines now.').waitFor()
   assert.equal(await dialog.getByText('0 machines').count(), 0)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await page.locator('dialog').waitFor({ state: 'detached' })
@@ -146,8 +146,8 @@ test('Machines has the same controls, for all machines and not only the listed o
   await show({ ...free, network: true, machines: true, blocked: true, host_network: true })
   await page.evaluate(free => { window.answers.ControlMachines = () => { window.reply.controls = { ...free, list: [] }; return { status: 'done', message: 'Your block ended.', name: '' } } }, free)
   await button('Restore Networking').click()
-  await dialog.getByText('stays blocked while the machines are held').waitFor()
-  await dialog.getByText('The administrator of this host blocks networking too').waitFor()
+  await dialog.getByText('stays blocked while the machines are paused').waitFor()
+  await dialog.getByText('Root also blocked the network of all machines on this host').waitFor()
   await dialog.getByRole('button', { name: 'Restore Networking' }).click()
   await page.locator('dialog').waitFor({ state: 'detached' })
   await box.waitFor({ state: 'detached' })

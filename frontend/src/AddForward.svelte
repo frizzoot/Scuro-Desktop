@@ -49,7 +49,7 @@
           {#each ports as p}<option value={p}>{p}</option>{/each}
         </select></label>
       <label class="field">Port on This Host<input type="number" min={lowest} max="65535" step="1" required bind:value={local} readonly={busy}></label>
-      <p>Programs on this host reach the service at <code>127.0.0.1:{local ?? 'PORT'}</code>. The forward is for HTTP. Each request needs a key, which Scuro writes to a file. A browser cannot send it.</p>
+      <p>Programs on this host reach the service at <code>127.0.0.1:{local ?? 'PORT'}</code>. The forward supports only HTTP. Each request needs a key, which Scuro saves in a file. A browser cannot send this key.</p>
       <p>The forward continues after you close Desktop. It ends when you stop it or sign out of this host.</p>
     </div>
     <div class="actions sticky">

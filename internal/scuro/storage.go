@@ -87,7 +87,7 @@ func (r vaultRecord) storage() storage {
 	x := storage{kind: vaultKind, name: string(r.Name), id: r.ID, mib: r.Size, sealed: r.Mode == "sealed", image: r.Boot.Image, damaged: r.Error != ""}
 	switch {
 	case x.damaged:
-		x.keep = "Scuro reported a problem with this vault. Deleting it is not a repair, and it can still hold data."
+		x.keep = "Scuro reported a problem with this vault. It can still contain data, and deleting it does not solve the problem."
 	case r.InUse:
 		x.keep = "This vault is attached to a running machine. Stop the machine first."
 	case r.Busy:
@@ -100,7 +100,7 @@ func (r diskRecord) storage() storage {
 	x := storage{kind: diskKind, name: string(r.Name), id: r.ID, bytes: r.Bytes, image: r.Image, damaged: r.Unreadable}
 	switch {
 	case x.damaged:
-		x.keep = "Scuro cannot read the record of this disk. Deleting it is not a repair, and it can still hold data."
+		x.keep = "Scuro cannot read the record of this disk. It can still contain data, and deleting it does not solve the problem."
 	case r.InUse:
 		x.keep = "This disk is attached to a running machine. Stop the machine first."
 	}

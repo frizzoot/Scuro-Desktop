@@ -1,17 +1,17 @@
 # Platform checks
 
-This page records what was checked outside the automated tests, and what is
-still open. A preview for a platform needs the cases of that platform.
-A cross-build or a test with simulated replies does not show that a platform
-works. The [release steps](release.md#what-a-release-needs) use these results.
+This page records the manual tests, and the tests that have not been done yet.
+A preview for a platform requires the tests of that platform, because a
+successful build or a test with simulated replies does not prove that Desktop
+works there. The [release steps](release.md#what-a-release-needs) use these results.
 
 | Status | Meaning |
 | --- | --- |
-| Pass | The case ran on that platform with a real host. |
-| Stand-in | The real app and the real Scuro commands and service ran. A stand-in replaced the Scuro helper, so no VM ran. |
-| Part | Some of the case ran. The notes say what is open. |
-| Tests | Only the automated tests cover it. |
-| Not Run | There is no result. |
+| Pass | The test passed on that platform with a real host. |
+| Stand-in | The test passed with the real application, the Scuro commands and the daemon, but with a replacement for the Scuro helper, so no VM ran. |
+| Part | Only a part of the test was done. The notes describe what is missing. |
+| Tests | Only the automated tests cover this. No manual test was done. |
+| Not Run | The test has not been done yet. |
 
 ## Cases
 
@@ -51,9 +51,9 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 | N18. **Any Website, Full Access**: a new machine sends data to a site, the review names the risk, the local network stays blocked | Tests | Pass |
 | N19. WSL stops a distribution without a program: machines keep running while Desktop is open, then **Keep Running**, **Stop and Close** and **Cancel** | Does not apply | Pass |
 | N20. **Network Activity** of a machine, on the Network screen and on Home: a site is blocked, **Allow Read-Only**, the site opens, **Block** | Tests | Tests |
-| N21. Block the networking of all machines and pause them all, then undo it, also while the administrator holds it | Tests | Tests |
+| N21. Block the network of all machines and pause them all, then reverse both, also while a block or pause by root is active | Tests | Tests |
 | N22. **Clone Machine**: the review, the copy is stopped with empty storage, and it starts | Tests | Tests |
-| N23. The administrator sets a limit for all machines: Home and Machines show its use, and a start over it is refused | Tests | Tests |
+| N23. A limit for all machines is set with `scuro limits set`: Home and Machines show its use, and a start that would exceed it is refused | Tests | Tests |
 | N24. **Build Image**: a recipe and a `spec.json` file, a signing key that is not trusted yet, the build in a terminal, then **New Machine** with the image | Tests | Part |
 | N25. Back up a vault with its image build, cancel a backup, verify the file, and a wrong recovery key | Tests | Pass |
 | N26. **Home Panels**: change the order, hide a panel, choose a preset, collapse a section, restart Desktop | Tests | Pass |
@@ -62,8 +62,8 @@ v0.1.0-alpha.5 and ran on 2026-12-31 on Windows 11 with development versions.
 ### Notes for Linux
 
 - **N1.** Desktop named the cause each time, and **Refresh** recovered without a
-  restart. An account without permission to use Scuro sees the command for the
-  administrator.
+  restart. An account without permission to use Scuro gets the command that root
+  must run.
 - **N4.** The `.deb` ran in Ubuntu in WSL2, and its window opened on Windows 11. It
   created and started a real VM, and opened its terminal. A file in the VM was still
   there after a stop and a start. The same case in a Linux desktop session is open.

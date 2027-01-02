@@ -123,7 +123,7 @@ func TestProjectChanges(t *testing.T) {
 		t.Errorf("remove: %+v", r)
 	}
 	r = s.PreviewProject(ProjectRequest{Action: "delete", Ref: work})
-	if fmt.Sprint(r.Machines, r.Stays, r.Folder, r.Unknown) != "[web db] [web to db on port 5432 Host commands in db] true [Scuro cannot read every policy, so more access can stay.]" {
+	if fmt.Sprint(r.Machines, r.Stays, r.Folder, r.Unknown) != "[web db] [web to db on port 5432 Host commands in db] true [Scuro cannot read every policy, so the machines can keep more access than listed.]" {
 		t.Errorf("delete: %+v", r)
 	}
 }

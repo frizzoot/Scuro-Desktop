@@ -80,7 +80,7 @@
       {/each}
     </ol>
   {:else}
-    <p class="empty">No results yet. A change that you make in Desktop shows here after Scuro replies.</p>
+    <p class="empty">No results yet. Changes that you make in Desktop are listed here after Scuro replies.</p>
   {/if}
   <div class="actions sticky">
     <small>Desktop keeps the last {limit} results until you close it or change the host.</small>

@@ -168,7 +168,7 @@ func (c scope) copyWay(id identity, hostCommands bool) string {
 type CopyRequest struct {
 	Ref  string `json:"ref"`
 	From bool   `json:"from"` // from the machine to this PC
-	// Path is the folder in the machine that receives the files, or what to
+	// Path is the directory in the machine that receives the files, or what to
 	// copy from the machine.
 	Path string `json:"path"`
 	// Pick is the reference of what the user picked on this PC.
@@ -176,7 +176,7 @@ type CopyRequest struct {
 }
 
 // remotePath reads a path in the machine as the user typed it. Over SSH, a
-// path can start in the home folder of the account.
+// path can start in the home directory of the account.
 func remotePath(text, way string, from bool) (remote, problem string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -198,7 +198,7 @@ func remotePath(text, way string, from bool) (remote, problem string) {
 	}
 	text = path.Clean(text)
 	if from && slices.Contains([]string{"/", ".", ".."}, path.Base(text)) {
-		return "", "Enter the path of one file or folder in the machine."
+		return "", "Enter the path of one file or directory in the machine."
 	}
 	switch {
 	case text == ".":
@@ -207,7 +207,7 @@ func remotePath(text, way string, from bool) (remote, problem string) {
 		text = "./" + text
 	}
 	if !from && !strings.HasSuffix(text, "/") {
-		text += "/" // the files always go into a folder
+		text += "/" // the files always go into a directory
 	}
 	return text, ""
 }

@@ -1,59 +1,65 @@
 # Contributing to Scuro Desktop
 
-Read the [architecture](docs/architecture.md), [what is planned and left
-out](docs/roadmap.md) and the contributor agreement below. For a larger change,
-open an issue first. Keep each change small enough to test on its own.
+Read the [architecture](docs/architecture.md), the [roadmap](docs/roadmap.md) and the contributor
+agreement below first. For a larger change, open an issue before you start. Keep each change small
+enough to be tested separately.
 
 ## Build and check
 
-Follow the [setup instructions](README.md#build-from-source). Run `make check`
-after a change. It builds the interface, checks Svelte and TypeScript, checks Go
-formatting, runs vet and the Go tests, and checks the adapter with the race detector.
-The frontend build must run before a Go command that embeds the interface.
+Follow the [setup instructions](README.md#build-from-source), and run `make check` after each
+change. It builds the interface, checks Svelte and TypeScript, checks the Go formatting, runs vet
+and the Go tests, and tests the code that calls Scuro with the race detector. The interface must
+be built before any Go command that embeds it.
 
-Run `npm --prefix frontend test` after the build to check the interface. The
-test uses the installed Chromium browser at `/usr/bin/chromium`. To select a
-different executable, set `CHROMIUM` to its absolute path. The test uses a
-local fixture in place of the Wails binding. Keep test data out of the app.
+After the build, `npm --prefix frontend test` tests the interface. The test uses the Chromium
+browser at `/usr/bin/chromium`. To use another browser, set `CHROMIUM` to its absolute path. The
+test replaces the Wails binding with local test data. Keep test data out of the application
+itself.
 
-Build both targets with `make build` and `make windows`. `make packages` builds
-the [release files](docs/release.md) from a clean checkout.
+Build Desktop for both systems with `make build` and `make windows`. `make packages` builds the
+[release files](docs/release.md) from a clean checkout.
 
-After a change of `VERSION`, `icon/icon.ico` or `icon/winres.json`, run `make
-resources` and commit `rsrc_windows_amd64.syso`. Windows reads the icon, the
-version and the manifest of the program from it.
+After a change of `VERSION`, `icon/icon.ico` or `icon/winres.json`, run `make resources` and
+commit `rsrc_windows_amd64.syso`. Windows reads the icon, the version and the manifest of the
+program from this file.
 
-For a change to how the
-desktop calls Scuro, check the result on a test host. Compare **Machines** with
-`scuro ps -a -json`, the inventory with `scuro report -json`, **Host Checks** with `scuro doctor -json` and **Upgrades**
-with `scuro upgrade -check -json -offline` as the same user. Make a change in the CLI, select **Refresh**, then close the window and
-confirm that the VM state did not change.
+After a change to the code that calls Scuro, compare the screens with the output of Scuro on a
+test host, as the same user: **Machines** with `scuro ps -a -json`, the inventory with
+`scuro report -json`, **Host Checks** with `scuro doctor -json`, and **Upgrades** with
+`scuro upgrade -check -json -offline`. Then make a change on the command line and select
+**Refresh**. Finally, close the window and check that the state of the VM did not change.
 
-For a change to a machine operation, use a test VM. Create it, open a terminal
-and save a file in the home directory. Stop the VM, start it and read the file
-again. Restart it from the CLI while its details are open, and confirm that the
-desktop refuses an action on the old boot. Close the window during a start and
-confirm that the start continues.
+For a change to an operation on machines, use a test VM. Create it, open a terminal and save a
+file in the home directory. Stop and start the VM, and read the file again. Then restart it from
+the command line while its details are open, and check that Desktop refuses an action on the
+previous start. Close the window during a start, and check that the start continues.
 
-Repeat in WSL2 for Windows changes, with a distribution that is not the
-default. Record the versions and any checks you could not run.
+For Windows changes, repeat these tests in WSL2 with a distribution that is not the default.
+Record the versions, and each test that was not possible.
 
-For Windows title bar changes, check dragging, resizing, minimizing, maximizing,
-restoring and closing the app on Windows. Check the buttons before the host
-read finishes. The browser tests check the commands sent to Wails. Only a
-native test can confirm how Windows moves and resizes the window.
+For changes to the Windows title bar, test dragging, resizing, minimizing, maximizing, restoring
+and closing the window on Windows. Test the buttons also before the first refresh is complete. The
+browser tests check only the commands that are sent to Wails. Only a test on Windows can show how
+the window moves and changes its size.
 
 ## Code and writing
 
-- Put Go tests next to the code they check. Use synthetic data. Keep host paths,
-  account details, build output and credentials out of the repository.
-- Use one documented Scuro operation per action. Add a contract test for each
-  reply and each relevant exit status.
-- Use ASD-STE100 Issue 9 and the [Scuro glossary](https://github.com/frizzoot/Scuro/blob/main/docs/glossary.md).
-  Use Title Case for controls and sentence case for instructions. Spell commands
-  and options exactly. State the effect of each action and how to recover from a failure.
-- Use a sentence-case commit subject that says what changes. In the body, explain why.
-  Use your GitHub handle and GitHub noreply address. Keep personal details out of commits.
+- Put Go tests next to the code that they test, and use synthetic data. Keep host paths, account
+  details, build output and credentials out of the repository.
+- Use one documented Scuro operation for each action. Add a test for each reply and each relevant
+  exit status.
+- Write documentation, the changelog and pull requests in plain English. For each change, state
+  the previous behavior, the new behavior and why it matters to the user. Keep the texts in the
+  window short, and use the same term for the same thing everywhere, as in the [Scuro
+  glossary](https://github.com/frizzoot/Scuro/blob/main/docs/glossary.md). Use Title Case for
+  controls and sentence case for instructions. Write commands and options exactly as they are.
+  State the effect of each action and how to recover from an error.
+- Use the same Linux terms as Scuro. Write **directory** for a path on a Linux host, in a WSL
+  distribution or in a machine. Write **folder** only for a place that the user chooses on their own
+  computer, because Windows and macOS use this word in their dialogs.
+- Write a commit subject in sentence case that states what changes, and explain the reason in the
+  body. Use your GitHub user name and GitHub noreply address. Keep personal details out of
+  commits.
 
 ## Contributor License Agreement (CLA)
 

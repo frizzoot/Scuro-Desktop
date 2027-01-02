@@ -1,43 +1,40 @@
 # Scuro Desktop
 
-Scuro Desktop is the desktop application for
-[Scuro](https://github.com/frizzoot/Scuro), which runs work in small virtual
-machines with their own access rules. Create a machine, open its terminal and
-see what it can reach, without a list of commands to remember.
+Scuro Desktop is the graphical application for [Scuro](https://github.com/frizzoot/Scuro), which
+runs programs in small virtual machines (VMs) with their own access rules. Desktop creates and
+manages these machines in a window, without the command line.
 
 ![The Home screen with seven machines, three projects and the counts of the host](docs/images/home.webp)
 
-**This is a preview.** It runs on Linux and on Windows 11 with WSL2. Windows is
-experimental. The programs are not signed yet. The
-[platform checks](docs/platform-checks.md) list what was tested and what is open.
+**This is a preview.** It runs on Linux and on Windows 11 with WSL2. The Windows version is
+experimental, and its programs are not code-signed yet. The [platform
+checks](docs/platform-checks.md) list what was tested and what has not been tested yet.
 
 ## What it does
 
-- **Create and return.** A label is enough for a new Debian machine. Review what
-  Scuro will create, start it, and open a terminal when SSH responds.
-- **Show access.** See the sites, routes and ports of each machine, and why a
-  connection is blocked. Every change shows its result before you apply it.
-- **Group machines into projects.** Connect two members, and check that their
-  policies still allow what the project needs.
-- **Copy files** to and from a running machine.
-- **Manage storage.** Inspect vaults, disks and images, back up a sealed vault,
-  and delete storage after a review.
-- **Build images.** Review the packages, archives and kernel of an image, then
-  build it in a terminal.
-- **Show what is outdated.** After an upgrade of Scuro, see which kernels, images
-  and machines still use old versions, and open the upgrade in a terminal.
-- **Find anything** with Ctrl+K.
+- **Machine creation.** A new Debian machine needs only a label. A review lists what Scuro will
+  create. Desktop then starts the machine and opens a terminal as soon as SSH responds.
+- **Access rules.** Desktop lists the sites, routes and ports that each machine can use, and the
+  reason for each blocked connection. Every change to the rules is reviewed before it is applied.
+- **Projects.** A project groups machines and connects them to each other. Desktop checks that the
+  policies of the machines still allow what the project needs.
+- **File copies** to and from a running machine.
+- **Storage management.** Vaults, disks and images can be inspected and deleted, and sealed vaults
+  can be backed up.
+- **Image builds.** A review lists the packages, the Debian archives and the kernel of an image.
+  The build then runs in a terminal window.
+- **Upgrades.** After an upgrade of Scuro, Desktop lists the kernels, images and machines that
+  still use old versions, and opens the upgrade in a terminal.
+- **Search** for machines, projects, routes, screens and actions with Ctrl+K.
 
-Desktop uses only the public `scuro` commands. It has no service and makes no
-network connections of its own. Scuro and its terminal dashboard work the same
-with or without it.
+Desktop uses only the public `scuro` commands. It does not run a service and does not connect to
+the network itself. Scuro and its terminal dashboard do not depend on Desktop.
 
 ## Install
 
-You need an installed Scuro that your account can use. Desktop does not install
-Scuro or WSL. You do not need a GPU. On a Linux host, Scuro can give a machine an
-NVIDIA GPU of the Turing generation (GTX 16, RTX 20) or newer. It does not
-support other GPUs.
+Scuro must already be installed for the same user account, because Desktop does not install Scuro
+or WSL. A GPU is not required. On a Linux host, a machine can use an NVIDIA GPU of the Turing
+generation (GTX 16, RTX 20) or newer. Other GPUs are not supported.
 
 | System | Download |
 | --- | --- |
@@ -45,12 +42,11 @@ support other GPUs.
 | Debian 12 or later, Ubuntu 22.04 or later | `.deb` |
 | Fedora | `.rpm` |
 | Arch | `.pkg.tar.zst` |
-| Another Linux with glibc 2.34, GTK 3 and WebKitGTK 4.1 | `.tar.gz` |
+| Other distributions with glibc 2.34, GTK 3 and WebKitGTK 4.1 | `.tar.gz` |
 
-Take the file from the [releases](https://github.com/frizzoot/Scuro-Desktop/releases)
-and follow the [install guide](docs/install.md). It also covers the checksums,
-updates, removal and settings. You can also [build it from
-source](#build-from-source).
+Download the file from the [releases](https://github.com/frizzoot/Scuro-Desktop/releases) and
+follow the [install guide](docs/install.md). It also describes the checksums, updates, the removal
+and the settings. Desktop can also be [built from source](#build-from-source).
 
 ## Documentation
 
@@ -58,21 +54,21 @@ source](#build-from-source).
 - [User guide](docs/guide.md)
 - [Changes](CHANGELOG.md)
 - [Platform checks and known problems](docs/platform-checks.md)
-- [Architecture and command contracts](docs/architecture.md)
-- [What comes next, and what is left out](docs/roadmap.md)
+- [Architecture and the Scuro commands that Desktop uses](docs/architecture.md)
+- [Roadmap, and functions that are not planned](docs/roadmap.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## Build from source
 
-Use Linux with Go 1.27.5, Node.js 24, npm, Make, a C compiler and pkg-config. On
-Debian or Ubuntu, install the build dependencies with
+The build requires Linux with Go 1.27.5, Node.js 24, npm, Make, a C compiler and pkg-config. On
+Debian or Ubuntu, this command installs the other build dependencies:
 
 ```sh
 sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
 ```
 
-From the repository root, run
+Run these commands in the root directory of the repository:
 
 ```sh
 make setup
@@ -80,11 +76,10 @@ make build
 ./bin/scuro-desktop
 ```
 
-`make windows` builds `bin/scuro-desktop.exe` on the same system. Copy it to
-Windows and start it there. You can build and test without Scuro, KVM or a
-running machine.
+`make windows` builds `bin/scuro-desktop.exe` on the same system. Copy it to Windows to start it
+there. Building and testing Desktop does not require Scuro, KVM or a running machine.
 
 ## License
 
-Scuro Desktop has the [Apache License 2.0](LICENSE). Each release has the
-licenses of the code and fonts of others in `THIRD-PARTY-NOTICES.txt`.
+Scuro Desktop is available under the [Apache License 2.0](LICENSE). Each release contains the
+licenses of third-party code and fonts in `THIRD-PARTY-NOTICES.txt`.

@@ -204,7 +204,7 @@ export function ruleDetail(c: ProjectRule) {
   if (c.check === 'host_exec') {
     if (c.found === 'Unknown') return 'The policy cannot be read.'
     if (c.result !== 'Fail') return ''
-    return c.listed ? 'The project lists host commands, but the policy turns them off.' : 'The policy allows host commands, but the project does not list them.'
+    return c.listed ? 'The project lists host commands, but the policy does not allow them.' : 'The policy allows host commands, but the project does not list them.'
   }
   switch (c.found) {
     case 'Blocked': return c.note || 'The policies do not agree.'
@@ -293,7 +293,7 @@ export interface Controls {
   network: boolean // this account asked for it
   machines: boolean
   releasing: boolean // a resume did not finish
-  host_network: boolean // the administrator asked for it
+  host_network: boolean // root asked for it
   host_machines: boolean
   blocked: boolean // networking is blocked now, for any reason
   fixed: boolean // Scuro accepts no change
@@ -501,7 +501,7 @@ export const held = (data: Overview) => {
   return c ? !!(c.problem || c.blocked || c.network || c.machines || c.releasing || c.host_network || c.host_machines || c.list?.some(m => m.problem)) : !!data.controlError
 }
 
-// The place in the record when a reviewed rule was in force.
+// The place in the record when a reviewed rule became active.
 export interface Mark { unsaved: boolean, action: SiteAction, site: string, epoch: string, seq: number, dropped: number, read?: NetworkActivity }
 
 // What a policy document grants and requires.

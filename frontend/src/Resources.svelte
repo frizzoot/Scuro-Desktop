@@ -82,13 +82,13 @@
         columns: ['From', 'To', 'Port', 'Status', 'Details'], status: 3,
         rows: r?.routes?.map(x => [x.from, x.to, x.port, x.status, x.note]),
         refs: r?.routes?.map(routeKey),
-        note: 'Allowed means both policies agree and both machines are running. Scuro has not tested the connection. Select a route to see its details.',
+        note: 'Allowed means that both policies allow the connection and both machines are running. Scuro has not tested the connection. Select a route to see its details.',
       }
       case 'Network Activity': return {
         columns: ['Site', 'Machine', 'Result', 'Reason', 'Count', 'Last Seen'], status: 2,
         rows: activity.rows.map(x => [x.dest, x.name, activityState(x), x.tone === 'ok' ? '' : activityReason(x), x.count.toLocaleString(), clock(x.last)]),
         refs: activity.rows.map(x => x.key),
-        note: 'Running and paused machines of this account, with the sites outside that they tried to reach. Select a row to open its machine and to review a rule there. The list of a machine starts again when it starts.',
+        note: 'The sites that the running and paused machines of this account tried to reach. Select a row to open its machine and to review a rule. The list of a machine is empty after each start.',
       }
       case 'Host Access': return {
         columns: ['Machine', 'Type', 'Target', 'Firewall', 'Covered By'], status: 3,
@@ -98,20 +98,20 @@
         columns: ['Machine', 'Guest Port', 'Host Listener', 'State'], status: 3,
         rows: r?.forwards?.map(x => [x.vm, x.port, x.listen, forwardState(x)]),
         refs: r?.forwards?.map(x => x.ref),
-        note: 'Select a forward to see if it needs a key or to stop it. To add one, the policy of a running machine must open a port other than 22 to this host.',
+        note: 'Select a forward to stop it, or to check whether it needs a key. A forward requires a running machine whose policy allows this host to connect to a port other than 22.',
       }
       case 'Peers': return {
         columns: ['Host', 'Address', 'Connections', 'Paired'],
         rows: r?.peers?.map(x => [x.name, x.address || 'None', listed(d, 'Routes') ? r.routes!.filter(route => peerOf(route) === x.name).length : '—', x.paired ? new Date(x.paired * 1000).toLocaleDateString() : 'Unknown']),
         refs: r?.peers?.map(x => x.ref),
-        note: r?.peers?.length ? 'A paired host is trusted until you remove it. Select a host to see its connections or check that it answers. Peers are experimental.'
+        note: r?.peers?.length ? 'A paired host is trusted until you remove it. Select a host to display its connections or to test whether it responds. Peers are experimental.'
           : 'Peers are other Scuro hosts whose machines can connect to machines here. They are experimental. Pair a host in a terminal with scuro peer.',
       }
       case 'Images': return {
         columns: ['Image', 'Tier', 'Release', 'Size', 'Status', 'Details'], status: 4,
         rows: r?.images?.map(x => [x.name, sentence(x.tier), x.release || '—', x.stored_bytes ? bytes(x.stored_bytes) : '—', imageState(x), x.error]),
         refs: r?.images?.map(x => x.ref),
-        note: 'Select an image to see its details or delete it.',
+        note: 'Select an image to display its details or to delete it.',
       }
       case 'Guest Kernels': return {
         columns: ['Kind', 'Version', 'Release', 'Problem'],
@@ -121,19 +121,19 @@
         columns: ['Vault', 'Capacity', 'Mode', 'State', 'Details'], status: 3,
         rows: r?.vaults?.map(x => [x.name, memory(x.mib), sentence(x.mode), vaultState(x), x.error]),
         refs: r?.vaults?.map(x => x.ref),
-        note: 'A vault stays when its machine is removed. Select a vault to see its details or delete it.',
+        note: 'A vault is kept when its machine is removed. Select a vault to display its details or to delete it.',
       }
       case 'Disks': return {
         columns: ['Disk', 'Image', 'Size', 'State'], status: 3,
         rows: r?.disks?.map(x => [x.name, x.image, x.bytes ? bytes(x.bytes) : '—', diskState(x)]),
         refs: r?.disks?.map(x => x.ref),
-        note: 'Select a disk to see its details or delete it.',
+        note: 'Select a disk to display its details or to delete it.',
       }
       case 'Machine Rules': return {
         columns: ['Machine', 'Internet Rules', 'Routes', 'Host Ports'],
         rows: d.machines?.map(m => [m.label || m.name, m.spec?.egress ?? '—', m.spec?.routes ?? '—', m.host_ports?.join(', ') || '—']),
         refs: d.machines?.map(m => m.name),
-        note: 'Select a machine to see its rules. A dash means no value was reported.',
+        note: 'Select a machine to display its rules. A dash means no value was reported.',
       }
       case 'Policies': return {
         columns: ['Policy', 'Validation', 'Details'], status: 1,

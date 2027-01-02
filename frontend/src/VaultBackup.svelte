@@ -209,7 +209,7 @@
       <div class="help">
         {#if wslHome}
           <p>To find your private key, paste this WSL path into the Windows file picker's address bar.</p>
-          <div class="location" title={wslHome}><CopyText text={wslHome} what="WSL folder path" /></div>
+          <div class="location" title={wslHome}><CopyText text={wslHome} what="WSL directory path" /></div>
         {/if}
         <p>Set the private key's file permissions to <code>600</code> or <code>400</code>.</p>
       </div>

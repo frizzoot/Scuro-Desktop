@@ -308,7 +308,7 @@ func (c scope) created(action string, p Plan, start bool, r result) Outcome {
 		reason = " " + r.failure()
 	}
 	if saved && reply.FailedStep == "join" {
-		return Outcome{Status: partial, Message: label + " was saved and is stopped, but it did not join the project " + string(p.Project) + "." + reason, Name: p.Name}
+		return Outcome{Status: partial, Message: label + " was saved and is stopped, but it was not added to the project " + string(p.Project) + "." + reason, Name: p.Name}
 	}
 	now, machine, unread := c.find(p.Name)
 	refused := r.problem == "" && r.exit == 1 && len(r.stdout) == 0
